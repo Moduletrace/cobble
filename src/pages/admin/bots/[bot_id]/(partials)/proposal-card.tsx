@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import MarkdownText from "@/src/components/general/markdown-text";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
@@ -84,7 +85,7 @@ export default function ProposalCard({ view, onDecided }: Props) {
                 <MessageDetailsHeading>
                     {is_skill ? "Review (written by the bot)" : "Background check (written by the bot)"}
                 </MessageDetailsHeading>
-                <Span className="whitespace-pre-wrap text-[13px] leading-5 text-ink break-words">{view.research}</Span>
+                <MarkdownText text={view.research || ""} />
                 <Stack className="mt-1 w-full gap-0! items-stretch">
                     {view.sources.length ? (
                         view.sources.map((url) => <ProposalSourceRow key={url} url={url} />)

@@ -1,4 +1,5 @@
 import Span from "@moduletrace/twui/layout/Span";
+import MarkdownText from "@/src/components/general/markdown-text";
 import { twMerge } from "tailwind-merge";
 import { Circle, CircleCheck, CircleSlash, CircleDot } from "lucide-react";
 import type { BotPlanStep } from "@/src/types";
@@ -40,11 +41,11 @@ export default function BotPlanStepRow({ step, current }: Props) {
                         (done || skipped) && "text-ink-secondary",
                     )}
                 >
-                    {step.text}
+                    <MarkdownText text={step.text} />
                 </Span>
 
                 {step.note ? (
-                    <Span className="text-[12px] leading-4 text-ink-secondary">{step.note}</Span>
+                    <MarkdownText text={step.note} className="text-ink-secondary" />
                 ) : current ? (
                     <Span className="text-[12px] leading-4 text-ink-secondary">Working on this now.</Span>
                 ) : null}

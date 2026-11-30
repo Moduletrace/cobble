@@ -251,13 +251,13 @@ export default function BotPanel({
                                         <BotReadOnlyBlock
                                             title="Instructions"
                                             content={system_prompt || ""}
-                                            className="h-52"
+                                            className="max-h-52"
                                         />
                                         <Divider className="my-2 border-hairline dark:border-hairline" />
                                         <BotReadOnlyBlock
                                             title="Memory"
                                             content={memory || ""}
-                                            className="h-52"
+                                            className="max-h-52"
                                         />
                                         {workspace_id ? (
                                             <>
@@ -269,7 +269,7 @@ export default function BotPanel({
                                                             .instructions
                                                             ?.memory || ""
                                                     }
-                                                    className="h-40"
+                                                    className="max-h-40"
                                                 />
                                             </>
                                         ) : null}

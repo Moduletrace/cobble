@@ -11,7 +11,7 @@ import type { BotHookWithNames } from "@/src/types";
 import conversationHref from "@/src/utils/conversation-href";
 import hookRunnerState from "@/src/utils/hook-runner-state";
 import relativeTime from "@/src/utils/relative-time";
-import HookCallText from "./hook-call-text";
+import HookCallAnswer from "./hook-call-answer";
 import HookCalls from "./hook-calls";
 import TaskFactRow from "./task-fact-row";
 
@@ -138,7 +138,7 @@ export default function HookDetailModal({ hook, can_manage = false, onClose, onE
                         </TaskFactRow>
                         {hook.last_error ? <TaskFactRow label="Last error">{hook.last_error}</TaskFactRow> : null}
                     </Stack>
-                    {hook.instructions ? <HookCallText label="Brief" text={hook.instructions} full /> : null}
+                    {hook.instructions ? <HookCallAnswer label="Brief" text={hook.instructions} boxed /> : null}
                     {status ? <SettingsStatus status={status} /> : null}
                     <Row className="w-full gap-2! justify-end">
                         {can_manage && runner?.configured ? (

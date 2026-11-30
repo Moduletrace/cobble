@@ -17,7 +17,7 @@ import TaskNoteRow from "@/src/components/general/task-note-row";
 import TaskSubtaskRow from "@/src/components/general/task-subtask-row";
 import TaskSubtasksModal from "@/src/components/general/task-subtasks-modal";
 import SubtaskLinkForm from "@/src/components/general/subtask-link-form";
-import TaskMarkdown from "@/src/components/general/task-markdown";
+import MarkdownText from "@/src/components/general/markdown-text";
 import type { BotFace } from "@/src/dict/bot-dict";
 import { AppContext } from "@/src/pages/__root";
 import { AppData } from "@/src/data/app-data";
@@ -474,7 +474,7 @@ export default function TaskDetailPanel({
                 <Span className="text-[13px] leading-[18px] text-ink">{`Waiting on you: ${task.blocked_reason}`}</Span>
             ) : null}
 
-            {task.description ? <TaskMarkdown text={task.description} /> : null}
+            {task.description ? <MarkdownText text={task.description} /> : null}
 
             {task.workspace_id && !task.bot_id ? (
                 <Stack className="w-full gap-1! items-stretch">

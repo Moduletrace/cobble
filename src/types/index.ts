@@ -1617,6 +1617,11 @@ export type ExtensionProposalDetail = {
      * Long or code-like: shown as a block.
      */
     block?: boolean;
+    /**
+     * Written in markdown (a brief, a runbook, a prompt): rendered, never
+     * shown raw.
+     */
+    markdown?: boolean;
 };
 
 /**

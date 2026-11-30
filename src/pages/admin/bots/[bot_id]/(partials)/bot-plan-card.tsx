@@ -1,4 +1,5 @@
 import { useState } from "react";
+import MarkdownText from "@/src/components/general/markdown-text";
 import { twMerge } from "tailwind-merge";
 import Button from "@moduletrace/twui/layout/Button";
 import Span from "@moduletrace/twui/layout/Span";
@@ -93,7 +94,7 @@ export default function BotPlanCard({ plan_id }: Props) {
                 <Span className="text-[12px] leading-4 text-ink-secondary">{botPlanStatusLine({ view })}</Span>
 
                 {view.goal ? (
-                    <Span className="text-[13px] leading-5 text-ink-secondary">{view.goal}</Span>
+                    <MarkdownText text={view.goal} className="text-ink-secondary" />
                 ) : null}
 
                 <Span className="flex w-full flex-col gap-1.5 pt-0.5">

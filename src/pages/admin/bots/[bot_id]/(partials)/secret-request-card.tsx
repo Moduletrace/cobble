@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import MarkdownText from "@/src/components/general/markdown-text";
 import Input from "@moduletrace/twui/form/Input";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
@@ -113,11 +114,11 @@ export default function SecretRequestCard({ view, onDecided, onDone }: Props) {
     return (
         <Stack className="w-full gap-0! items-stretch">
             <MessageDetailsHeading>What it is</MessageDetailsHeading>
-            <Span className="text-[13px] leading-5 text-ink break-words">{view.description}</Span>
+            <MarkdownText text={view.description || ""} />
             <Span className="mt-1 text-[12px] leading-4 text-ink-secondary">{`Saved as ${view.key}, for your runs of ${view.bot_name} only.`}</Span>
 
             <MessageDetailsHeading>Why (written by the bot)</MessageDetailsHeading>
-            <Span className="whitespace-pre-wrap text-[13px] leading-5 text-ink break-words">{view.reason}</Span>
+            <MarkdownText text={view.reason || ""} />
 
             {open ? (
                 <Stack className="mt-5 w-full gap-2! items-stretch">

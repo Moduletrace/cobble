@@ -38,7 +38,7 @@ export default function describeSkillProposal({ data, current }: Params): Extens
                   },
               ]
             : []),
-        { label: "Runbook", value: data.body, block: true },
+        { label: "Runbook", value: data.body, block: true, markdown: true },
         { label: "Starts", value: data.enabled ? "On" : "Off" },
         {
             label: "Who gets it",

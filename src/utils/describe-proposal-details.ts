@@ -75,7 +75,7 @@ export default function describeProposalDetails(params: Params): ExtensionPropos
     return [
         ...common,
         { label: "Kind", value: "Prompt, one turn with the bot's models" },
-        { label: "Prompt", value: tool.config.prompt, block: true },
+        { label: "Prompt", value: tool.config.prompt, block: true, markdown: true },
         parameters,
         ...reach,
     ];

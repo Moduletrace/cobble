@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
-import TaskMarkdown from "./task-markdown";
+import MarkdownText from "./markdown-text";
 
-describe("TaskMarkdown", () => {
+describe("MarkdownText", () => {
     test("renders the markdown, not as written", () => {
-        const html = renderToString(<TaskMarkdown text={"## Steps\n\n- **Check** the [docs](https://example.com)"} />);
+        const html = renderToString(<MarkdownText text={"## Steps\n\n- **Check** the [docs](https://example.com)"} />);
 
         expect(html).not.toContain("## Steps");
         expect(html).not.toContain("**Check**");
@@ -13,7 +13,7 @@ describe("TaskMarkdown", () => {
     });
 
     test("opens links in a new tab, bare ones too", () => {
-        const html = renderToString(<TaskMarkdown text={"See [the docs](https://example.com) or https://example.org"} />);
+        const html = renderToString(<MarkdownText text={"See [the docs](https://example.com) or https://example.org"} />);
 
         expect(html).toContain('href="https://example.com"');
         expect(html).toContain('href="https://example.org"');
@@ -22,7 +22,7 @@ describe("TaskMarkdown", () => {
     });
 
     test("shows refs as chips", () => {
-        const html = renderToString(<TaskMarkdown text={"Ask [bot:2] about [task:20]."} />);
+        const html = renderToString(<MarkdownText text={"Ask [bot:2] about [task:20]."} />);
 
         expect(html).not.toContain("[bot:2]");
         expect(html).toContain("bot 2");
@@ -30,7 +30,7 @@ describe("TaskMarkdown", () => {
     });
 
     test("never renders raw HTML", () => {
-        const html = renderToString(<TaskMarkdown text={"<script>alert(1)</script> <b>hi</b>"} />);
+        const html = renderToString(<MarkdownText text={"<script>alert(1)</script> <b>hi</b>"} />);
 
         expect(html).not.toContain("<script>");
         expect(html).not.toContain("<b>");

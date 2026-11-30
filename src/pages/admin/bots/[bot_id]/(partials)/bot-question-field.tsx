@@ -1,4 +1,5 @@
 import Input from "@moduletrace/twui/form/Input";
+import MarkdownText from "@/src/components/general/markdown-text";
 import Radios from "@moduletrace/twui/form/Radios";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
@@ -54,9 +55,7 @@ export default function BotQuestionField({
     return (
         <Stack className="w-full gap-0! items-stretch">
             <MessageDetailsHeading>{`${index + 1}. ${single ? "Pick one" : "Pick any"}`}</MessageDetailsHeading>
-            <Span className="whitespace-pre-wrap text-[13px] leading-5 font-bold text-ink break-words">
-                {item.question}
-            </Span>
+            <MarkdownText text={item.question} className="font-bold" />
 
             {open ? (
                 <Stack className="mt-2 w-full gap-2! items-stretch">

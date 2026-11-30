@@ -17,17 +17,25 @@ const RemarkPlugins = [remarkGfm];
 
 type Props = {
     text: string;
+    /**
+     * Long text (a brief, a runbook, a memory): kept to a sunken box that
+     * scrolls, so it never pushes the rest of a card out of sight.
+     */
+    boxed?: boolean;
     className?: string;
 };
 
 /**
- * A task's description or a note on it, rendered like a bot's message
- * (raw HTML never rendered, links in a new tab, refs as their chips). The
- * crew the chips link to is the page's own when no conversation around it
- * gives one. The message elements reach this file again through the task
- * chip, so they're read when it renders, never at load.
+ * Bot- or user-written markdown anywhere outside a message (a task's
+ * description and notes, a hook's or routine's brief, a skill's runbook,
+ * a card's reason, a bot's instructions and memory), rendered like a bot's
+ * message: raw HTML never rendered, links in a new tab, refs as their
+ * chips. Never show such text raw. The crew the chips link to is the
+ * page's own when no conversation around it gives one. The message
+ * elements reach this file again through the chips and cards, so they're
+ * read when it renders, never at load.
  */
-export default function TaskMarkdown({ text, className }: Props) {
+export default function MarkdownText({ text, boxed, className }: Props) {
     const { pageProps } = useContext(AppContext);
     const crew_bots = useContext(CrewBotsContext);
     const crew_workspaces = useContext(CrewWorkspacesContext);
@@ -37,7 +45,13 @@ export default function TaskMarkdown({ text, className }: Props) {
     return (
         <CrewBotsContext.Provider value={bots}>
             <CrewWorkspacesContext.Provider value={workspaces}>
-                <Stack className={twMerge("w-full min-w-0 gap-2! items-stretch", className)}>
+                <Stack
+                    className={twMerge(
+                        "w-full min-w-0 gap-2! items-stretch break-words",
+                        boxed && "max-h-80 overflow-y-auto rounded-default-xs bg-sunken px-3 py-2",
+                        className,
+                    )}
+                >
                     <Markdown remarkPlugins={RemarkPlugins} components={MessageMarkdownComponents}>
                         {linkComputerRefs({ text })}
                     </Markdown>

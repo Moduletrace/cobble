@@ -3,7 +3,7 @@ import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import type { TaskNote } from "@/src/types";
 import relativeTime from "@/src/utils/relative-time";
-import TaskMarkdown from "./task-markdown";
+import MarkdownText from "./markdown-text";
 
 type Props = {
     note: TaskNote;
@@ -26,7 +26,7 @@ export default function TaskNoteRow({ note }: Props) {
                     </Span>
                 ) : null}
             </Row>
-            {note.text ? <TaskMarkdown text={note.text} /> : null}
+            {note.text ? <MarkdownText text={note.text} /> : null}
         </Stack>
     );
 }

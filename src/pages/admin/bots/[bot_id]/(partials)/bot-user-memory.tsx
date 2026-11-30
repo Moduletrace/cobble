@@ -74,7 +74,7 @@ export default function BotUserMemory({
                 <BotReadOnlyBlock
                     title="About you"
                     content={memory}
-                    className="h-32"
+                    className="max-h-32"
                 />
             </>
         );
@@ -91,7 +91,7 @@ export default function BotUserMemory({
                 mode="markdown"
                 placeholder="What it should keep in mind about you..."
                 info="Markdown, replaced whole. Only this bot, and only when it works with you."
-                className="h-32"
+                className="max-h-32"
                 onChange={(value) => {
                     setText(value);
                     setSaved(false);

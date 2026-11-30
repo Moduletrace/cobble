@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import MarkdownText from "@/src/components/general/markdown-text";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
@@ -89,7 +90,7 @@ export default function HookProposalCard({ view, onDecided, onDone }: Props) {
             ) : null}
 
             <MessageDetailsHeading>Why (written by the bot)</MessageDetailsHeading>
-            <Span className="whitespace-pre-wrap text-[13px] leading-5 text-ink break-words">{view.reason}</Span>
+            <MarkdownText text={view.reason || ""} />
 
             {view.outcome ? <Span className="mt-4 text-[13px] leading-5 text-ink">{view.outcome}</Span> : null}
 
