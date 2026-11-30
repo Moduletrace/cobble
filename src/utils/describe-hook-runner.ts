@@ -1,4 +1,5 @@
 import type { BotHookWithNames } from "@/src/types";
+import hookRunnerStartPath from "./hook-runner-start-path";
 import hookRunnerState from "./hook-runner-state";
 
 type Params = {
@@ -20,8 +21,13 @@ export default function describeHookRunner({ hook }: Params) {
 
     if (!state.configured) return "";
 
+    const folder = hook.bot_id
+        ? hookRunnerStartPath({ bot_id: hook.bot_id, bot_kind: hook.bot_kind, runner_dir: hook.runner_dir })
+        : null;
     const where = [
-        `starts in ${hook.runner_dir ? `"${hook.runner_dir}" inside the bot's folder` : "the bot's folder"} (not your ~)`,
+        folder
+            ? `starts in ${folder} (runner_dir "${hook.runner_dir || ""}", relative to the bot's folder, not your ~)`
+            : `starts in ${hook.runner_dir ? `"${hook.runner_dir}" inside the bot's folder` : "the bot's folder"} (not your ~)`,
         hook.runner_computer_id ? `on computer ${hook.runner_computer_id}` : "",
     ]
         .filter(Boolean)

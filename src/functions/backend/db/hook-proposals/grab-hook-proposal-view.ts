@@ -25,7 +25,7 @@ export default async function grabHookProposalView({ proposal_id, user_id }: Par
     ) as number[];
 
     const [bot, workspace, computers] = await Promise.all([
-        BunSQLite.sql<{ name: string }>({ sql: `SELECT name FROM bots WHERE id = ?`, values: [proposal.bot_id] }),
+        BunSQLite.sql<{ name: string; kind: string | null }>({ sql: `SELECT name, kind FROM bots WHERE id = ?`, values: [proposal.bot_id] }),
         proposal.workspace_id
             ? BunSQLite.sql<{ name: string }>({ sql: `SELECT name FROM workspaces WHERE id = ?`, values: [proposal.workspace_id] })
             : null,
@@ -56,6 +56,8 @@ export default async function grabHookProposalView({ proposal_id, user_id }: Par
             current,
             workspace_name: workspace?.payload?.[0]?.name || null,
             computers: new Map((computers?.payload || []).map((c) => [Number(c.id), c.name || ""])),
+            bot_id: proposal.bot_id,
+            bot_kind: bot.payload?.[0]?.kind || null,
         }),
         reason: proposal.reason,
     };

@@ -56,7 +56,7 @@ export default function grabBotHookTools({
         pauseHookTool({ user_id, bot_id, is_coordinator, workspace_id }),
         deleteHookTool({ user_id, bot_id, is_coordinator, workspace_id }),
         ...(session_id && onPropose
-            ? [proposeHookTool({ user_id, bot_id, session_id, workspace_id, computers, onPropose })]
+            ? [proposeHookTool({ user_id, bot_id, session_id, workspace_id, computers, is_coordinator, onPropose })]
             : []),
     ];
 }

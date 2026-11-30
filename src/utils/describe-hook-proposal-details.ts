@@ -1,6 +1,7 @@
 import type { HookProposalAction } from "@/src/dict/bot-hook-dict";
 import type { HookProposalData } from "@/src/schemas/bot-hook-schema";
 import type { BotHookWithNames, ExtensionProposalDetail } from "@/src/types";
+import hookRunnerStartPath from "./hook-runner-start-path";
 
 type Params = {
     action: HookProposalAction;
@@ -18,6 +19,12 @@ type Params = {
      * Computer names by id.
      */
     computers: Map<number, string>;
+    /**
+     * The bot that runs it, so a runner's folder shows as the absolute
+     * path it starts in.
+     */
+    bot_id: number | string;
+    bot_kind?: string | null;
 };
 
 /**
@@ -32,8 +39,11 @@ export default function describeHookProposalDetails({
     current,
     workspace_name,
     computers,
+    bot_id,
+    bot_kind,
 }: Params): ExtensionProposalDetail[] {
     const computer = (id?: number | null) => (id ? `${computers.get(Number(id)) || "Computer"} (#${id})` : "");
+    const folder = (dir?: string | null) => hookRunnerStartPath({ bot_id, bot_kind, runner_dir: dir }) || dir || "";
 
     if (action == "create") {
         const watching = data.source == "browser_notifications";
@@ -55,14 +65,14 @@ export default function describeHookProposalDetails({
             ...(data.runner_command
                 ? [
                       { label: "Keeps running", value: data.runner_command, block: true },
-                      { label: "Starts in", value: data.runner_dir ? `The bot's ${data.runner_dir} folder` : "The bot's folder" },
+                      { label: "Starts in", value: folder(data.runner_dir) },
                       {
                           label: "Runs it on",
                           value: `${computer(data.runner_computer_id) || "The bot's computer"}, as the bot's account, in its own process`,
                       },
                   ]
                 : []),
-            { label: "Brief", value: data.instructions || "", block: true },
+            { label: "Brief", value: data.instructions || "", block: true, markdown: true },
         ];
     }
 
@@ -76,8 +86,8 @@ export default function describeHookProposalDetails({
 
     if (data.instructions !== undefined) {
         lines.push(
-            { label: "Brief now", value: current?.instructions || "", block: true },
-            { label: "New brief", value: data.instructions, block: true },
+            { label: "Brief now", value: current?.instructions || "", block: true, markdown: true },
+            { label: "New brief", value: data.instructions, block: true, markdown: true },
         );
     }
 
@@ -91,22 +101,14 @@ export default function describeHookProposalDetails({
     if (data.enabled) lines.push({ label: "Switch on", value: "It's paused now; calls would run again" });
 
     if (data.runner_command !== undefined) {
-        const shown = ({ command, dir }: { command: string; dir?: string | null }) =>
-            `${command}${dir ? ` in ${dir}` : ""}`;
-
         lines.push(
+            { label: "Runner now", value: current?.runner_command || "None", block: Boolean(current?.runner_command) },
+            ...(current?.runner_command ? [{ label: "Starts in now", value: folder(current.runner_dir) }] : []),
+            { label: "New runner", value: data.runner_command ?? "", block: true },
+            { label: "Will start in", value: folder(data.runner_dir) },
             {
-                label: "Runner now",
-                value: current?.runner_command ? shown({ command: current.runner_command, dir: current.runner_dir }) : "None",
-            },
-            {
-                label: "New runner",
-                value: `${shown({ command: data.runner_command ?? "", dir: data.runner_dir })}, on ${
-                    computer(data.runner_computer_id) ||
-                    computer(current?.runner_computer_id || null) ||
-                    "the bot's computer"
-                }`,
-                block: true,
+                label: "Runs it on",
+                value: computer(data.runner_computer_id) || computer(current?.runner_computer_id || null) || "The bot's computer",
             },
         );
     }

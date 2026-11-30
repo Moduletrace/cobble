@@ -50,6 +50,14 @@ describe("describeHookRunner", () => {
         );
     });
 
+    test("gives the absolute folder when it knows the bot", () => {
+        const text = describeHookRunner({
+            hook: { ...base, bot_id: 4, bot_kind: "worker", runner_command: "./run.sh", runner_dir: "whatsapp", runner_last_error: "x" },
+        });
+
+        expect(text).toContain('starts in /home/cb-4/workspace/whatsapp (runner_dir "whatsapp", relative to the bot\'s folder, not your ~)');
+    });
+
     test("is part of the hook a bot lists", () => {
         expect(
             describeBotHook({ hook: { ...base, runner_command: "./run.sh", runner_last_error: "It isn't running." } }),
