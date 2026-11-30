@@ -29,16 +29,25 @@ describe("planStepReviewNote", () => {
         expect(note({ uses })).toBeNull();
     });
 
-    test("the last step's card offers to finish the plan", () => {
+    test("ticking the last step finishes the plan, so its report needs no card (jobs 809, 811)", () => {
         const last = { ...plan, current_step: 2 };
+        const ticked = [{ name: "complete_plan_step", ok: true }];
 
-        expect(
-            planStepReviewNote({
-                plan: last,
-                on_step: true,
-                tool_uses: [{ name: "complete_plan_step", ok: true }],
-            }),
-        ).toContain("Finish the plan");
+        expect(planStepReviewNote({ plan: last, on_step: true, tool_uses: ticked, status: "done" })).toBeNull();
+        expect(planStepReviewNote({ plan: last, on_step: false, tool_uses: ticked, status: "done" })).toBeNull();
+    });
+
+    test("the last step left unfinished is sent back to finish it, without asking for a card", () => {
+        const fault = planStepReviewNote({
+            plan: { ...plan, current_step: 2 },
+            on_step: true,
+            tool_uses: [{ name: "write_file", ok: true }],
+        });
+
+        expect(fault).toContain("its last step");
+        expect(fault).toContain("complete_plan_step");
+        expect(fault).toContain("no card goes with this report");
+        expect(fault).not.toContain("Finish the plan");
     });
 
     test("a failed finish does not pass", () => {

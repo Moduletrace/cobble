@@ -345,8 +345,13 @@ describe("plan notes", () => {
         expect(note).toContain('"Pause the plan"');
     });
 
-    test("the last step's card offers to finish the plan", () => {
-        expect(PlanStepNote({ plan: { ...plan, current_step: 2 } })).toContain('"Finish the plan"');
+    test("the last step ends the plan with its report alone, no card", () => {
+        const note = PlanStepNote({ plan: { ...plan, current_step: 2 } });
+
+        expect(note).toContain("This is the last step");
+        expect(note).toContain("no card");
+        expect(note).not.toContain("Finish the plan");
+        expect(note).not.toContain("Every finished step ends on a card");
     });
 
     test("lists the steps with where each one stands and what it produced", () => {

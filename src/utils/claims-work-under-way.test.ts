@@ -71,6 +71,12 @@ describe("claimsWorkUnderWay", () => {
             "I'm starting to think the brief is wrong.",
             "I started the invoice last week.",
             "Task #48 is doing, nothing is running yet.",
+            /**
+             * Job 809's plan report: status lines about a hand-over made
+             * days before, refused twice as work claimed under way.
+             */
+            "- **#5 Technical quick wins** - handed to [bot:6] (PR #10 open, 7 of 9 items implemented)",
+            "- Task #5: Handed to [bot:6] (PR #10 open, 7/9 items implemented)",
         ]) {
             expect(claimsWorkUnderWay({ text })).toBe(false);
         }

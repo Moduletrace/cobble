@@ -187,4 +187,32 @@ describe("toHarnessError", () => {
         expect(error.fatal).toBe(false);
         expect(error.message).not.toContain("Settings > Models");
     });
+
+    test("a provider's content filter refusing the run is fatal and says so (job 698)", () => {
+        const error = toHarnessError({
+            status: 400,
+            body: JSON.stringify({
+                error: { code: "data_inspection_failed", message: "Input text data may contain inappropriate content." },
+            }),
+            provider_name: "Alibaba Cloud Token Plan",
+            url: "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
+        });
+
+        expect(error.fatal).toBe(true);
+        expect(error.retryable).toBe(false);
+        expect(error.message).toContain("Input text data may contain inappropriate content.");
+        expect(error.message).toContain("content filter refused this run");
+        expect(error.message).toContain("not necessarily your message");
+    });
+
+    test("a content filter that is down is an outage, never a refusal", () => {
+        const error = toHarnessError({
+            status: 503,
+            body: JSON.stringify({ error: { message: "content safety screening is temporarily unavailable" } }),
+            provider_name: "Nvidia Cloud",
+        });
+
+        expect(error.fatal).toBe(false);
+        expect(error.retryable).toBe(true);
+    });
 });

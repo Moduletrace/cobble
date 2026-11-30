@@ -156,6 +156,7 @@ export default function sendReplyTool({
                             message_id,
                             run_kind,
                             plan_id,
+                            job_id,
                             tool_name: "send_reply",
                             work: args.work,
                         });

@@ -30,6 +30,11 @@ type Params = {
     plan_id?: number | null;
     work: BotTaskWork;
     /**
+     * The run queuing the work. A task run handing its work on is itself an
+     * open run on that computer, and was refused against its own job.
+     */
+    job_id?: number | string;
+    /**
      * The tool that asked, so a refusal tells the model to call that tool
      * again rather than one it no longer has.
      */
@@ -54,9 +59,10 @@ export default async function queueBotTask({
     run_kind,
     plan_id,
     work,
+    job_id: asking_job_id,
     tool_name,
 }: Params): Promise<{ job_id: number; ahead: number; ask_id?: number }> {
-    const same = await grabOpenBotTask({ bot_id, session_id, title: work.title });
+    const same = await grabOpenBotTask({ bot_id, session_id, title: work.title, exclude_job_id: asking_job_id });
 
     if (same) {
         throw new Error(
@@ -66,7 +72,7 @@ export default async function queueBotTask({
 
     const computer_id = work.computer_id ?? computers[0]?.id ?? undefined;
 
-    const open = work.separate ? null : await grabOpenBotTask({ bot_id, session_id, computer_id });
+    const open = work.separate ? null : await grabOpenBotTask({ bot_id, session_id, computer_id, exclude_job_id: asking_job_id });
 
     if (open) {
         throw new Error(

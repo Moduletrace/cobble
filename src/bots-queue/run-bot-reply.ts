@@ -86,6 +86,7 @@ import stripAppRecords from "@/src/utils/strip-app-records";
 import hasUnansweredMessage from "./has-unanswered-message";
 import reviewRunAnswer from "./review-run-answer";
 import planStepReviewNote from "./plan-step-review";
+import planFinishedClaimNote from "./plan-finished-claim-note";
 import cancelBotJob from "@/src/functions/backend/db/bots-queue/cancel-bot-job";
 import grabAnsweredMessageId from "@/src/functions/backend/db/bots-queue/grab-answered-message-id";
 import grabRetryFailure from "@/src/functions/backend/db/bots-queue/grab-retry-failure";
@@ -730,7 +731,10 @@ export default async function runBotReply({
             reviewRunAnswer({ bot_id: bot.id!, user_id, session_id, scopes, job_id: job.id, plan_mode })({ text, tool_uses, status }).then((note) => {
                 if (note) return note;
 
-                return planStepReviewNote({ plan, on_step: on_plan_step, tool_uses, status });
+                return (
+                    planStepReviewNote({ plan, on_step: on_plan_step, tool_uses, status }) ??
+                    planFinishedClaimNote({ plan, text, tool_uses })
+                );
             });
 
         const result = await runTextLoop({

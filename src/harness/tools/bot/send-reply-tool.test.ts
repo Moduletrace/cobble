@@ -21,8 +21,13 @@ mock.module("@/src/functions/backend/db/bots-queue/enqueue-bot-job", () => ({
         return next_job_id++;
     },
 }));
+const open_task_calls: Array<{ exclude_job_id?: number | string | null }> = [];
+
 mock.module("@/src/functions/backend/db/bots-queue/grab-open-bot-task", () => ({
-    default: async () => null,
+    default: async (params: { exclude_job_id?: number | string | null }) => {
+        open_task_calls.push(params);
+        return null;
+    },
 }));
 mock.module("@/src/functions/backend/db/asks/grab-open-ask-by-session", () => ({
     default: async () => null,
@@ -82,6 +87,18 @@ describe("sendReplyTool", () => {
         expect(queued_jobs).toEqual([100]);
         expect(result).toContain("Run #100 queued");
         expect(result).toContain("Your message beside this call goes out with it");
+    });
+
+    test("a task report handing work on leaves its own job out of the open-run checks (jobs 680, 700)", async () => {
+        open_task_calls.length = 0;
+
+        await tool({ job_id: 680 }).run({
+            args: { status: "working", work: { title: "Finish the composite", instructions: "Place the layers." } },
+            signal,
+        });
+
+        expect(open_task_calls.length).toBeGreaterThan(0);
+        expect(open_task_calls.every((call) => call.exclude_job_id === 680)).toBe(true);
     });
 
     test("queues the work once even if the call runs again", async () => {

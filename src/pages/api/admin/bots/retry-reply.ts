@@ -16,6 +16,12 @@ import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import rerunReplyProblem from "@/src/utils/rerun-reply-problem";
 import retryReplyProblem from "@/src/utils/retry-reply-problem";
 import safeErrorMessage from "@/src/utils/safe-error-message";
+import parseJobJson from "@/src/bots-queue/parse-job-json";
+import pushBotPlan from "@/src/bots-queue/push-bot-plan";
+import grabBotPlan from "@/src/functions/backend/db/bot-plans/grab-bot-plan";
+import setBotPlanStatus from "@/src/functions/backend/db/bot-plans/set-bot-plan-status";
+import enqueuePlanStep from "@/src/functions/backend/db/bot-plans/enqueue-plan-step";
+import planStepRetryTarget from "@/src/utils/plan-step-retry-target";
 
 /**
  * Runs the bot's last reply again, queues a failed reply after its failure
@@ -52,8 +58,8 @@ export const handler: BunextAPIRouteHandler<APIResponseObject> = async ({ req, b
         const message = await grabUserBotMessage({ user_id: user.id, message_id });
 
         const job = (
-            await BunSQLite.sql<Pick<BUN_SQLITE_COBBLE_BOTS_QUEUE, "id" | "kind">>({
-                sql: `SELECT id, kind FROM bots_queue WHERE id = ? LIMIT 1`,
+            await BunSQLite.sql<Pick<BUN_SQLITE_COBBLE_BOTS_QUEUE, "id" | "kind" | "params" | "session_id">>({
+                sql: `SELECT id, kind, params, session_id FROM bots_queue WHERE id = ? LIMIT 1`,
                 values: [message.failed_job_id || 0],
             })
         ).payload?.[0];
@@ -146,7 +152,30 @@ export const handler: BunextAPIRouteHandler<APIResponseObject> = async ({ req, b
             throw new AppError(problem);
         }
 
-        await enqueueBotReply({
+        /**
+         * A failed plan step paused its plan, and an ordinary reply can't
+         * tick a paused plan's step: it is retried as that step, with the
+         * plan running again, so the retry can finish what the plan holds.
+         */
+        const plan_id = Number(parseJobJson({ text: job?.params })?.plan_id) || 0;
+        const plan = plan_id ? await grabBotPlan({ plan_id }).catch(() => null) : null;
+        const retry_step = planStepRetryTarget({
+            plan_id,
+            job_session_id: Number(message.session_id),
+            plan: plan ? { session_id: plan.session_id, status: plan.status } : null,
+        });
+
+        let step_job: number | null = null;
+
+        if (retry_step && plan) {
+            const { row, started } = await setBotPlanStatus({ plan_id, user_id: user.id, status: "active" });
+
+            await pushBotPlan({ plan_id: row.id, session_id: row.session_id, bot_id: row.bot_id });
+
+            step_job = started ? await enqueuePlanStep({ plan_id: row.id }) : null;
+        }
+
+        if (!step_job) await enqueueBotReply({
             user_id: user.id,
             bot_id: Number(message.bot_id),
             session_id: Number(message.session_id),

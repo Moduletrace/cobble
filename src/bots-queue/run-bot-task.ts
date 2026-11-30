@@ -96,6 +96,7 @@ import ScheduledRunFailedError from "./scheduled-run-failed-error";
 import BotJobFatalError from "./bot-job-fatal-error";
 import reviewRunAnswer from "./review-run-answer";
 import planStepReviewNote from "./plan-step-review";
+import planFinishedClaimNote from "./plan-finished-claim-note";
 import deleteBotQuestion from "@/src/functions/backend/db/bot-questions/delete-bot-question";
 import type { BotJobContext, BotJobOutcome } from "./types";
 import computerRunDirs from "@/src/utils/computer-work-dirs";
@@ -847,6 +848,7 @@ export default async function runBotTask({
                     session_id,
                     computers,
                     message_id: job.message_id || undefined,
+                    job_id: job.id,
                     run_kind: browser_run_kind,
                     plan_id: on_plan_step ? plan?.id : null,
                 }),
@@ -915,7 +917,10 @@ export default async function runBotTask({
                 }).then((note) => {
                     if (note) return note;
 
-                    return planStepReviewNote({ plan: plan ?? session_plan, on_step: on_plan_step, tool_uses, status });
+                    return (
+                        planStepReviewNote({ plan: plan ?? session_plan, on_step: on_plan_step, tool_uses, status }) ??
+                        planFinishedClaimNote({ plan: plan ?? session_plan, text, tool_uses })
+                    );
                 }),
             /**
              * A report goes out only through `send_reply`, so it can't say

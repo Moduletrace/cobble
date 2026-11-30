@@ -656,6 +656,14 @@ export const replyCardFailedNote = ({ tools }: { tools: string[] }) =>
     `send_reply went through and your message is kept. The card call did not: ${tools.join(" and ")} refused (its error is above). Fix those arguments, or drop the card, and call send_reply again in the same turn with the same message.`;
 
 /**
+ * Told when a card was refused in a turn that never called `send_reply`:
+ * the card's error is what to fix. Telling the model `send_reply` failed
+ * there sent it after a status error that never happened (job 694).
+ */
+export const replyCardOnlyFailedNote = ({ tools }: { tools: string[] }) =>
+    `The card was not put up: ${tools.join(" and ")} refused its arguments (the error is above), so nothing reached the user. Fix those arguments exactly as the error says and call it again, with send_reply in the same turn carrying your message (the message you wrote beside the card is kept for it). Or drop the card and answer with send_reply alone.`;
+
+/**
  * Put under an answer the review kept faulting once its unsupported parts
  * were taken out (`repairAnswerText`): the user is told part of it is gone
  * rather than losing the whole answer, and knows what to ask again.
@@ -1146,7 +1154,15 @@ export const PlanStepNote = ({ plan }: { plan: PlanPrompt }) => {
     const index = plan.current_step ?? 0;
     const step = plan.steps[index];
     const next = index + 2;
-    const next_label = next > plan.steps.length ? "Finish the plan" : `Continue to step ${next}`;
+    const last_step = next > plan.steps.length;
+    /**
+     * The last step's tick finishes the plan, so its report ends the plan
+     * on its own: a "Finish the plan" card would move nothing on, and the
+     * review used to demand one while the tool said none was needed.
+     */
+    const ending = last_step
+        ? `- **This is the last step.** complete_plan_step finishes the plan, so the report goes out with send_reply alone and no card: there is no next step to continue to.`
+        : `- **Every finished step ends on a card.** Call ask_user in the same turn as the report (beside the send_reply that sends it): one question, "Continue with the plan?", whose first option is "Continue to step ${next}", whose second is "Pause the plan", after those any choice this step really needs. The user answers in one click and the app starts the next step, so nothing waits on them typing "move on": a report without the card is sent back.`;
 
     return `# Your plan, step ${index + 1} of ${plan.steps.length}
 
@@ -1156,10 +1172,10 @@ ${planStepLines({ plan })}
 
 This run works step ${index + 1} only: ${step?.text || ""}
 
-- One step per run. The next step starts when the user answers this report's card, so don't start it now and don't do two.
+- One step per run.${last_step ? "" : " The next step starts when the user answers this report's card, so don't start it now and don't do two."}
 - Finish it with complete_plan_step: one or two lines on what it produced (the number, the path, the link). Then write your report to the user.
-- Your report is two or three sentences: what this step did and what it produced. No heading, no recap of the plan, and never "next, I'll...". The card above the report shows the plan and the step after this one, so repeating it only makes the reply longer than it needs to be.
-- **Every finished step ends on a card.** Call ask_user in the same turn as the report (beside the send_reply that sends it): one question, "Continue with the plan?", whose first option is "${next_label}", whose second is "Pause the plan", after those any choice this step really needs. The user answers in one click and the app starts the next step, so nothing waits on them typing "move on": a report without the card is sent back.
+- Your report is two or three sentences: what this step did and what it produced. No heading, no recap of the plan, and never "next, I'll...". The card above the report shows the plan${last_step ? "" : " and the step after this one"}, so repeating it only makes the reply longer than it needs to be.
+${ending}
 - If the step can't be done from here (it needs the user, a login or a decision they alone can make), don't finish it: ask that question on the card, and say the plan is holding at this step.
 - If what you found means the rest of the plan is wrong, change it with update_plan, in the same run, and say what changed.`;
 };
@@ -1175,7 +1191,10 @@ export const PlanActiveNote = ({ plan, plan_mode }: { plan: PlanPrompt; plan_mod
     const index = plan.current_step;
     const step = index == null ? null : plan.steps[index];
     const next = (index ?? 0) + 2;
-    const next_label = next > plan.steps.length ? "Finish the plan" : `Continue to step ${next}`;
+    const work_step =
+        next > plan.steps.length
+            ? `finish it with complete_plan_step in this run. It is the last step, so that finishes the plan and the report goes out alone, with no card.`
+            : `finish it with complete_plan_step in this run, and put the card up in the same turn with ask_user (one question, "Continue with the plan?", first option "Continue to step ${next}", second "Pause the plan"). A report that ticked the step without that card is sent back.`;
 
     return `# The plan in this conversation
 
@@ -1187,7 +1206,7 @@ ${
     plan_mode
         ? `- This reply runs in Plan mode: the plan is yours to pick up and refine here, not to work. When what they say bears on the steps, rewrite them with update_plan (the whole list, done steps first and unchanged), as many times as the conversation asks, and say in a line what changed. Don't work or tick a step, and don't pause or resume the plan: that waits until the mode is off.`
         : `- Its steps are normally worked one per reply, each ending on a card the user answers to start the next one. This reply isn't a step the app queued: answer whatever the user asked first.
-- If what they asked IS step ${index == null ? "?" : index + 1} (${step?.text || "the current step"}), work it now: finish it with complete_plan_step in this run, and put the card up in the same turn with ask_user (one question, "Continue with the plan?", first option "${next_label}", second "Pause the plan"). A report that ticked the step without that card is sent back.
+- If what they asked IS step ${index == null ? "?" : index + 1} (${step?.text || "the current step"}), work it now: ${work_step}
 - If they asked something else, answer that and leave the plan where it is: it carries on from there. Don't work a step as a side errand.
 - If the user's answer to the plan's card was typed rather than a click, it is theirs to read here: carry on with the step when it says to, and park the plan with update_plan and status "paused" when it says to wait.
 - Only pause or resume when they asked, with update_plan and its status. Never end a plan on your own: cancelling is theirs. The steps are theirs to change on the card too; if the work moved on from one of them, update_plan and say what changed.`

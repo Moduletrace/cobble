@@ -13,6 +13,7 @@ import {
     repairedAnswerNote,
     repeatedAnswerNote,
     replyCardFailedNote,
+    replyCardOnlyFailedNote,
     replyClosingFailedNote,
     replyClosingMixedNote,
     replyClosingRequiredNote,
@@ -670,6 +671,20 @@ export default async function runTextLoop({
      */
     let card_text = "";
     /**
+     * The message a turn wrote beside a card the tool refused. It isn't the
+     * reply yet (it points at a card no one can see), but it is the sentence
+     * the card belongs under: once a later turn puts the card up, it becomes
+     * `card_text`. Job 694 wrote it on its first turn, fixed the card's
+     * arguments twice, and then had nothing left to send.
+     */
+    let failed_card_text = "";
+    /**
+     * A card call was refused earlier in this run. When the card then goes
+     * up, the run has made progress, so it gets one more turn for
+     * `send_reply` instead of failing on the retries the refusals used up.
+     */
+    let card_refused = false;
+    /**
      * A run whose prompt no longer fits the working context, with nothing
      * trimmable left, has been told, once (`oversizedRequestNote`).
      */
@@ -1280,6 +1295,7 @@ export default async function runTextLoop({
                  */
                 draft_text = "";
                 card_text = "";
+                failed_card_text = "";
                 told_closing_text = false;
                 continue;
             }
@@ -1512,12 +1528,19 @@ export default async function runTextLoop({
          */
         const send_reply_failed = failed_closing.some((use) => use.name === SendReplyToolName);
         const failed_cards = failed_closing.filter((use) => use.name !== SendReplyToolName).map((use) => use.name);
-        const closing_failed_note =
-            send_reply_failed || !called_send_reply
-                ? called_send_reply || require_closing_answer
-                    ? replyClosingFailedNote
-                    : closingFailedNote
-                : replyCardFailedNote({ tools: failed_cards });
+        /**
+         * A card refused in a turn with no `send_reply` is the card's
+         * failure, not the send's: telling the model "send_reply did not go
+         * through" there hid the schema error it had to fix (job 694, three
+         * turns on `ask_user`'s options).
+         */
+        const closing_failed_note = send_reply_failed
+            ? replyClosingFailedNote
+            : called_send_reply
+              ? replyCardFailedNote({ tools: failed_cards })
+              : require_closing_answer
+                ? replyCardOnlyFailedNote({ tools: failed_cards })
+                : closingFailedNote;
         const closing_worked = closing && !closing_failed && closing_required;
         /**
          * The message this turn wrote beside the call. An earlier draft is
@@ -1545,6 +1568,35 @@ export default async function runTextLoop({
          * and pairing it with "Which date rule?" put "I checked the date
          * rules." under it.
          */
+        const card_went_up = asked_something && closing && !closing_failed;
+
+        /**
+         * A refused card keeps the message written beside it for the turn
+         * that puts the card up; a turn that drops the card (no card call)
+         * never gets it, since it pointed at a card that isn't there.
+         */
+        if (asked_something && closing_failed && written_text) {
+            failed_card_text = written_text;
+        }
+
+        if (card_went_up && !written_text && !card_text.trim() && failed_card_text.trim()) {
+            card_text = failed_card_text;
+        }
+
+        if (card_went_up) failed_card_text = "";
+
+        /**
+         * The card is up after refusals spent the retries: one more turn for
+         * `send_reply`, since the run made the progress the bound is there to
+         * demand (job 694 put its card up on the third try and then failed).
+         */
+        if (card_went_up && card_refused && !called_send_reply) {
+            closing_retries = Math.min(closing_retries, AppData.MaxClosingRetries - 1);
+            card_refused = false;
+        }
+
+        if (asked_something && closing_failed) card_refused = true;
+
         const carry_card = Boolean(card_text.trim()) && !unfinishedAnswerText({ text: card_text });
         const carry_draft =
             told_closing_text && !asked_something && !unfinishedAnswerText({ text: draft_text });
@@ -1729,6 +1781,7 @@ export default async function runTextLoop({
                  */
                 draft_text = "";
                 card_text = "";
+                failed_card_text = "";
                 told_closing_text = false;
                 continue;
             }

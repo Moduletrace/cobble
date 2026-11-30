@@ -2311,6 +2311,55 @@ describe("runTextLoop required send_reply", () => {
         expect(result.text).toBe("");
     });
 
+    /**
+     * Job 694: the first turn wrote the message beside an `ask_user` whose
+     * options were objects, the second passed the questions as a string,
+     * and the third put the card up with no text. The model was told
+     * send_reply had failed (it was never called), the message from turn
+     * one was lost, and the run failed with the card finally up.
+     */
+    test("a refused card is blamed on the card, keeps its message, and the run gets to close once it goes up", async () => {
+        let card_calls = 0;
+        const pickyAsk: HarnessTool<{ options: string[] }> = {
+            name: "ask_user",
+            description: "Asks the user.",
+            schema: z.object({ options: z.array(z.string()) }),
+            run: async () => {
+                card_calls++;
+                return "Asked. The card is on your message.";
+            },
+        };
+
+        const { generate, seen } = scripted([
+            {
+                text: "Two decisions before I generate.",
+                tool_calls: [{ id: "a1", name: "ask_user", arguments: `{"options":[{"label":"Crop"},{"label":"Keep"}]}` }],
+            },
+            { tool_calls: [{ id: "a2", name: "ask_user", arguments: `{"options":"[\\"Crop\\",\\"Keep\\"]"}` }] },
+            { tool_calls: [{ id: "a3", name: "ask_user", arguments: `{"options":["Crop","Keep"]}` }] },
+            { tool_calls: [{ id: "s1", name: "send_reply", arguments: `{"status":"done"}` }] },
+        ]);
+
+        const result = await runTextLoop({
+            system: "s",
+            messages: [{ role: "user", content: "Harden the prompt." }],
+            tools: [sendReply, pickyAsk],
+            generate,
+            resolveCandidates,
+            require_closing_answer: true,
+        });
+
+        const told = seen[1]!.messages.at(-1)!.content as string;
+
+        expect(told).not.toBe(replyClosingFailedNote);
+        expect(told).toContain("The card was not put up");
+        expect(told).toContain("ask_user");
+        expect(card_calls).toBe(1);
+        expect(seen).toHaveLength(4);
+        expect(result.review_note).toBeUndefined();
+        expect(result.text).toBe("Two decisions before I generate.");
+    });
+
     test("send_reply with no message beside it is told once", async () => {
         const { generate, seen } = scripted([
             { tool_calls: [{ id: "s1", name: "send_reply", arguments: `{"status":"done"}` }] },

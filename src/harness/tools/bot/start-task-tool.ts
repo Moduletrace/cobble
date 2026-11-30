@@ -30,6 +30,11 @@ type Params = {
      * the child run's report ends on the card that moves the plan on.
      */
     plan_id?: number | null;
+    /**
+     * The task run handing work on, so its own open job is not the run the
+     * new one is refused against.
+     */
+    job_id?: number | string;
 };
 
 type Args = {
@@ -65,6 +70,7 @@ export default function startTaskTool({
     message_id,
     run_kind,
     plan_id,
+    job_id: asking_job_id,
 }: Params): HarnessTool<Args> {
     const listed = computers
         .map((computer) => `${computer.id} (${computer.name || computer.kind})`)
@@ -104,6 +110,7 @@ export default function startTaskTool({
                 message_id,
                 run_kind,
                 plan_id,
+                job_id: asking_job_id,
                 tool_name: "start_task",
                 work: {
                     title: args.title,

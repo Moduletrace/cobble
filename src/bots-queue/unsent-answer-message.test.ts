@@ -1,5 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { closingNoTextNote, closingToolGoneNote, replyDraftNote, replyNoTextNote } from "@/src/data/harness-prompts";
+import {
+    closingNoTextNote,
+    closingToolGoneNote,
+    replyCardFailedNote,
+    replyCardOnlyFailedNote,
+    replyClosingFailedNote,
+    replyClosingMixedNote,
+    replyClosingRequiredNote,
+    replyDraftNote,
+    replyNoTextNote,
+} from "@/src/data/harness-prompts";
+import planStepReviewNote from "./plan-step-review";
 import unsentAnswerMessage from "./unsent-answer-message";
 
 /**
@@ -27,6 +38,28 @@ describe("unsentAnswerMessage", () => {
         expect(unsentAnswerMessage({ note: closingToolGoneNote })).toBe(
             `The run's last turn called a tool it no longer had, so its message wasn't sent.`,
         );
+    });
+
+    test("closing failures name the call that failed, never the review (jobs 680, 694, 700)", () => {
+        expect(unsentAnswerMessage({ note: replyClosingFailedNote })).toContain("call that sends the message");
+        expect(unsentAnswerMessage({ note: replyClosingRequiredNote })).toContain("never sent the message");
+        expect(unsentAnswerMessage({ note: replyClosingMixedNote })).toContain("other work");
+        expect(unsentAnswerMessage({ note: replyCardOnlyFailedNote({ tools: ["ask_user"] }) })).toContain("card");
+        expect(unsentAnswerMessage({ note: replyCardFailedNote({ tools: ["suggest_next_steps"] }) })).toContain("card");
+
+        for (const note of [replyClosingFailedNote, replyClosingRequiredNote, replyCardOnlyFailedNote({ tools: ["ask_user"] })]) {
+            expect(unsentAnswerMessage({ note })).not.toContain("app's record");
+        }
+    });
+
+    test("a plan step that ended wrong says so", () => {
+        const note = planStepReviewNote({
+            plan: { id: 2, title: "Finish", current_step: 0, total_steps: 3 },
+            on_step: true,
+            tool_uses: [],
+        });
+
+        expect(unsentAnswerMessage({ note: note! })).toContain("plan step");
     });
 
     test("a check against the record keeps saying so", () => {

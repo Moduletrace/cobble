@@ -1,5 +1,6 @@
 import HarnessError from "../harness-error";
 import isContextOverflowError from "./is-context-overflow-error";
+import isContentFilterError from "./is-content-filter-error";
 import parseRetryAt from "./parse-retry-at";
 import redactProviderError from "./redact-provider-error";
 
@@ -66,17 +67,26 @@ export default function toHarnessError({
      */
     const overflow = isContextOverflowError({ status, detail: provider_detail });
 
+    /**
+     * The provider's content filter refused something in the transcript:
+     * the same transcript is refused again on every retry, so the run stops
+     * here and says plainly that it was the provider's filter (job 698).
+     */
+    const filtered = !overflow && isContentFilterError({ status, detail: provider_detail });
+
     const advice = overflow
         ? "\nSet this model's context window under Settings > Models: a model with none declared is assumed to have 1,000,000."
-        : "";
+        : filtered
+          ? `\n${provider_name}'s content filter refused this run: something in the conversation or what its tools read was flagged, not necessarily your message. Run it again with a narrower request, or use a model from another provider under Settings > Models.`
+          : "";
 
-    const retryable = [408, 409, 425, 429].includes(status) || status >= 500;
+    const retryable = !filtered && ([408, 409, 425, 429].includes(status) || status >= 500);
 
     return new HarnessError({
-        message: `${redactProviderError({ text: `${provider_name}: ${detail}${address}${hint}` }).slice(0, overflow ? 320 : 400)}${advice}`,
+        message: `${redactProviderError({ text: `${provider_name}: ${detail}${address}${hint}` }).slice(0, overflow || filtered ? 320 : 400)}${advice}`,
         status,
         retryable,
-        fatal: overflow,
+        fatal: overflow || filtered,
         retry_at: retryable && headers ? parseRetryAt({ headers }) : undefined,
         provider_wide: status == 401 || status == 402,
         candidate_key,

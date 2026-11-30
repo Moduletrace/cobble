@@ -31,9 +31,12 @@ const UnderWayPatterns = [
     /**
      * "What I sent @SEO Expert", "I've passed the brief on to [bot:6]": a
      * request claimed as made. Only `ask_bot` makes one, so the app's
-     * record decides whether it's true.
+     * record decides whether it's true. Only the bot's own claim counts
+     * ("I sent", "I've passed"): a status line such as "#5 - handed to
+     * [bot:6] (PR #10 open)" reports a hand-over made days before, and
+     * faulting it refused an honest plan report twice (job 809).
      */
-    /\b(?:sent|passed|forwarded|handed)\b[^.!?\n]{0,80}(?:@[a-z0-9_-]+|\[bot:\d+\])/i,
+    /\bI(?:(?:'|’)ve)?\s+(?:just\s+|now\s+|already\s+)?(?:sent|passed|forwarded|handed)\b[^.!?\n]{0,80}(?:@[a-z0-9_-]+|\[bot:\d+\])/i,
     /**
      * "I'm starting the hydration work on computer 1", "I've kicked off
      * the run": a run claimed as started, without the "now" or the
