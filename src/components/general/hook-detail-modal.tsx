@@ -101,7 +101,15 @@ export default function HookDetailModal({ hook, can_manage = false, onClose, onE
                                 <TaskFactRow label="Runner">
                                     {runner.running
                                         ? `Up since ${relativeTime({ at: Number(hook.runner_started_at) || Date.now() })}`
-                                        : hook.runner_last_error || "Down"}
+                                        : "Down"}
+                                </TaskFactRow>
+                                {runner.error ? (
+                                    <TaskFactRow label="Check failed">{runner.error}</TaskFactRow>
+                                ) : null}
+                                <TaskFactRow label="Last checked">
+                                    {hook.runner_checked_at
+                                        ? relativeTime({ at: Number(hook.runner_checked_at) })
+                                        : "Not yet"}
                                 </TaskFactRow>
                                 {hook.runner_command ? (
                                     <TaskFactRow label="Runner command">

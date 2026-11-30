@@ -1,4 +1,5 @@
 import type { BotHookWithNames } from "@/src/types";
+import describeHookRunner from "./describe-hook-runner";
 
 type Params = {
     hook: BotHookWithNames;
@@ -12,7 +13,8 @@ type Params = {
 
 /**
  * One hook as a bot reads it: id, name, what calls it, where it runs, its
- * state, runs and last call (ISO, UTC), and the last error if any. Never
+ * state, runs and last call (ISO, UTC), the last error if any, and the
+ * runner it keeps with why its last check failed. Never
  * its URL or any part of its token: a bot doesn't hold those.
  */
 export default function describeBotHook({ hook, owner }: Params) {
@@ -31,6 +33,7 @@ export default function describeBotHook({ hook, owner }: Params) {
         `${runs} run${runs == 1 ? "" : "s"} so far`,
         hook.last_called_at ? `last called ${new Date(Number(hook.last_called_at)).toISOString()}` : "never called",
         hook.last_error ? `last error: ${hook.last_error}` : "",
+        describeHookRunner({ hook }),
     ];
 
     return parts.filter(Boolean).join(", ");

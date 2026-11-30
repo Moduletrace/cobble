@@ -317,7 +317,7 @@ export default function HookForm({
             ) : null}
             <Checkbox
                 title="Run silently"
-                label="Keep its runs in the hook's own thread: they never take over the conversation or notify me. Read them from the hook, or in the bot's sessions."
+                label="Run without taking over the conversation: its thread stays out of the rail, its runs don't notify me or change the bot's face. Unchecked, each run makes its thread the conversation's active session."
                 checked={silent}
                 changeHandler={setSilent}
                 labelProps={{ className: "w-full" }}

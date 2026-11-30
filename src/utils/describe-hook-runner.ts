@@ -1,0 +1,45 @@
+import type { BotHookWithNames } from "@/src/types";
+import hookRunnerState from "./hook-runner-state";
+
+type Params = {
+    hook: BotHookWithNames;
+};
+
+/**
+ * A hook's runner as a bot reads it, from what the last check stored
+ * (`syncHookRunners`): the command, the folder it starts in (inside the
+ * bot's folder, which is not a run's `~`), whether it is up, and when it
+ * isn't, why the check failed. Empty when the hook keeps no runner.
+ *
+ * A failed check says the fix is the runner itself, through a proposal:
+ * a bot that only saw "down" started the process by hand, which lasted
+ * until the computer restarted, and never learned the folder was wrong.
+ */
+export default function describeHookRunner({ hook }: Params) {
+    const state = hookRunnerState({ hook });
+
+    if (!state.configured) return "";
+
+    const where = [
+        `starts in ${hook.runner_dir ? `"${hook.runner_dir}" inside the bot's folder` : "the bot's folder"} (not your ~)`,
+        hook.runner_computer_id ? `on computer ${hook.runner_computer_id}` : "",
+    ]
+        .filter(Boolean)
+        .join(" ");
+    const checked = hook.runner_checked_at
+        ? `last checked ${new Date(Number(hook.runner_checked_at)).toISOString()}`
+        : "not checked yet";
+    const runner = `runner \`${hook.runner_command}\` ${where}`;
+
+    if (state.running) {
+        const since = hook.runner_started_at ? ` since ${new Date(Number(hook.runner_started_at)).toISOString()}` : "";
+
+        return `${runner}: running${since}, ${checked}`;
+    }
+
+    if (state.error) {
+        return `${runner}: NOT RUNNING, the check failed (${checked}): ${state.error}. Fix the runner with propose_hook (runner_command, runner_dir); starting the process by hand lasts only until the computer restarts`;
+    }
+
+    return `${runner}: not running, ${checked}`;
+}

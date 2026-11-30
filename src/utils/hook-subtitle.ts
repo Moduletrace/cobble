@@ -33,7 +33,7 @@ export default function hookSubtitle({ hook, now = Date.now(), show_bot = true, 
         `${runs} ${runs == 1 ? "run" : "runs"}`,
         hook.last_called_at ? `called ${relativeTime({ at: hook.last_called_at, now })}` : "never called",
         hook.has_signing_secret ? "signed" : "",
-        runner.configured ? `runner ${runner.note}` : "",
+        runner.configured ? `runner ${runner.note}${runner.error ? `: ${runner.error}` : ""}` : "",
         hook.last_error || "",
     ]
         .filter(Boolean)
