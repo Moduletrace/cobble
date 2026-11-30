@@ -29,13 +29,13 @@ export const handler: BunextAPIRouteHandler<APIResponseObject<AskOverview>> = as
         const [row] = (await BunSQLite.sql({
             sql: ask_id
                 ? `SELECT a.id, a.title, a.status, a.target_bot_id, a.workspace_id, a.session_id,
-                          a.previous_session_id, b.name AS requester_name, t.name AS target_name
+                          a.previous_session_id, a.kind, b.name AS requester_name, t.name AS target_name
                    FROM bot_asks a
                    LEFT JOIN bots b ON b.id = a.requester_bot_id
                    LEFT JOIN bots t ON t.id = a.target_bot_id
                    WHERE a.id = ? AND a.user_id = ? LIMIT 1`
                 : `SELECT a.id, a.title, a.status, a.target_bot_id, a.workspace_id, a.session_id,
-                          a.previous_session_id, b.name AS requester_name, t.name AS target_name
+                          a.previous_session_id, a.kind, b.name AS requester_name, t.name AS target_name
                    FROM bot_asks a
                    LEFT JOIN bots b ON b.id = a.requester_bot_id
                    LEFT JOIN bots t ON t.id = a.target_bot_id
@@ -57,6 +57,7 @@ export const handler: BunextAPIRouteHandler<APIResponseObject<AskOverview>> = as
                 session_id: row.session_id ? Number(row.session_id) : null,
                 previous_session_id: row.previous_session_id ? Number(row.previous_session_id) : null,
                 requester_name: row.requester_name ? String(row.requester_name) : null,
+                kind: row.kind == "hand_over" ? "hand_over" : "ask",
             },
         };
     } catch (error: unknown) {

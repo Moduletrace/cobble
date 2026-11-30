@@ -336,6 +336,10 @@ export type BUN_SQLITE_COBBLE_BOT_ASKS = {
      * The asked bot's session before the request opened one of its own, so its conversation can offer the way back. Not a foreign key
      */
     previous_session_id?: number | "";
+    /** 
+     * What opened it: `ask` (ask_bot, through the coordinator's gate) or `hand_over` (a task handed over and started on the user's own words, so no gate)
+     */
+    kind?: "ask" | "hand_over" | "";
 }
 
 export type BUN_SQLITE_COBBLE_BOT_SESSIONS = {

@@ -1,5 +1,5 @@
 import type { BUN_SQLITE_COBBLE_BOT_ASKS } from "@/db/types/db";
-import type { AskStatus } from "@/src/dict/ask-dict";
+import { isHandOverAsk, type AskStatus } from "@/src/dict/ask-dict";
 import askRef from "@/src/utils/ask-ref";
 import botRef from "@/src/utils/bot-ref";
 
@@ -19,6 +19,20 @@ export default function askOutcomeMessage({ ask, status, outcome }: Params) {
     /** The pill the chat renders: it links to the conversation it ran in. */
     const pill = ask.id ? ` ${askRef({ id: ask.id })}` : "";
     const target = ask.target_bot_id ? botRef({ id: ask.target_bot_id }) : "the crew";
+
+    if (isHandOverAsk({ kind: ask.kind })) {
+        const handed = ask.title ? `"${ask.title}"` : "the work";
+
+        if (status == "stopped") {
+            return `${handed}${pill}, which you handed to ${target}, was stopped: ${outcome || "the user stopped it."}`;
+        }
+
+        if (status == "failed" || status == "refused") {
+            return `${target} couldn't finish ${handed}${pill}, which you handed over:\n\n${outcome || "No reason was given."}`;
+        }
+
+        return `${target} finished ${handed}${pill}, which you handed over. Their report:\n\n${outcome || ""}`;
+    }
 
     if (status == "refused") {
         return `The coordinator turned down ${title}${pill}:\n\n${ask.gate_note || outcome || "No reason was given."}`;

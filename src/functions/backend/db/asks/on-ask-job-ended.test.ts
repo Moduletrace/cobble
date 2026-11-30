@@ -169,6 +169,24 @@ describe("onAskJobEnded - the answer reply", () => {
     });
 });
 
+describe("onAskJobEnded - a hand-over's run", () => {
+    test("its report ends the hand-over answered", async () => {
+        ask = { ...workingAsk(), kind: "hand_over" } as BUN_SQLITE_COBBLE_BOT_ASKS;
+
+        await onAskJobEnded({ job: answerJob(), text: real_answer });
+
+        expect(finished).toEqual([{ status: "answered", outcome: real_answer }]);
+    });
+
+    test("a failed run passes on why it failed", async () => {
+        ask = { ...workingAsk(), kind: "hand_over" } as BUN_SQLITE_COBBLE_BOT_ASKS;
+
+        await onAskJobEnded({ job: answerJob(), text: "The computer is down.", failed: true });
+
+        expect(finished).toEqual([{ status: "failed", outcome: "The computer is down." }]);
+    });
+});
+
 describe("onAskJobEnded - a run the answer handed the work to", () => {
     test("a result while more work is open is relayed as an update and keeps the request open", async () => {
         open_work = true;

@@ -1,6 +1,7 @@
 import type { BUN_SQLITE_COBBLE_BOT_ASKS } from "@/db/types/db";
 import askRef from "@/src/utils/ask-ref";
 import botRef from "@/src/utils/bot-ref";
+import { isHandOverAsk } from "@/src/dict/ask-dict";
 
 type Params = {
     ask: BUN_SQLITE_COBBLE_BOT_ASKS;
@@ -36,9 +37,10 @@ export default function askUpdateMessage({ ask, text, failed, ended }: Params) {
         ? `${target} couldn't finish one piece of ${title}${pill}:`
         : `${target} sent a response on ${title}${pill}:`;
 
+    const what = isHandOverAsk({ kind: ask.kind }) ? "hand-over" : "request";
     const tail = ended
-        ? `_The request had already ended; this is the answer, sent afterwards._`
-        : `_The request is still open - more may follow._`;
+        ? `_The ${what} had already ended; this is the answer, sent afterwards._`
+        : `_The ${what} is still open - more may follow._`;
 
     return `${head}\n\n${text}\n\n${tail}`;
 }

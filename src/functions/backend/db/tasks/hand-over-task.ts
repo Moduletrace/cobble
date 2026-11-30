@@ -4,9 +4,8 @@ import AppError from "@/src/utils/app-error";
 import handOverPlace from "@/src/utils/hand-over-place";
 import grabUserConversation from "../bot-sessions/grab-user-conversation";
 import ensureBotSession from "../bot-sessions/ensure-bot-session";
-import enqueueBotJob from "../bots-queue/enqueue-bot-job";
-import grabOpenBotTask from "../bots-queue/grab-open-bot-task";
-import grabOpenAskBySession from "../asks/grab-open-ask-by-session";
+import startHandOverRun from "../asks/start-hand-over-run";
+import grabOpenHandOverRun from "../bots-queue/grab-open-hand-over-run";
 import grabBotById from "../bots/grab-bot-by-id";
 import insertBotMessage from "../bots/insert-bot-message";
 import grabBotComputers from "../computers/grab-bot-computers";
@@ -64,6 +63,10 @@ export type HandedOverTask = {
      * The job doing the work; null when it wasn't started.
      */
     job_id: number | string | null;
+    /**
+     * The session the run opened; null when it wasn't started.
+     */
+    session_id: number | null;
     bot_name: string;
     workspace_id: number | null;
     /**
@@ -79,9 +82,13 @@ export type HandedOverTask = {
  * it to be worked, so by default it only moves: the task goes to the new
  * bot's list as to do, no job is queued and the notice says so. With
  * `start` true (the user asked for the work to begin now) the task goes to
- * doing, its log says who handed it over, and a job is queued in the new
- * bot's conversation with the task's brief and `params.tracker_task_id`, so
- * the bot moves this same task along and the job's end is noted on it.
+ * doing, its log says who handed it over, and a job is queued with the
+ * task's brief and `params.tracker_task_id`, so the bot moves this same task
+ * along and the job's end is noted on it. That run gets a session of its own
+ * (`startHandOverRun`), as a crew request's answer does: handed over by a
+ * bot, its report goes back to that bot and the run can send it a word on
+ * the way. A task that only moves leaves its notice in the conversation the
+ * new bot is in, since nothing runs yet.
  */
 export default async function handOverTask({
     user_id,
@@ -122,13 +129,12 @@ export default async function handOverTask({
      * The user must reach the bot there: its own chat, or the workspace.
      */
     const conversation = await grabUserConversation({ user_id, bot_id: bot.id, workspace_id: run_workspace_id });
-    const session = await ensureBotSession({ user_id, bot_id: bot.id, workspace_id: run_workspace_id });
     const title = (task.title || "Task").slice(0, 80);
-    const open = start ? await grabOpenBotTask({ bot_id: bot.id, session_id: Number(session.id), title }) : null;
+    const open = start ? await grabOpenHandOverRun({ user_id, bot_id: bot.id, tracker_task_id: task.id }) : null;
 
     if (open) {
         throw new AppError(
-            `${bot.name} already has "${title}" ${open.status == "pending" ? "queued" : "under way"} (job #${open.id}).`,
+            `${bot.name} already has "${title}" ${open.status == "pending" ? "queued" : "under way"} (run #${open.id}).`,
         );
     }
 
@@ -147,28 +153,22 @@ export default async function handOverTask({
         .filter(Boolean)
         .join("\n\n");
 
-    /**
-     * When the hand-over comes from a crew request being answered, the run
-     * carries the ask_id too, so its result goes back to the bot that asked.
-     */
-    const ask =
-        start && requested_by_session_id
-            ? await grabOpenAskBySession({ session_id: requested_by_session_id, user_id })
-            : null;
-
-    const job_id = start
-        ? await enqueueBotJob({
+    const run = start
+        ? await startHandOverRun({
               user_id,
-              bot_id: bot.id,
-              session_id: Number(session.id),
+              bot,
+              workspace_id: run_workspace_id,
               title,
-              instructions: brief,
-              params: { tracker_task_id: Number(task.id), ...(ask?.id ? { ask_id: Number(ask.id) } : {}) },
-              computer_id: computers[0]?.id || undefined,
-              requested_by_bot_id: requested_by_bot_id || undefined,
-              requested_by_session_id: requested_by_session_id || undefined,
+              brief,
+              tracker_task_id: Number(task.id),
+              computer_id: computers[0]?.id || null,
+              requested_by_bot_id,
+              requested_by_session_id,
+              notice: `${handed_by} handed me task #${task.id}: **${title}**`,
+              task_ids: [Number(task.id)],
           })
         : null;
+    const job_id = run?.job_id ?? null;
     const status = start ? "doing" : "todo";
 
     await updateTask({
@@ -185,20 +185,25 @@ export default async function handOverTask({
         bot_id: requested_by_bot_id || null,
     });
 
-    await pushBotNotice({
-        bot_id: bot.id,
-        message: await insertBotMessage({
+    if (!start) {
+        const session = await ensureBotSession({ user_id, bot_id: bot.id, workspace_id: run_workspace_id });
+
+        await pushBotNotice({
             bot_id: bot.id,
-            session_id: Number(session.id),
-            workspace_id: run_workspace_id,
-            text: `${handed_by} handed me task #${task.id}: **${title}**${start ? "" : ". It's on my list; I'll start when you say."}`,
-            task_ids: [Number(task.id)],
-        }),
-    });
+            message: await insertBotMessage({
+                bot_id: bot.id,
+                session_id: Number(session.id),
+                workspace_id: run_workspace_id,
+                text: `${handed_by} handed me task #${task.id}: **${title}**. It's on my list; I'll start when you say.`,
+                task_ids: [Number(task.id)],
+            }),
+        });
+    }
 
     return {
         task: { ...moved, status },
         job_id,
+        session_id: run?.session_id ?? null,
         bot_name: conversation.bot.name || bot.name || "The bot",
         workspace_id: run_workspace_id,
         joined,

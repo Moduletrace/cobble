@@ -7,6 +7,8 @@ import type {
 import insertBotMessage from "../bots/insert-bot-message";
 import ensureBotSession from "../bot-sessions/ensure-bot-session";
 import stripQuestionRefs from "@/src/utils/strip-question-refs";
+import parseJobJson from "@/src/bots-queue/parse-job-json";
+import { AskStages } from "@/src/dict/ask-dict";
 
 type Params = {
     job: BUN_SQLITE_COBBLE_BOTS_QUEUE;
@@ -33,6 +35,12 @@ export default async function relayJobToRequester({ job, text, failed, task_ids 
     if (!job.requested_by_bot_id || !job.bot_id || job.requested_by_bot_id == job.bot_id) {
         return null;
     }
+
+    /**
+     * A hand-over's run is its request's answer: `onAskJobEnded` reports it
+     * back (and wakes the bot that handed it over), so it isn't told twice.
+     */
+    if (parseJobJson({ text: job.params })?.stage == AskStages.answer) return null;
 
     const worker = (
         await BunSQLite.sql<BUN_SQLITE_COBBLE_BOTS>({

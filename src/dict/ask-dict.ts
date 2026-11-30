@@ -86,3 +86,25 @@ export const AskAnswerJobTitle = "Crew request";
  */
 export const AskKeepDaysSettingKey = "ask_keep_days";
 export const AskMaxPerPlaceSettingKey = "ask_max_per_place";
+/**
+ * What opened a request. `ask` is `ask_bot`, which goes through the
+ * coordinator's gate. `hand_over` is a task one bot handed another and
+ * started because the user said so (`delegate_task`, `hand_over_task`): no
+ * gate, but the same thread of its own, interim updates and result back.
+ */
+export const AskKinds = [
+    {
+        title: "Crew request",
+        value: "ask",
+    },
+    {
+        title: "Hand-over",
+        value: "hand_over",
+    },
+] as const;
+
+export type AskKind = (typeof AskKinds)[number]["value"];
+
+export function isHandOverAsk({ kind }: { kind?: string | null }) {
+    return kind == "hand_over";
+}

@@ -649,6 +649,10 @@ export type AskOverview = {
     session_id: number | null;
     previous_session_id: number | null;
     requester_name: string | null;
+    /**
+     * `hand_over`: a task another bot handed over on the user's word.
+     */
+    kind: "ask" | "hand_over";
 };
 
 export type CrewRequest = {

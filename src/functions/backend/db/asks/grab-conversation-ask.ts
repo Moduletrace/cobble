@@ -34,7 +34,9 @@ export type ConversationAsk = {
  * The crew request the bot is answering for this user, if one is open. The
  * answer runs in the bot's own conversation, and stays `working` while any
  * run it started is still open, so the row under the last message reads this
- * to say who it's answering for as long as the work is under way.
+ * to say who it's answering for as long as the work is under way. A
+ * hand-over is a task run, so its thread shows the task's own working row
+ * (with its progress) instead.
  */
 export default async function grabConversationAsk({
     user_id,
@@ -52,7 +54,8 @@ export default async function grabConversationAsk({
             FROM bot_asks a
             LEFT JOIN bots b ON b.id = a.requester_bot_id
             LEFT JOIN workspaces w ON w.id = a.workspace_id
-            WHERE a.user_id = ? AND a.target_bot_id = ? AND a.status = 'working' ${place}
+            WHERE a.user_id = ? AND a.target_bot_id = ? AND a.status = 'working'
+                AND COALESCE(a.kind, 'ask') = 'ask' ${place}
             ORDER BY a.id DESC
             LIMIT 1`,
         values,

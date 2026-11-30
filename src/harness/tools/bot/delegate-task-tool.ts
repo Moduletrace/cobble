@@ -1,17 +1,12 @@
 import { z } from "zod";
 import type { BUN_SQLITE_COBBLE_BOTS, BUN_SQLITE_COBBLE_WORKSPACES } from "@/db/types/db";
-import pushBotNotice from "@/src/bots-queue/push-bot-notice";
 import assertUserAsked from "@/src/functions/backend/db/bots/assert-user-asked";
-import enqueueBotJob from "@/src/functions/backend/db/bots-queue/enqueue-bot-job";
-import grabOpenBotTask from "@/src/functions/backend/db/bots-queue/grab-open-bot-task";
-import grabOpenAskBySession from "@/src/functions/backend/db/asks/grab-open-ask-by-session";
+import startHandOverRun from "@/src/functions/backend/db/asks/start-hand-over-run";
 import ensureBotInWorkspace from "@/src/functions/backend/db/workspaces/ensure-bot-in-workspace";
 import grabRunTask from "@/src/functions/backend/db/tasks/grab-run-task";
 import handOverTask from "@/src/functions/backend/db/tasks/hand-over-task";
-import insertBotMessage from "@/src/functions/backend/db/bots/insert-bot-message";
 import grabCrewWorkers from "@/src/functions/backend/db/bots/grab-crew-workers";
 import grabBotComputers from "@/src/functions/backend/db/computers/grab-bot-computers";
-import ensureBotSession from "@/src/functions/backend/db/bot-sessions/ensure-bot-session";
 import type { HarnessTool } from "../../types";
 
 type Params = {
@@ -118,7 +113,7 @@ export default function delegateTaskTool({
 
     return {
         name: "delegate_task",
-        description: `Hand a task to a crew member. They run it in the background and post the result in their own conversation; it's also reported back here when they finish or fail. Write the instructions as a full brief: what to do, where, and how they'll know it's done. To hand over a task already on a list (list_tasks), pass its task_id instead of writing a new one: it moves to the crew member's list (a workspace's task stays on the workspace's list and runs there) and they work that same task; title and instructions are then optional, the task's brief is used and yours is added to it. Handing a task over never starts it: it lands there as to do, and only start: true (when the user asked for the work to begin now) marks it doing and queues the run. When the user asked for the move but not for it to start, ask first with ask_user (one card, every task they named: hand over and start, hand over to wait, leave it) and hand over only once they've answered. A new brief with no task_id always runs at once. Pass the user's own words asking for this in because; a quote they did not write in this conversation is refused. Crew: ${crew}.${
+        description: `Hand a task to a crew member. They run it in the background in a session of its own in their conversation (never the one they were in), can send you a word on the way, and their report comes back here when they finish or fail. Write the instructions as a full brief: what to do, where, and how they'll know it's done. To hand over a task already on a list (list_tasks), pass its task_id instead of writing a new one: it moves to the crew member's list (a workspace's task stays on the workspace's list and runs there) and they work that same task; title and instructions are then optional, the task's brief is used and yours is added to it. Handing a task over never starts it: it lands there as to do, and only start: true (when the user asked for the work to begin now) marks it doing and queues the run. When the user asked for the move but not for it to start, ask first with ask_user (one card, every task they named: hand over and start, hand over to wait, leave it) and hand over only once they've answered. A new brief with no task_id always runs at once. Pass the user's own words asking for this in because; a quote they did not write in this conversation is refused. Crew: ${crew}.${
             workspace_id
                 ? ` You are working in a workspace, so the task runs there: in this workspace's context.`
                 : ` Leave workspace_id out to run it in the crew member's own chat: only its own memory, files and directly assigned computers apply there, and the user finds the result by talking to it on its own. Add workspace_id to run it in one of the user's workspaces instead: the workspace's shared context, the member's instructions and memory there, its files and its computers (the workspace's own and the member's) all apply, and the result lands in its conversation in that workspace, beside the project it belongs to. Pick a workspace when the work belongs to that project; the member is added to it when it isn't in it yet. Workspaces: ${places || "none"}.`
@@ -220,7 +215,7 @@ export default function delegateTaskTool({
                     return `Task #${task.id} "${task.title}" is on ${worker.name}'s list now${where}, as to do. Nothing is running: they start when the user tells them to.${handed.joined}`;
                 }
 
-                return `Task #${task.id} "${task.title}" is with ${worker.name} now (job #${handed.job_id})${where}, marked doing.${handed.joined} They work that same task; the result is reported back here.`;
+                return `Task #${task.id} "${task.title}" is with ${worker.name} now (job #${handed.job_id})${where}, marked doing.${handed.joined} They work that same task in a session of its own; their report comes back here when it ends, and they can send you a word on the way.`;
             }
 
             if (!args.title?.trim() || !args.instructions?.trim()) {
@@ -238,55 +233,26 @@ export default function delegateTaskTool({
                 bot_id: worker.id,
                 workspace_id: target_workspace_id,
             });
-            const worker_session = await ensureBotSession({
-                user_id,
-                bot_id: worker.id,
-                workspace_id: target_workspace_id,
-            });
-            const open = await grabOpenBotTask({
-                bot_id: worker.id,
-                session_id: Number(worker_session.id),
-                title,
-            });
-
-            if (open) {
-                throw new Error(
-                    `${worker.name} already has run #${open.id} "${title}" ${open.status == "pending" ? "queued" : "under way"}. Don't hand it over again; it's reported back here when they finish.`,
-                );
-            }
-
             /**
-             * When the hand-over comes from a crew request being answered,
-             * the worker's run carries the ask_id so its result also goes
-             * back to the bot that asked, not just to this conversation.
+             * The run opens a session of its own in the worker's
+             * conversation, so it never lands in whatever that was on, and
+             * its report comes back here (`startHandOverRun`).
              */
-            const ask = await grabOpenAskBySession({ session_id, user_id });
-
-            const job_id = await enqueueBotJob({
+            const { job_id } = await startHandOverRun({
                 user_id,
-                bot_id: worker.id,
-                session_id: Number(worker_session.id),
+                bot: worker,
+                workspace_id: target_workspace_id,
                 title,
-                instructions,
-                computer_id: computers[0]?.id || undefined,
+                brief: instructions,
+                computer_id: computers[0]?.id || null,
                 requested_by_bot_id: requester_id,
                 requested_by_session_id: session_id,
-                params: ask?.id ? { ask_id: Number(ask.id) } : undefined,
-            });
-
-            await pushBotNotice({
-                bot_id: worker.id,
-                message: await insertBotMessage({
-                    bot_id: worker.id,
-                    session_id: Number(worker_session.id),
-                    workspace_id: target_workspace_id,
-                    text: `${requester_name} asked me to: **${title}**`,
-                }),
+                notice: `${requester_name} asked me to: **${title}**`,
             });
 
             return `Run #${job_id} is with ${worker.name}${
                 target_workspace_id ? ` in workspace ${target_workspace_id}` : " in their own chat"
-            } (a run, not a task on the to-do list: list_tasks doesn't show it).${joined} Their result will be in that conversation and reported back here.`;
+            }, in a session of its own there (a run, not a task on the to-do list: list_tasks doesn't show it).${joined} Their report comes back here when it ends, and they can send you a word on the way.`;
         },
     };
 }

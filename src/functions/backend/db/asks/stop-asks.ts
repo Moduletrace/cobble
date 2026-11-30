@@ -25,6 +25,9 @@ type Params = {
  * Stops every request a bot made from a run the user just stopped: the ask
  * ends as `stopped` (the asking bot is told, but not woken, since its run is
  * the one that was stopped) and whatever run was working it is cancelled.
+ * A hand-over is left alone: the user asked for that work themselves, and
+ * stopping the bot that handed it over (often still writing its reply when
+ * Stop is pressed) is not stopping the work; its report still comes back.
  */
 export default async function stopAsks({ user_id, requester_bot_id, job_ids, session_ids }: Params) {
     if (!job_ids.length && !session_ids.length) return [];
@@ -41,7 +44,7 @@ export default async function stopAsks({ user_id, requester_bot_id, job_ids, ses
 
     const res = await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_ASKS>({
         sql: `SELECT * FROM bot_asks WHERE user_id = ? AND requester_bot_id = ?
-            AND (${match}) AND status IN ('pending', 'working')`,
+            AND (${match}) AND status IN ('pending', 'working') AND COALESCE(kind, 'ask') = 'ask'`,
         values: [
             Number(user_id),
             Number(requester_bot_id),

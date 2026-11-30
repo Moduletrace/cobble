@@ -4,7 +4,7 @@ import parseJobJson from "@/src/bots-queue/parse-job-json";
 import claimsWorkUnderWay from "@/src/utils/claims-work-under-way";
 import { WorkStartingTools } from "@/src/utils/reply-claim-problems";
 import stripQuestionRefs from "@/src/utils/strip-question-refs";
-import { AskStages } from "@/src/dict/ask-dict";
+import { AskStages, isHandOverAsk } from "@/src/dict/ask-dict";
 import hasOpenWork from "../bots-queue/has-open-work";
 import deleteEmptyAskSession from "../bot-sessions/delete-empty-ask-session";
 import askUpdateMessage from "./ask-update-message";
@@ -139,7 +139,13 @@ export default async function onAskJobEnded({ job, text, failed, tool_uses = [] 
             await finishAsk({
                 ask,
                 status: "failed",
-                outcome: "The bot it was passed to couldn't answer. Try again, or ask another bot.",
+                /**
+                 * A hand-over's run is the work itself: why it failed is what
+                 * the bot that handed it over needs to hear.
+                 */
+                outcome: isHandOverAsk({ kind: ask.kind })
+                    ? (text || "").trim() || "The run failed."
+                    : "The bot it was passed to couldn't answer. Try again, or ask another bot.",
             });
 
             return;

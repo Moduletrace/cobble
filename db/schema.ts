@@ -52,7 +52,7 @@ import {
     CustomToolKinds,
     CustomToolStatuses,
 } from "@/src/dict/custom-tool-dict";
-import { AskStatuses } from "@/src/dict/ask-dict";
+import { AskKinds, AskStatuses } from "@/src/dict/ask-dict";
 import {
     TaskAuthors,
     TaskMediaKinds,
@@ -401,6 +401,13 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     fieldName: "previous_session_id",
                     fieldDescription: `The asked bot's session before the request opened one of its own, so its conversation can offer the way back. Not a foreign key`,
                     dataType: "INTEGER",
+                },
+                {
+                    fieldName: "kind",
+                    fieldDescription: `What opened it: \`ask\` (ask_bot, through the coordinator's gate) or \`hand_over\` (a task handed over and started on the user's own words, so no gate)`,
+                    dataType: "TEXT",
+                    options: AskKinds.map((k) => k.value),
+                    defaultValue: "ask",
                 },
             ],
             indexes: [

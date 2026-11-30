@@ -187,11 +187,14 @@ export default function MessageThread({
     /**
      * The user's own message the thread ends on, with nothing on its way: a
      * stopped run, or one that ended without a word, leaves it waiting
-     * forever. The row under it says so and offers to answer it again.
+     * forever. The row under it says so and offers to answer it again. A
+     * task run of this session is on its way too, even while it is still
+     * queued: a hand-over's session opens with the brief on the user's side
+     * and its answer is that run's report, not a reply.
      */
     const last_shown = shown[shown.length - 1];
     const unanswered =
-        !awaiting_reply && !receiving && !moved_on && last_shown?.author == "user"
+        !awaiting_reply && !receiving && !moved_on && !has_task && last_shown?.author == "user"
             ? last_shown
             : null;
     const scroll = useThreadScroll({ messages: shown });

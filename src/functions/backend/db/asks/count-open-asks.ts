@@ -12,7 +12,8 @@ type Params = {
 export default async function countOpenAsks({ user_id, requester_bot_id }: Params) {
     const res = await BunSQLite.sql<{ n: number }>({
         sql: `SELECT COUNT(*) AS n FROM bot_asks
-            WHERE user_id = ? AND requester_bot_id = ? AND status IN ('pending', 'working')`,
+            WHERE user_id = ? AND requester_bot_id = ? AND status IN ('pending', 'working')
+                AND COALESCE(kind, 'ask') = 'ask'`,
         values: [Number(user_id), Number(requester_bot_id)],
     });
 

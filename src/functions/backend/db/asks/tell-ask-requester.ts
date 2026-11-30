@@ -36,13 +36,20 @@ export default async function tellAskRequester({ ask, text, wake = true }: Param
 
     const origin = await grabUserBotSession({ session_id: ask.origin_session_id!, user_id: Number(ask.user_id)! });
 
+    /**
+     * The asking bot's own place: the origin's, which a hand-over from the
+     * coordinator's own chat into a workspace doesn't share with the request
+     * (`ask.workspace_id` is where the work runs).
+     */
+    const workspace_id = origin ? Number(origin.workspace_id) || null : Number(ask.workspace_id) || null;
+
     const session =
         origin?.status == "active"
             ? origin
             : await ensureBotSession({
                   user_id: Number(ask.user_id)!,
                   bot_id: requester.id,
-                  workspace_id: Number(ask.workspace_id) || null,
+                  workspace_id,
               });
 
     if (!session?.id) {
@@ -52,7 +59,7 @@ export default async function tellAskRequester({ ask, text, wake = true }: Param
     const message = await insertUserMessage({
         bot_id: requester.id,
         session_id: session.id,
-        workspace_id: Number(ask.workspace_id) || null,
+        workspace_id: Number(session.workspace_id) || null,
         text,
         from_ask_id: Number(ask.id),
     });

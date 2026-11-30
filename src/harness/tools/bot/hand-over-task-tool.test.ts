@@ -108,7 +108,7 @@ describe("handOverTaskTool", () => {
         expect(handedArgs?.start).toBe(true);
         expect(String(answer)).toContain("is with Software Engineer now (job #312)");
         expect(String(answer)).toContain("it's off your list");
-        expect(String(answer)).toContain("their result is reported back here");
+        expect(String(answer)).toContain("their report comes back here when it ends");
     });
 
     test("the same task, not a copy: it reports the new bot's joined note", async () => {

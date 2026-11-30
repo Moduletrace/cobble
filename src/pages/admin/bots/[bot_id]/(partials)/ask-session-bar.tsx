@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import conversationHref from "@/src/utils/conversation-href";
 import askPreviousSessionId from "@/src/utils/ask-previous-session-id";
 import type { AskOverview } from "@/src/types";
+import askSessionBarText from "../(utils)/ask-session-bar-text";
 
 type Props = {
     bot_id: number;
@@ -65,9 +66,7 @@ export default function AskSessionBar({ bot_id, workspace_id, session_id }: Prop
         <Stack className="shrink-0 gap-0! items-stretch border-0 border-b border-solid border-hairline">
             <Row className="w-full max-w-container mx-auto py-3 gap-3! md:gap-4! flex-nowrap items-center justify-between px-3 md:px-6">
                 <Span className="min-w-0 text-sm text-ink-secondary truncate">
-                    {ask.requester_name
-                        ? `This session is a crew request from ${ask.requester_name}.`
-                        : "This session is a crew request."}
+                    {askSessionBarText({ ask })}
                 </Span>
                 <Button
                     title="Go back to the conversation before this request"

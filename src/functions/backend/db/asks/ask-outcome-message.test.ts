@@ -49,4 +49,15 @@ describe("askOutcomeMessage", () => {
     test("names an unnamed request without empty quotes", () => {
         expect(askOutcomeMessage({ ask: { ...ask, title: "" }, status: "refused" })).toContain("your crew request");
     });
+
+    test("a hand-over's report says it was work handed over, not a request the coordinator passed on", () => {
+        const handed = { ...ask, kind: "hand_over" } as BUN_SQLITE_COBBLE_BOT_ASKS;
+        const text = askOutcomeMessage({ ask: handed, status: "answered", outcome: "Shipped." });
+
+        expect(text).toBe('[bot:12] finished "Cite the sheet" [ask:3], which you handed over. Their report:\n\nShipped.');
+        expect(askOutcomeMessage({ ask: handed, status: "failed", outcome: "No computer." })).toContain(
+            "couldn't finish",
+        );
+        expect(askOutcomeMessage({ ask: handed, status: "stopped" })).not.toContain("coordinator");
+    });
 });
