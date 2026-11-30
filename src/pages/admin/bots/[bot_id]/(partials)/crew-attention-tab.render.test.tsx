@@ -54,6 +54,20 @@ describe("CrewAttentionTab", () => {
         expect(html).toContain("Working (1)");
     });
 
+    test("in a workspace it waits for the whole crew instead of listing the page's", () => {
+        const html = renderToString(
+            <AppContext.Provider value={{ pageProps } as AppContextObject}>
+                <CrewBotsContext.Provider value={crew}>
+                    <CrewWorkspacesContext.Provider value={workspaces}>
+                        <CrewAttentionTab workspace_id={5} />
+                    </CrewWorkspacesContext.Provider>
+                </CrewBotsContext.Provider>
+            </AppContext.Provider>,
+        );
+
+        expect(html).not.toContain("Needs you (");
+    });
+
     test("says so when nothing needs the user", () => {
         expect(render({ bots: [coordinator] })).toContain("Nothing needs you");
     });

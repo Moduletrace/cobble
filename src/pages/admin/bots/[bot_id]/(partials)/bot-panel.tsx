@@ -169,7 +169,7 @@ export default function BotPanel({
                     />
                 </Row>
                 <Stack className="grow min-h-0 overflow-y-auto gap-4! items-stretch px-4 pt-4 pb-6 [&>*]:shrink-0">
-                    {open && tab == "crew" && is_coordinator ? <CrewAttentionTab /> : null}
+                    {open && tab == "crew" && is_coordinator ? <CrewAttentionTab workspace_id={workspace_id || null} /> : null}
                     {open && tab == "settings" ? (
                         can_edit ? (
                             <>

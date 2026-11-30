@@ -1,39 +1,32 @@
 import { useContext } from "react";
-import Span from "@moduletrace/twui/layout/Span";
-import { AppContext } from "@/src/pages/__root";
-import crewAttention from "@/src/utils/crew-attention";
+import Loading from "@moduletrace/twui/elements/Loading";
 import { CrewBotsContext } from "../(data)/crew-bots-context";
-import { CrewWorkspacesContext } from "../(data)/crew-workspaces-context";
-import CrewAttentionGroup from "./crew-attention-group";
+import useWholeCrew from "../(hooks)/use-whole-crew";
+import CrewAttentionList from "./crew-attention-list";
+import LiveCrewAttentionList from "./live-crew-attention-list";
+
+type Props = {
+    /**
+     * The workspace the coordinator's conversation is in, if any.
+     */
+    workspace_id?: number | null;
+};
 
 /**
  * The coordinator panel's Crew tab: the workers its status line counts,
  * the ones that need the user first, each linking to the chat it needs
- * them in (a workspace's or its own). Read from the live crew the page
- * keeps, so it follows every face push without a read of its own.
+ * them in (a workspace's or its own). In its own chat the page's live
+ * crew is the whole crew; in a workspace the page holds only that
+ * workspace's bots, so the tab reads the whole crew itself
+ * (`useWholeCrew`), or a bot needing the user elsewhere went unlisted.
  */
-export default function CrewAttentionTab() {
-    const { pageProps } = useContext(AppContext);
-    const bots = useContext(CrewBotsContext);
-    const workspaces = useContext(CrewWorkspacesContext);
-    const { needs_you, working } = crewAttention({ bots });
-    const pathname = pageProps?.url?.pathname;
+export default function CrewAttentionTab({ workspace_id }: Props) {
+    const page_bots = useContext(CrewBotsContext);
+    const { crew, version } = useWholeCrew({ enabled: Boolean(workspace_id) });
 
-    if (!needs_you.length && !working.length) {
-        return (
-            <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                Nothing needs you, and no bot is working.
-            </Span>
-        );
-    }
+    if (!workspace_id) return <CrewAttentionList bots={page_bots} />;
 
-    return (
-        <>
-            <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                The bots that need you or are working, each opening the chat it's in.
-            </Span>
-            <CrewAttentionGroup title="Needs you" entries={needs_you} workspaces={workspaces} pathname={pathname} />
-            <CrewAttentionGroup title="Working" entries={working} workspaces={workspaces} pathname={pathname} />
-        </>
-    );
+    if (!crew) return <Loading />;
+
+    return <LiveCrewAttentionList key={version} bots={crew} />;
 }
