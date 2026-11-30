@@ -90,6 +90,11 @@ export type User = {
 export type BotWithFace = BUN_SQLITE_COBBLE_BOTS & {
     face?: BotFace;
     status_line?: string;
+    /**
+     * The workspace of the conversation whose job set the face, null for
+     * the bot's own chat: where the coordinator's Crew list links it.
+     */
+    face_workspace_id?: number | null;
 };
 
 /**
@@ -703,6 +708,11 @@ export type BotUpdatedData = {
     id: number;
     face: BotFace;
     status_line: string;
+    /**
+     * The workspace of the conversation whose job set the face, null for
+     * the bot's own chat.
+     */
+    face_workspace_id?: number | null;
     /**
      * The newest of the user's active tasks, null when there is none. Kept
      * for a reader that wants one; `tasks` has them all, since the newest

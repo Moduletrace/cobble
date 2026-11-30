@@ -2675,6 +2675,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     fieldDescription: `Short status sentence, e.g. "Waiting on you"`,
                     dataType: "TEXT",
                 },
+                {
+                    fieldName: "workspace_id",
+                    fieldDescription: `The workspace of the conversation whose job set this face, null for the bot's own chat (or a face no job set). Not a foreign key: it only says which chat the coordinator's Crew list links to`,
+                    dataType: "INTEGER",
+                },
             ],
             uniqueConstraints: [
                 {

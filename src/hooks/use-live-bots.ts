@@ -87,6 +87,13 @@ export default function useLiveBots({ bots, open_bot_id, workspace_id = null }: 
                               ...bot,
                               face: data.face,
                               status_line: data.status_line,
+                              /**
+                               * The chat the face came from, where the
+                               * coordinator's Crew tab links the bot.
+                               */
+                              ...(data.face_workspace_id !== undefined
+                                  ? { face_workspace_id: data.face_workspace_id }
+                                  : {}),
                               ...(data.color !== undefined
                                   ? { color: data.color || undefined }
                                   : {}),

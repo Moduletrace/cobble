@@ -116,6 +116,7 @@ export default async function notifyBotJobFailed({
               user_id,
               face: "needs-you",
               status_line: BotNeedsYouStatusLine,
+              workspace_id: job.workspace_id || null,
           })
         : null;
 

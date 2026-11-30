@@ -29,6 +29,7 @@ import BotPanelTrigger from "./bot-panel-trigger";
 import BotReadOnlyBlock from "./bot-read-only-block";
 import BotToolsTab from "./bot-tools-tab";
 import BotUserMemory from "./bot-user-memory";
+import CrewAttentionTab from "./crew-attention-tab";
 
 type Props = {
     bot: BotWithLastMessage;
@@ -45,7 +46,7 @@ type Props = {
     on_close: () => void;
 };
 
-type PanelTab = "settings" | "tools";
+type PanelTab = "crew" | "settings" | "tools";
 
 /**
  * The bot's profile (picture, name, job, colour, instructions), what it keeps
@@ -55,7 +56,8 @@ type PanelTab = "settings" | "tools";
  * about them. The avatar and the name beside it open it, and so does a swipe
  * from the right on a phone (`BotPanelOpenEvent`, sent by the layout, so a
  * page without a conversation has nobody listening). The tab's data loads when
- * it opens, and Escape, the backdrop or the X closes it.
+ * it opens, and Escape, the backdrop or the X closes it. The coordinator's
+ * opens on a Crew tab first (`CrewAttentionTab`).
  */
 export default function BotPanel({
     bot,
@@ -69,7 +71,12 @@ export default function BotPanel({
     const can_edit = canManageCrew({ user_types: pageProps?.user_types });
     const may_write = !isReadOnlyUser({ user_types: pageProps?.user_types });
     const title = can_edit ? `Edit ${name}` : `About ${name}`;
-    const [tab, setTab] = useState<PanelTab>("settings");
+    const is_coordinator = bot.kind == "coordinator";
+    /**
+     * The coordinator's panel opens on its Crew tab: the bots its status
+     * line counts, linked to the chat each one needs the user in.
+     */
+    const [tab, setTab] = useState<PanelTab>(is_coordinator ? "crew" : "settings");
     const workspace_id = Number(workspace?.id) || 0;
     const { system_prompt, memory, user_memory, error } = useBotInstructions({
         bot_id: Number(bot.id) || 0,
@@ -143,6 +150,13 @@ export default function BotPanel({
                     aria-label={title}
                     className="shrink-0 gap-1! flex-nowrap items-center px-3 py-2 border-0 border-b border-solid border-hairline"
                 >
+                    {is_coordinator ? (
+                        <TabButton
+                            title="Crew"
+                            active={tab == "crew"}
+                            onPick={() => setTab("crew")}
+                        />
+                    ) : null}
                     <TabButton
                         title="Settings"
                         active={tab == "settings"}
@@ -155,6 +169,7 @@ export default function BotPanel({
                     />
                 </Row>
                 <Stack className="grow min-h-0 overflow-y-auto gap-4! items-stretch px-4 pt-4 pb-6 [&>*]:shrink-0">
+                    {open && tab == "crew" && is_coordinator ? <CrewAttentionTab /> : null}
                     {open && tab == "settings" ? (
                         can_edit ? (
                             <>

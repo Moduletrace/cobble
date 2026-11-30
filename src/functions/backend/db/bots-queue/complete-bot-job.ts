@@ -223,6 +223,7 @@ export default async function completeBotJob({
                           user_id,
                           face: "needs-you",
                           status_line: BotNeedsYouStatusLine,
+                          workspace_id: job.workspace_id || null,
                       })
                     : await botFaceAfterJob({ bot_id: job.bot_id, user_id, kind: job.kind });
 

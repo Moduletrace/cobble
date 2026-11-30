@@ -1683,6 +1683,10 @@ export type BUN_SQLITE_COBBLE_BOT_USER_FACES = {
      * Short status sentence, e.g. "Waiting on you"
      */
     status_line?: string;
+    /** 
+     * The workspace of the conversation whose job set this face, null for the bot's own chat (or a face no job set). Not a foreign key: it only says which chat the coordinator's Crew list links to
+     */
+    workspace_id?: number | "";
 }
 
 export type BUN_SQLITE_COBBLE_BOT_MESSAGE_MEDIA = {

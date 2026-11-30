@@ -17,10 +17,10 @@ type Params = {
 export default async function answeringAskFace({
     bot_id,
     user_id,
-}: Params): Promise<{ face: BotFace; status_line: string } | null> {
+}: Params): Promise<{ face: BotFace; status_line: string; workspace_id: number | null } | null> {
     const running = (
-        await BunSQLite.sql<{ id: number }>({
-            sql: `SELECT q.id FROM bots_queue q
+        await BunSQLite.sql<{ id: number; workspace_id: number | null }>({
+            sql: `SELECT q.id, q.workspace_id FROM bots_queue q
                 WHERE q.bot_id = ? AND q.status = 'processing'
                 AND q.session_id IN (SELECT id FROM bot_sessions WHERE user_id = ? AND ask_id IS NOT NULL)
                 LIMIT 1`,
@@ -28,5 +28,7 @@ export default async function answeringAskFace({
         })
     ).payload?.[0];
 
-    return running ? { face: "working", status_line: BotReplyJobTitle } : null;
+    return running
+        ? { face: "working", status_line: BotReplyJobTitle, workspace_id: Number(running.workspace_id) || null }
+        : null;
 }

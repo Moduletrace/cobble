@@ -146,10 +146,13 @@ export default async function processBotJob({
      * it to idle, and a late `working` or `asleep` would push over that and
      * leave a bot that shows work with nothing behind it.
      */
-    const setFace = async (face: Omit<Parameters<typeof setBotFace>[0], "bot_id" | "user_id">) => {
+    const setFace = async (face: Omit<Parameters<typeof setBotFace>[0], "bot_id" | "user_id" | "workspace_id">) => {
         if (!user_id || unattended || controller.signal.aborted) return;
 
-        await pushBotNotice({ bot_id, bot: await setBotFace({ bot_id, user_id, ...face }) });
+        await pushBotNotice({
+            bot_id,
+            bot: await setBotFace({ bot_id, user_id, workspace_id: job.workspace_id || null, ...face }),
+        });
     };
 
     /**
