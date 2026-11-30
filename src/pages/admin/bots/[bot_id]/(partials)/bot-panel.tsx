@@ -118,9 +118,14 @@ export default function BotPanel({
                             size={35}
                         />
                     </Stack>
-                    <H2 className="min-w-0 grow text-lg! leading-6! tracking-normal! font-bold text-ink truncate">
-                        {title}
-                    </H2>
+                    <Stack className="min-w-0 grow gap-0! items-stretch">
+                        <H2 className="min-w-0 text-lg! leading-6! tracking-normal! font-bold text-ink truncate">
+                            {title}
+                        </H2>
+                        <Span className="text-xs leading-4 text-ink-secondary tabular-nums select-all">
+                            {`Bot #${bot.id}`}
+                        </Span>
+                    </Stack>
                     <Button
                         title="Close"
                         type="button"
