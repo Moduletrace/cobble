@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { Database } from "bun:sqlite";
 import writeDataBackupArchive from "./write-data-backup-archive";
 
 const dirs: string[] = [];
@@ -25,6 +26,24 @@ function write({ root, relative, content = "x" }: { root: string; relative: stri
     fs.writeFileSync(target, content);
 }
 
+/**
+ * A real database at `db/cobble`: the archive snapshots it, so a stand-in
+ * file would not open.
+ */
+function writeDatabase({ root, rows = 1 }: { root: string; rows?: number }) {
+    fs.mkdirSync(path.join(root, "db"), { recursive: true });
+
+    const db = new Database(path.join(root, "db", "cobble"), { create: true });
+
+    db.run("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)");
+
+    db.transaction(() => {
+        for (let i = 0; i < rows; i++) db.run("INSERT INTO notes (body) VALUES (?)", [`note ${i}`]);
+    })();
+
+    return db;
+}
+
 afterEach(() => {
     for (const dir of dirs.splice(0)) {
         fs.rmSync(dir, { recursive: true, force: true });
@@ -44,7 +63,7 @@ describe("writeDataBackupArchive", () => {
         process.env.DATA_DIR = data_dir;
         process.env.BACKUP_ARCHIVE_DIR = archive_dir;
 
-        write({ root: data_dir, relative: "db/cobble" });
+        writeDatabase({ root: data_dir }).close();
         write({ root: data_dir, relative: "db/.backups/cobble-1" });
         write({ root: data_dir, relative: ".bun-sqlite/.tmp/temp.db" });
         write({ root: data_dir, relative: "computers/1/bots/3/users/1/work.txt" });
@@ -91,11 +110,53 @@ describe("writeDataBackupArchive", () => {
         process.env.DATA_DIR = data_dir;
         process.env.BACKUP_ARCHIVE_DIR = archive_dir;
 
-        write({ root: data_dir, relative: "db/cobble" });
+        writeDatabase({ root: data_dir }).close();
         write({ root: archive_dir, relative: "cobble-data-1.tar.gz" });
 
         const created = await writeDataBackupArchive();
 
         expect(fs.existsSync(created.path)).toBe(true);
+    });
+
+    test("archives a consistent copy of the database while it is being written", async () => {
+        const data_dir = makeRoot();
+        const archive_dir = makeRoot();
+        const extract_dir = makeRoot();
+
+        process.env.DATA_DIR = data_dir;
+        process.env.BACKUP_ARCHIVE_DIR = archive_dir;
+
+        const db = writeDatabase({ root: data_dir, rows: 2000 });
+
+        // An open write transaction leaves a journal beside the file,
+        // which tar would otherwise read half-written.
+        db.run("BEGIN");
+        db.run("INSERT INTO notes (body) VALUES ('uncommitted')");
+
+        const created = await writeDataBackupArchive();
+
+        db.run("ROLLBACK");
+        db.close();
+
+        const root = created.name.replace(/\.tar\.gz$/, "");
+        const members = new TextDecoder()
+            .decode(Bun.spawnSync(["tar", "-tzf", created.path]).stdout)
+            .split("\n")
+            .filter(Boolean);
+
+        expect(members).toContain(`${root}/db/cobble`);
+        expect(members.some((member) => member.includes(".snapshot"))).toBe(false);
+        expect(members.some((member) => member.endsWith("-journal"))).toBe(false);
+
+        Bun.spawnSync(["tar", "-xzf", created.path, "-C", extract_dir]);
+
+        const copy = new Database(path.join(extract_dir, root, "db", "cobble"), { readonly: true });
+        const { n } = copy.query("SELECT count(*) AS n FROM notes").get() as { n: number };
+        const { integrity_check } = copy.query("PRAGMA integrity_check").get() as { integrity_check: string };
+
+        copy.close();
+
+        expect(integrity_check).toBe("ok");
+        expect(n).toBe(2000);
     });
 });

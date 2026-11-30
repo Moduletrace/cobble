@@ -6,6 +6,14 @@ import grabDirNames from "@/src/utils/grab-dir-names";
 import grabBackupArchiveDir from "@/src/utils/grab-backup-archive-dir";
 import grabDataBackups from "./grab-data-backups";
 import listArchiveExclusions from "./list-archive-exclusions";
+import snapshotDatabaseFile from "./snapshot-database-file";
+import BunSQLiteConfig from "@/bun-sqlite.config";
+
+/**
+ * The live database's sidecars: the rollback journal, or WAL and its
+ * index. The snapshot replaces all of them.
+ */
+const DatabaseSidecarSuffixes = ["", "-journal", "-wal", "-shm"];
 
 export type CreatedDataBackup = {
     name: string;
@@ -17,9 +25,15 @@ export type CreatedDataBackup = {
  * bot and workspace files, MCP installs, Chrome profiles) into
  * `BACKUP_ARCHIVE_DIR` and keeps only the newest
  * `AppData.DataBackupsKept`. Every entry sits under one root folder named
- * after the archive, so extracting it lands one folder. The SQLite file
- * inside is only as consistent as the moment tar read it; `db/.backups` is
- * for consistent snapshots.
+ * after the archive, so extracting it lands one folder.
+ *
+ * The database is never tarred live: the app writes it every few seconds,
+ * so tar exited 1 with "./db/cobble: file changed as we read it" and kept
+ * a torn copy. A `VACUUM INTO` snapshot (`snapshotDatabaseFile`) goes in
+ * at `db/<db_name>` instead, and the live file and its journal are left
+ * out. Anything else changing mid-read (a bot saving a file, Chrome
+ * writing its cookies) is only tar's exit 1, which still means a whole
+ * archive, so that is a success; 2 and up fail the run.
  *
  * It leaves out what is rebuilt on demand or kept elsewhere
  * (`listArchiveExclusions`): a computer's own folders, Chrome profile
@@ -41,9 +55,26 @@ export default async function writeDataBackupArchive(): Promise<CreatedDataBacku
     const part_path = `${archive_path}.part`;
     const excl_dir = fs.mkdtempSync(path.join(os.tmpdir(), "cobble-archive-"));
     const excl_path = path.join(excl_dir, "exclude.txt");
+    const db_file = path.join(DATA_DIR, "db", BunSQLiteConfig.db_name);
+    const has_db = fs.existsSync(db_file);
+    // Staged under a name of its own: the live file's member path is
+    // excluded, and tar would drop a staged file of the same name too.
+    const snapshot_member = `./db/${BunSQLiteConfig.db_name}.snapshot`;
 
     try {
         const exclusions = await listArchiveExclusions({ data_dir: DATA_DIR });
+
+        if (has_db) {
+            for (const suffix of DatabaseSidecarSuffixes) {
+                exclusions.push(`./db/${BunSQLiteConfig.db_name}${suffix}`);
+            }
+
+            fs.mkdirSync(path.join(excl_dir, "db"), { recursive: true });
+            snapshotDatabaseFile({
+                source: db_file,
+                target: path.join(excl_dir, snapshot_member),
+            });
+        }
 
         fs.writeFileSync(excl_path, exclusions.map((line) => `${line}\n`).join(""));
 
@@ -58,8 +89,14 @@ export default async function writeDataBackupArchive(): Promise<CreatedDataBacku
                 // Two expressions: the root `.` itself and every `./`
                 // member, so the whole archive sits under one folder named
                 // after it and an extract drops a single folder.
+                // The database snapshot first takes the live file's
+                // place (`db/<db_name>`).
                 "--transform",
-                `s,^\\.$,${archive_root},;s,^\\./,${archive_root}/,`,
+                `s,^\\./db/${BunSQLiteConfig.db_name}\\.snapshot$,${archive_root}/db/${BunSQLiteConfig.db_name},;s,^\\.$,${archive_root},;s,^\\./,${archive_root}/,`,
+                // A file written while tar reads it (a bot's save, a
+                // Chrome profile) is exit 1, not a broken archive.
+                "--warning=no-file-changed",
+                "--warning=no-file-removed",
                 // The exclusions are exact member paths
                 // (`listArchiveExclusions`), never patterns: a folder a
                 // bot named `node_modules!` or `Cache*` must not take a
@@ -69,6 +106,7 @@ export default async function writeDataBackupArchive(): Promise<CreatedDataBacku
                 "-C",
                 DATA_DIR,
                 ".",
+                ...(has_db ? ["-C", excl_dir, snapshot_member] : []),
             ],
             {
                 cwd: process.cwd(),
@@ -85,7 +123,9 @@ export default async function writeDataBackupArchive(): Promise<CreatedDataBacku
             proc.exited,
         ]);
 
-        if (exit_code !== 0) {
+        // GNU tar: 1 is "some files differ" (changed while read), and the
+        // archive is still whole; 2 is a fatal error.
+        if (exit_code !== 0 && exit_code !== 1) {
             throw new Error(
                 stderr.trim() ||
                     stdout.trim() ||
