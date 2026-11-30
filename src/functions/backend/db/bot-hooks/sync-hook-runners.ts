@@ -8,7 +8,7 @@ import composeComputerEnvFiles from "@/src/harness/tools/computer/compose-comput
 import type { HookRunnerSync } from "@/src/types";
 import computerNotReadyMessage from "@/src/utils/computer-not-ready-message";
 import computerRunDirs from "@/src/utils/computer-work-dirs";
-import hookRunnerDir, { hookRunnerBaseDir, hookRunnerFile } from "@/src/utils/hook-runner-paths";
+import { hookRunnerBaseDir, hookRunnerDirs, hookRunnerFile } from "@/src/utils/hook-runner-paths";
 import hookRunnerVersion from "@/src/utils/hook-runner-version";
 import type { ComputerAddress } from "../computers/grab-computer-target";
 import grabComputerTarget from "../computers/grab-computer-target";
@@ -189,7 +189,7 @@ async function runGroup({
         workspace_id,
     });
     const base = hookRunnerBaseDir({ dirs });
-    const runners: { id: number; command: string; cwd: string; version: string }[] = [];
+    const runners: { id: number; command: string; cwd: string; cwds: string[]; version: string }[] = [];
     const wanted = new Set<number>();
 
     for (const hook of group.hooks) {
@@ -203,7 +203,7 @@ async function runGroup({
                 user_id: hook.user_id,
                 workspace_id: hook.workspace_id,
             });
-            const cwd = hookRunnerDir({ dirs: hook_dirs, runner_dir: hook.runner_dir });
+            const cwds = hookRunnerDirs({ dirs: hook_dirs, runner_dir: hook.runner_dir });
             const envs = await grabComputerEnvs({
                 computer_id: group.computer_id,
                 bot_id: hook.bot_id,
@@ -213,7 +213,7 @@ async function runGroup({
             const version = hookRunnerVersion({
                 script_version: HookRunnerVersion,
                 command: hook.runner_command,
-                dir: cwd,
+                dir: cwds.join("\n"),
                 computer_id: group.computer_id,
                 workspace_id: hook.workspace_id,
                 envs,
@@ -227,7 +227,7 @@ async function runGroup({
                 run_as: hook_dirs.run_as,
             });
 
-            runners.push({ id: Number(hook.id), command: hook.runner_command, cwd, version });
+            runners.push({ id: Number(hook.id), command: hook.runner_command, cwd: cwds[0]!, cwds, version });
             wanted.add(Number(hook.id));
         } catch (error) {
             await recordRunnerFailure({

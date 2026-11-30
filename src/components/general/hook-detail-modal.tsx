@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Tag from "@moduletrace/twui/elements/Tag";
 import Button from "@moduletrace/twui/layout/Button";
 import Link from "@moduletrace/twui/layout/Link";
 import Row from "@moduletrace/twui/layout/Row";
@@ -99,12 +100,18 @@ export default function HookDetailModal({ hook, can_manage = false, onClose, onE
                         {runner?.configured ? (
                             <>
                                 <TaskFactRow label="Runner">
-                                    {runner.running
-                                        ? `Up since ${relativeTime({ at: Number(hook.runner_started_at) || Date.now() })}`
-                                        : "Down"}
+                                    {runner.running ? (
+                                        `Up since ${relativeTime({ at: Number(hook.runner_started_at) || Date.now() })}`
+                                    ) : (
+                                        <Tag color="error" variant="outlined" className="px-1.5 py-0 text-[11px] font-bold leading-4">
+                                            Down
+                                        </Tag>
+                                    )}
                                 </TaskFactRow>
                                 {runner.error ? (
-                                    <TaskFactRow label="Check failed">{runner.error}</TaskFactRow>
+                                    <TaskFactRow label="Check failed">
+                                        <Span className="text-error break-words min-w-0">{runner.error}</Span>
+                                    </TaskFactRow>
                                 ) : null}
                                 <TaskFactRow label="Last checked">
                                     {hook.runner_checked_at
@@ -136,7 +143,11 @@ export default function HookDetailModal({ hook, can_manage = false, onClose, onE
                         <TaskFactRow label="Last called">
                             {hook.last_called_at ? relativeTime({ at: Number(hook.last_called_at) }) : "Never"}
                         </TaskFactRow>
-                        {hook.last_error ? <TaskFactRow label="Last error">{hook.last_error}</TaskFactRow> : null}
+                        {hook.last_error ? (
+                            <TaskFactRow label="Last error">
+                                <Span className="text-error break-words min-w-0">{hook.last_error}</Span>
+                            </TaskFactRow>
+                        ) : null}
                     </Stack>
                     {hook.instructions ? <HookCallAnswer label="Brief" text={hook.instructions} boxed /> : null}
                     {status ? <SettingsStatus status={status} /> : null}

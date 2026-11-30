@@ -289,7 +289,7 @@ export default function HookForm({
                         autoComplete="off"
                         placeholder="whatsapp"
                         defaultValue={hook?.runner_dir || ""}
-                        info={`Where it starts, relative to the bot's folder (/home/cb-<bot>/workspace), not to a run's ~: "whatsapp" is /home/cb-<bot>/workspace/whatsapp, while a folder a bot made at ~/whatsapp is "users/<user>/whatsapp". Empty starts in the bot's folder itself.`}
+                        info={`Where it starts, relative: "whatsapp" is looked for in your own folder in the bot's (/home/cb-<bot>/workspace/users/<you>, a run's ~) first, then in the bot's folder (/home/cb-<bot>/workspace), and the first one there is used. Empty starts in the bot's folder itself.`}
                         onChange={(e) => setRunnerDir(e.target.value)}
                     />
                     <Select

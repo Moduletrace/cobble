@@ -45,3 +45,22 @@ export default function hookRunnerDir({ dirs, runner_dir }: { dirs: ComputerRunD
 
     return parts.length ? path.posix.join(dirs.bot_dir, ...parts) : dirs.bot_dir;
 }
+
+/**
+ * The folders a runner may start in, in the order the keeper tries them
+ * (it starts in the first one there): the hook owner's own folder in the
+ * bot's (`users/<user>`, the run's `~`, where a bot builds what it was
+ * asked for), then the bot's folder. So "whatsapp" finds a bridge a bot
+ * made at `~/whatsapp`, and a folder given from the bot's folder
+ * (`users/1/whatsapp`, as hooks were set before) still works. Empty is
+ * the bot's folder alone. Refused the same way as `hookRunnerDir`.
+ */
+export function hookRunnerDirs({ dirs, runner_dir }: { dirs: ComputerRunDirs; runner_dir?: string | null }) {
+    const in_bot = hookRunnerDir({ dirs, runner_dir });
+
+    if (in_bot == dirs.bot_dir || dirs.cwd == dirs.bot_dir) return [in_bot];
+
+    const in_home = path.posix.join(dirs.cwd, path.posix.relative(dirs.bot_dir, in_bot));
+
+    return [in_home, in_bot];
+}

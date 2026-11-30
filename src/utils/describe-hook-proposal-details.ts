@@ -25,6 +25,10 @@ type Params = {
      */
     bot_id: number | string;
     bot_kind?: string | null;
+    /**
+     * Whose hook it is: a runner looks in their folder first.
+     */
+    user_id: number | string;
 };
 
 /**
@@ -41,9 +45,10 @@ export default function describeHookProposalDetails({
     computers,
     bot_id,
     bot_kind,
+    user_id,
 }: Params): ExtensionProposalDetail[] {
     const computer = (id?: number | null) => (id ? `${computers.get(Number(id)) || "Computer"} (#${id})` : "");
-    const folder = (dir?: string | null) => hookRunnerStartPath({ bot_id, bot_kind, runner_dir: dir }) || dir || "";
+    const folder = (dir?: string | null) => hookRunnerStartPath({ bot_id, bot_kind, user_id, runner_dir: dir }) || dir || "";
 
     if (action == "create") {
         const watching = data.source == "browser_notifications";

@@ -58,6 +58,7 @@ export default async function grabHookProposalView({ proposal_id, user_id }: Par
             computers: new Map((computers?.payload || []).map((c) => [Number(c.id), c.name || ""])),
             bot_id: proposal.bot_id,
             bot_kind: bot.payload?.[0]?.kind || null,
+            user_id: proposal.user_id,
         }),
         reason: proposal.reason,
     };

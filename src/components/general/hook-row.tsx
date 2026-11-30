@@ -59,6 +59,7 @@ export default function HookRow({ hook, busy, onOpen, onToggle, onEdit, onCalls,
             title={title}
             onOpen={onOpen}
             badge={badge}
+            badge_tone={badge == "Runner down" ? "error" : undefined}
             subtitle={hookSubtitle({ hook, show_bot: !compact, show_workspace: !compact })}
         >
             <SettingsRowMenu title={`${title} menu`} disabled={busy}>

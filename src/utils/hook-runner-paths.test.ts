@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BotHookRunnerDir } from "@/src/dict/bot-hook-dict";
 import type { ComputerRunDirs } from "@/src/utils/computer-work-dirs";
-import hookRunnerDir, { hookRunnerBaseDir, hookRunnerFile } from "./hook-runner-paths";
+import hookRunnerDir, { hookRunnerBaseDir, hookRunnerDirs, hookRunnerFile } from "./hook-runner-paths";
 
 const dirs = {
     bot_dir: "/home/gem/workspace/bots/3",
@@ -68,5 +68,33 @@ describe("hookRunnerDir", () => {
 
     test("refuses a null byte", () => {
         expect(() => hookRunnerDir({ dirs, runner_dir: "whats\0app" })).toThrow("null byte");
+    });
+});
+/**
+ * A runner looks in its owner's `~` first (where a bot builds a bridge it
+ * was asked for), then in the bot's folder, so "whatsapp" finds
+ * `~/whatsapp` and a folder given the old way still works.
+ */
+describe("hookRunnerDirs", () => {
+    test("a relative folder is tried in the owner's ~, then in the bot's folder", () => {
+        expect(hookRunnerDirs({ dirs, runner_dir: "whatsapp" })).toEqual([
+            "/home/gem/workspace/bots/3/users/1/whatsapp",
+            "/home/gem/workspace/bots/3/whatsapp",
+        ]);
+    });
+
+    test("a folder given from the bot's folder still resolves there", () => {
+        expect(hookRunnerDirs({ dirs, runner_dir: "users/1/whatsapp" })).toEqual([
+            "/home/gem/workspace/bots/3/users/1/users/1/whatsapp",
+            "/home/gem/workspace/bots/3/users/1/whatsapp",
+        ]);
+    });
+
+    test("empty is the bot's folder alone", () => {
+        expect(hookRunnerDirs({ dirs, runner_dir: "" })).toEqual([dirs.bot_dir]);
+    });
+
+    test("refuses what hookRunnerDir refuses", () => {
+        expect(() => hookRunnerDirs({ dirs, runner_dir: "../x" })).toThrow("has to stay inside the bot's folder");
     });
 });

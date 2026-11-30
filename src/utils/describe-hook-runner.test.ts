@@ -28,7 +28,7 @@ describe("describeHookRunner", () => {
             },
         });
 
-        expect(text).toContain("runner `./run.sh` starts in \"whatsapp\" inside the bot's folder (not your ~) on computer 1");
+        expect(text).toContain("runner `./run.sh` starts in \"whatsapp\" inside your ~ or the bot's folder on computer 1");
         expect(text).toContain("NOT RUNNING, the check failed (last checked 2026-11-30T08:05:00.000Z)");
         expect(text).toContain("Its folder isn't there: /home/cb-4/workspace/whatsapp");
         expect(text).toContain("propose_hook");
@@ -46,16 +46,16 @@ describe("describeHookRunner", () => {
                 },
             }),
         ).toBe(
-            "runner `./run.sh` starts in the bot's folder (not your ~): running since 2026-11-30T08:00:00.000Z, last checked 2026-11-30T08:05:00.000Z",
+            "runner `./run.sh` starts in the bot's folder: running since 2026-11-30T08:00:00.000Z, last checked 2026-11-30T08:05:00.000Z",
         );
     });
 
     test("gives the absolute folder when it knows the bot", () => {
         const text = describeHookRunner({
-            hook: { ...base, bot_id: 4, bot_kind: "worker", runner_command: "./run.sh", runner_dir: "whatsapp", runner_last_error: "x" },
+            hook: { ...base, bot_id: 4, user_id: 1, bot_kind: "worker", runner_command: "./run.sh", runner_dir: "whatsapp", runner_last_error: "x" },
         });
 
-        expect(text).toContain('starts in /home/cb-4/workspace/whatsapp (runner_dir "whatsapp", relative to the bot\'s folder, not your ~)');
+        expect(text).toContain('starts in /home/cb-4/workspace/users/1/whatsapp, else /home/cb-4/workspace/whatsapp (runner_dir "whatsapp": your ~ first, else the bot\'s folder)');
     });
 
     test("is part of the hook a bot lists", () => {

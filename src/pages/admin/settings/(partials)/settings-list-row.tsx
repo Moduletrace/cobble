@@ -5,6 +5,8 @@ import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import Checkbox from "@moduletrace/twui/form/Checkbox";
+import Tag from "@moduletrace/twui/elements/Tag";
+import { twMerge } from "tailwind-merge";
 
 type Props = {
     avatar: ReactNode;
@@ -21,6 +23,11 @@ type Props = {
      * A word beside the title, e.g. "Default" or "You".
      */
     badge?: string;
+    /**
+     * `error`: the badge is a fault (a runner that is down), drawn as an
+     * outlined error tag instead of a quiet word.
+     */
+    badge_tone?: "error";
     /**
      * A mark right after the title, e.g. a workspace admin's shield.
      */
@@ -48,6 +55,7 @@ export default function SettingsListRow({
     href,
     onOpen,
     badge,
+    badge_tone,
     title_icon,
     subtitle,
     selected,
@@ -58,7 +66,17 @@ export default function SettingsListRow({
         <Span className="block text-sm font-bold leading-5 text-ink truncate w-full">
             {title}
             {title_icon ? <Span className="ml-1.5 inline-flex align-middle">{title_icon}</Span> : null}
-            {badge ? <Span className="ml-2 text-[11px] font-bold leading-4 text-ink-secondary">{badge}</Span> : null}
+            {badge && badge_tone == "error" ? (
+                <Tag
+                    color="error"
+                    variant="outlined"
+                    className={twMerge("ml-2 inline-flex align-middle", "px-1.5 py-0 text-[11px] font-bold leading-4")}
+                >
+                    {badge}
+                </Tag>
+            ) : badge ? (
+                <Span className="ml-2 text-[11px] font-bold leading-4 text-ink-secondary">{badge}</Span>
+            ) : null}
         </Span>
     );
 

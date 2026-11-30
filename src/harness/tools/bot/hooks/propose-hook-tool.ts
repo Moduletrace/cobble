@@ -68,8 +68,7 @@ export default function proposeHookTool({
     onPropose,
 }: Params): HarnessTool<Args> {
     const dirs = computerRunDirs({ bot_id, bot_kind: is_coordinator ? "coordinator" : null, user_id, workspace_id });
-    const home_relative = dirs.cwd.slice(dirs.bot_dir.length + 1);
-    const runner_folder = `relative to your bot folder ${dirs.bot_dir}, NOT to your ~ (${dirs.cwd}): a folder you made at ~/whatsapp is "${home_relative}/whatsapp", and "whatsapp" alone is ${dirs.bot_dir}/whatsapp. Empty: ${dirs.bot_dir} itself`;
+    const runner_folder = `relative: the app looks in your ~ (${dirs.cwd}) first, then in your bot folder (${dirs.bot_dir}), and starts in the first one that exists, so a folder you made at ~/whatsapp is just "whatsapp". Empty: ${dirs.bot_dir} itself`;
     const listed = computers.map((computer) => `${computer.id} (${computer.name || computer.kind})`).join(", ");
 
     return {

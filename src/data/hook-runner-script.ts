@@ -9,7 +9,7 @@ export const HookRunnerProtocol = 1;
  * Bump with every change to `HookRunnerScript`: every runner restarts once
  * with the new script.
  */
-export const HookRunnerVersion = "2";
+export const HookRunnerVersion = "3";
 
 /**
  * The process keeper the app runs on a computer for a hook's runner
@@ -134,14 +134,15 @@ def stop(runner_id, state, stop_ms):
 
 def start(runner, env, log_max):
     runner_id = runner["id"]
-    cwd = runner["cwd"]
-    if not os.path.isdir(cwd):
+    cwds = runner.get("cwds") or [runner["cwd"]]
+    cwd = next((folder for folder in cwds if os.path.isdir(folder)), None)
+    if cwd is None:
         return {
             "id": runner_id,
             "pid": None,
             "running": False,
             "started_at": None,
-            "error": "Its folder isn't there: %s" % cwd,
+            "error": "Its folder isn't there: %s" % " or ".join(cwds),
         }
     log = log_path(runner_id)
     try:

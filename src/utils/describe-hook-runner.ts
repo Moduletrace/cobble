@@ -8,8 +8,8 @@ type Params = {
 
 /**
  * A hook's runner as a bot reads it, from what the last check stored
- * (`syncHookRunners`): the command, the folder it starts in (inside the
- * bot's folder, which is not a run's `~`), whether it is up, and when it
+ * (`syncHookRunners`): the command, the folder it starts in (the owner's
+ * `~` first, else the bot's folder), whether it is up, and when it
  * isn't, why the check failed. Empty when the hook keeps no runner.
  *
  * A failed check says the fix is the runner itself, through a proposal:
@@ -21,13 +21,18 @@ export default function describeHookRunner({ hook }: Params) {
 
     if (!state.configured) return "";
 
-    const folder = hook.bot_id
-        ? hookRunnerStartPath({ bot_id: hook.bot_id, bot_kind: hook.bot_kind, runner_dir: hook.runner_dir })
+    const folder = hook.bot_id && hook.user_id
+        ? hookRunnerStartPath({
+              bot_id: hook.bot_id,
+              bot_kind: hook.bot_kind,
+              user_id: hook.user_id,
+              runner_dir: hook.runner_dir,
+          })
         : null;
     const where = [
         folder
-            ? `starts in ${folder} (runner_dir "${hook.runner_dir || ""}", relative to the bot's folder, not your ~)`
-            : `starts in ${hook.runner_dir ? `"${hook.runner_dir}" inside the bot's folder` : "the bot's folder"} (not your ~)`,
+            ? `starts in ${folder} (runner_dir "${hook.runner_dir || ""}": your ~ first, else the bot's folder)`
+            : `starts in ${hook.runner_dir ? `"${hook.runner_dir}" inside your ~ or the bot's folder` : "the bot's folder"}`,
         hook.runner_computer_id ? `on computer ${hook.runner_computer_id}` : "",
     ]
         .filter(Boolean)
