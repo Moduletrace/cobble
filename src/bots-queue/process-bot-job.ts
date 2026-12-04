@@ -16,6 +16,8 @@ import recordBotHookFailure from "@/src/functions/backend/db/bot-hooks/record-bo
 import isUnattendedHookSession from "@/src/functions/backend/db/bot-hooks/is-unattended-hook-session";
 import recordCronJobFailure from "@/src/functions/backend/db/cron-jobs/record-cron-job-failure";
 import scheduledRunRetryAt from "@/src/utils/scheduled-run-retry-at";
+import providerRetryAt from "@/src/utils/provider-retry-at";
+import grabModelRestMs from "@/src/harness/resolve/grab-model-rest-ms";
 import {
     BotComputerBusyStatusLine,
     BotReplyJobTitle,
@@ -488,7 +490,10 @@ export default async function processBotJob({
         }
 
         /**
-         * A retry no sooner than the provider said to come back.
+         * A retry no sooner than the provider said to come back, but no
+         * later than the model rest: its models are benched no longer
+         * than that, and a quota reset days away would otherwise hold the
+         * job for `AppData.HarnessMaxCooldownMs`.
          */
         if (
             failed?.status == "pending" &&
@@ -496,7 +501,19 @@ export default async function processBotJob({
             error.retryable &&
             error.retry_at
         ) {
-            await deferBotJob({ job_id, worker, until: error.retry_at });
+            await deferBotJob({
+                job_id,
+                worker,
+                until: providerRetryAt({ retry_at: error.retry_at, rest_ms: await grabModelRestMs() }),
+            });
+        }
+
+        /**
+         * Waiting for its retry, the bot isn't working: a face left on
+         * `working` read as a run stuck mid-step until the retry came.
+         */
+        if (failed?.status == "pending") {
+            await setFace({ face: "asleep", status_line: BotWaitingStatusLine }).catch(() => {});
         }
     } finally {
         clearInterval(heartbeat);
