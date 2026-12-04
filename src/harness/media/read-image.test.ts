@@ -49,8 +49,13 @@ mock.module("@/src/harness/providers/grab-harness-adapter", () => ({
         },
     }),
 }));
-mock.module("@/src/harness/text/grab-chat-params", () => ({
-    default: async () => ({ source: "default", paramsFor: () => ({}) }),
+/**
+ * The setting under `grabChatParams`, not `grabChatParams` itself: Bun's
+ * `mock.restore()` doesn't undo `mock.module`, so a stubbed
+ * `grabChatParams` leaked into its own tests whenever this file ran first.
+ */
+mock.module("@/src/functions/backend/db/harness/grab-harness-setting", () => ({
+    default: async () => ({ harness: "vision", fallback: true, enabled: true, options: {}, source: "default" }),
 }));
 mock.module("@/src/harness/usage/record-harness-usage", () => ({
     default: async () => {},
