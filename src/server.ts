@@ -12,6 +12,7 @@ import enableForeignKeys from "./functions/backend/db/enable-foreign-keys";
 import migrateBotTypes from "./functions/backend/db/bot-types/migrate-bot-types";
 import migrateLlmLogs from "./functions/backend/db/logs/migrate-llm-logs";
 import clearImplicitSessionLinks from "./functions/backend/db/bot-sessions/clear-implicit-session-links";
+import closeOrphanBotTasks from "./functions/backend/db/bots-queue/close-orphan-bot-tasks";
 import migrateChatroomsToAsks from "./functions/backend/db/bot-sessions/migrate-chatrooms-to-asks";
 import migrateHookSilence from "./functions/backend/db/bot-hooks/migrate-hook-silence";
 import migrateFaceWorkspaces from "./functions/backend/db/bots/migrate-face-workspaces";
@@ -52,6 +53,9 @@ await migrateLlmLogs().catch((error) =>
 );
 await clearImplicitSessionLinks().catch((error) =>
     logError({ title: "Could not clear implicit session links", error }).catch(() => {}),
+);
+await closeOrphanBotTasks().catch((error) =>
+    logError({ title: "Could not close orphaned bot tasks", error }).catch(() => {}),
 );
 await migrateChatroomsToAsks().catch((error) =>
     logError({ title: "Could not delete the sessions of old chatrooms", error }).catch(() => {}),
