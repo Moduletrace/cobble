@@ -12,6 +12,7 @@ type Params = {
 
 const Units: Record<Exclude<GeneralSettingsFieldKind, "text">, { one: string; many: string }> = {
     steps: { one: "step", many: "steps" },
+    actions: { one: "action", many: "actions" },
     tokens: { one: "token", many: "tokens" },
     characters: { one: "character", many: "characters" },
     mb: { one: "MB", many: "MB" },

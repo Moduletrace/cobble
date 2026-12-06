@@ -11,6 +11,7 @@
 
 export type GeneralSettingsFieldKind =
     | "steps"
+    | "actions"
     | "tokens"
     | "characters"
     | "mb"
@@ -159,6 +160,17 @@ export const GeneralSettingsSections: GeneralSettingsSection[] = [
         editable_by: "super_admin",
         citable: true,
         fields: [{ key: "max_chars", title: "Longest message", kind: "characters" }],
+    },
+    {
+        key: "connectors",
+        title: "Connectors",
+        description: "How many actions one run may take in the apps people connected. A provider bills each action.",
+        readable_by: "everyone",
+        editable_by: "super_admin",
+        citable: true,
+        fields: [
+            { key: "actions_per_run", title: "Connector actions per run", kind: "actions" },
+        ],
     },
     {
         key: "skill-limits",

@@ -9,6 +9,7 @@ import grabRunLimitsOverview from "@/src/functions/backend/db/app-settings/grab-
 import grabSkillLimitsOverview from "@/src/functions/backend/db/app-settings/grab-skill-limits";
 import grabHookCallRetentionOverview from "@/src/functions/backend/db/app-settings/grab-hook-events-keep-days";
 import grabBotTraceRetentionOverview from "@/src/functions/backend/db/app-settings/grab-bot-trace-keep-days";
+import grabConnectorSettingsOverview from "@/src/functions/backend/db/connectors/grab-connector-settings-overview";
 import grabLogRetentionOverview from "@/src/functions/backend/db/app-settings/grab-logs-keep-days";
 import grabAskRetention from "@/src/functions/backend/db/app-settings/grab-ask-retention";
 import grabSessionLengthOverview from "@/src/functions/backend/db/app-settings/grab-bot-session-max-messages";
@@ -59,6 +60,7 @@ export default async function grabSettingsServerProps({ req }: Params) {
             skill_limits: await grabSkillLimitsOverview().catch(() => null),
             hook_call_retention: await grabHookCallRetentionOverview().catch(() => null),
             bot_trace_retention: await grabBotTraceRetentionOverview().catch(() => null),
+            connector_settings: await grabConnectorSettingsOverview().catch(() => null),
             log_retention: await grabLogRetentionOverview().catch(() => null),
             ask_retention: await grabAskRetention().catch(() => null),
             session_length: await grabSessionLengthOverview().catch(() => null),

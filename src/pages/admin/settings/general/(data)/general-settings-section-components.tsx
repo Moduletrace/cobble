@@ -4,6 +4,7 @@ import AppNetworksSection from "../(sections)/app-networks-section";
 import BotTraceRetentionSection from "../(sections)/bot-trace-retention-section";
 import AskRetentionSection from "../(sections)/ask-retention-section";
 import ComputerWorkspacesSection from "../(sections)/computer-workspaces-section";
+import ConnectorSettingsSection from "../(sections)/connector-settings-section";
 import HookCallRetentionSection from "../(sections)/hook-call-retention-section";
 import InstallIconSection from "../(sections)/install-icon-section";
 import InstallNameSection from "../(sections)/install-name-section";
@@ -27,6 +28,7 @@ const GeneralSettingsSectionComponents: Record<string, ComponentType> = {
     "docker-networks": AppNetworksSection,
     asks: AskRetentionSection,
     "computer-workspaces": ComputerWorkspacesSection,
+    connectors: ConnectorSettingsSection,
     "hook-calls": HookCallRetentionSection,
     "run-traces": BotTraceRetentionSection,
     "install-icon": InstallIconSection,

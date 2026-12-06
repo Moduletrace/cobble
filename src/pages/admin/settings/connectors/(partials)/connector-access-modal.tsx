@@ -5,17 +5,17 @@ import Checkbox from "@moduletrace/twui/form/Checkbox";
 import Form from "@moduletrace/twui/form/Form";
 import SearchSelect from "@moduletrace/twui/form/SearchSelect";
 import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
-import type {
-    ConnectorAccess,
-    ConnectorRecord,
-    ExtensionTargets,
-} from "@/src/types";
+import type { ExtensionTargets } from "@/src/types";
 import SettingsStatus from "../../(partials)/settings-status";
 import Spacer from "@moduletrace/twui/layout/Spacer";
 
 type Props = {
-    connector: ConnectorRecord;
-    access: ConnectorAccess | undefined;
+    /**
+     * What is being given: an app, or a router of apps. Each has its own
+     * routes, with the same three tiers.
+     */
+    subject: { kind: "connector" | "router"; id: number; name: string; all_bots: boolean };
+    access: { bot_ids: number[]; workspace_ids: number[] } | undefined;
     targets: ExtensionTargets;
     /**
      * The bots the viewer reaches, for their own runs there.
@@ -26,19 +26,21 @@ type Props = {
 };
 
 /**
- * Where one connector reaches. A bot picked here is personal: only the runs
- * of whoever picked it see the connector there. Workspaces and every bot
+ * Where one connector app or router reaches. A bot picked here is personal:
+ * only the runs of whoever picked it see it there. Workspaces and every bot
  * are the install's, so a super admin sets those.
  */
 export default function ConnectorAccessModal({
-    connector,
+    subject,
     access,
     targets,
     bots,
     onSaved,
     onCancel,
 }: Props) {
-    const [all_bots, setAllBots] = useState(Boolean(connector.all_bots));
+    const [all_bots, setAllBots] = useState(Boolean(subject.all_bots));
+    const router = subject.kind == "router";
+    const id_body = router ? { router_id: subject.id } : { connector_id: subject.id };
     const [bot_ids, setBotIds] = useState<number[]>(access?.bot_ids || []);
     const [workspace_ids, setWorkspaceIds] = useState<number[]>(
         access?.workspace_ids || [],
@@ -54,8 +56,8 @@ export default function ConnectorAccessModal({
 
         if (targets.can_edit) {
             const saved = await postAdminApi({
-                path: "connectors/set-access",
-                body: { connector_id: connector.id, workspace_ids, all_bots },
+                path: router ? "connectors/set-router-access" : "connectors/set-access",
+                body: { ...id_body, workspace_ids, all_bots },
             });
 
             if (!saved.success) {
@@ -78,10 +80,10 @@ export default function ConnectorAccessModal({
 
         for (const change of changes) {
             const res = await postAdminApi({
-                path: "connectors/set-bot",
+                path: router ? "connectors/set-bot-router" : "connectors/set-bot",
                 body: {
+                    ...id_body,
                     bot_id: change.bot_id,
-                    connector_id: connector.id,
                     attached: change.attached,
                 },
             });
@@ -95,7 +97,7 @@ export default function ConnectorAccessModal({
 
         setLoading(false);
 
-        onSaved(`Saved where ${connector.name} reaches.`);
+        onSaved(`Saved where ${subject.name} reaches.`);
     };
 
     const ids = (value: unknown) =>
@@ -105,9 +107,11 @@ export default function ConnectorAccessModal({
         <AddModalShell
             open
             setOpen={(next) => !next && onCancel()}
-            title={`Who gets ${connector.name}`}
+            title={`Who gets ${subject.name}`}
             description={
-                "A bot picked here is yours: it reaches the connector only in your runs there, with your own accounts. A workspace reaches everyone working in it, with every account connected for this connector. Every bot reaches the whole install, each user with their own accounts."
+                router
+                    ? "A bot picked here is yours: it reaches the router's apps only in your runs there, with your own accounts. A workspace reaches everyone working in it, with every account connected for those apps. Every bot reaches the whole install, each user with their own accounts."
+                    : "A bot picked here is yours: it reaches the connector only in your runs there, with your own accounts. A workspace reaches everyone working in it, with every account connected for this connector. Every bot reaches the whole install, each user with their own accounts."
             }
         >
             <Form
@@ -115,7 +119,7 @@ export default function ConnectorAccessModal({
                 onSubmit={submit}
             >
                 <SearchSelect
-                    id={`connector-${connector.id}-my-bots`}
+                    id={`${subject.kind}-${subject.id}-my-bots`}
                     title="Your bots"
                     label="Your bots"
                     showLabel
@@ -139,7 +143,7 @@ export default function ConnectorAccessModal({
                         />
                         <Spacer className="h-4" />
                         <SearchSelect
-                            id={`connector-${connector.id}-workspaces`}
+                            id={`${subject.kind}-${subject.id}-workspaces`}
                             title="Workspaces"
                             label="Workspaces"
                             showLabel

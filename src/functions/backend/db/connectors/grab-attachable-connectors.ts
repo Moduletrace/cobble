@@ -37,15 +37,13 @@ export default async function grabAttachableConnectors({
     const search = `%${query.trim()}%`;
     const connection = Number(connection_id) ? Number(connection_id) : 0;
     const reach = botConnectorsSql({ bot_id, user_id, workspace_id });
-    const rows =
-        (
-            await BunSQLite.sql<Row>({
+    const res = await BunSQLite.sql<Row>({
                 sql: `SELECT c.*, cc.name AS connection_name
                     FROM connectors c
                     JOIN connector_connections cc ON cc.id = c.connection_id
                     WHERE c.enabled = 1 AND (c.name LIKE ? OR c.app LIKE ?)
                         AND (? = 0 OR c.connection_id = ?)
-                        AND c.id NOT IN (${reach.sql})
+                        AND c.id NOT IN (SELECT id FROM (${reach.sql}))
                         AND EXISTS (
                             SELECT 1 FROM connector_accounts a
                             WHERE a.connector_id = c.id AND a.status = 'connected' AND a.user_id = ?
@@ -61,8 +59,16 @@ export default async function grabAttachableConnectors({
                     Number(user_id),
                     Limit,
                 ],
-            })
-        ).payload || [];
+            });
+
+    /**
+     * A query that fails must say so: read as an empty list, a broken one
+     * (`botConnectorsSql` selects every column, so it has to be wrapped to
+     * be used with NOT IN) left the Add a connector modal blank.
+     */
+    if (!res.success) throw new Error(`Couldn't read the apps to add: ${res.error || res.msg}`);
+
+    const rows = res.payload || [];
 
     return rows.map((row) => ({
         id: Number(row.id),

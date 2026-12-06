@@ -7,6 +7,7 @@ import generalSettingsHref, {
 } from "@/src/dict/general-settings-dict";
 import settingValueLabel from "@/src/utils/setting-value-label";
 import grabAskRetention from "./grab-ask-retention";
+import grabConnectorSettingsOverview from "../connectors/grab-connector-settings-overview";
 import grabComputerWorkspaceQuotaOverview from "./grab-computer-workspace-quota-overview";
 import grabHookCallRetentionOverview from "./grab-hook-events-keep-days";
 import grabBotTraceRetentionOverview from "./grab-bot-trace-keep-days";
@@ -29,7 +30,7 @@ type RawValues = Record<string, number | string | null>;
  * started shows its new number).
  */
 export default async function grabGeneralSettingsValues(): Promise<GeneralSettingsSectionValues[]> {
-    const [run_limits, skill_limits, hook_calls, run_traces, logs, asks, sessions, messages, storage, computer_workspace, appendix, install_name] =
+    const [run_limits, skill_limits, hook_calls, run_traces, logs, asks, sessions, messages, storage, computer_workspace, appendix, install_name, connectors] =
         await Promise.all([
             grabRunLimitsOverview().catch(() => null),
             grabSkillLimitsOverview().catch(() => null),
@@ -43,6 +44,7 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
             grabComputerWorkspaceQuotaOverview().catch(() => null),
             grabSystemPromptAppendOverview().catch(() => null),
             grabInstallName().catch(() => ""),
+            grabConnectorSettingsOverview().catch(() => null),
         ]);
 
     const raw: Record<string, RawValues> = {
@@ -53,6 +55,9 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
             run_tokens: run_limits?.run_tokens ?? null,
             context_tokens: run_limits?.context_tokens ?? null,
             model_rest_seconds: run_limits?.model_rest_seconds ?? null,
+        },
+        connectors: {
+            actions_per_run: connectors?.actions_per_run ?? null,
         },
         sessions: { max_messages: sessions?.max_messages ?? null },
         messages: { max_chars: messages?.max_chars ?? null },

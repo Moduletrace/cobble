@@ -934,6 +934,27 @@ export const AppData = {
      */
     ConnectorAppsPageSize: 24,
     /**
+     * How many matches `connectors_search_tools` returns unless asked for
+     * fewer, and the most it ever returns: each is a line of the prompt.
+     */
+    ConnectorSearchDefaultResults: 8,
+    ConnectorSearchMaxResults: 25,
+    /**
+     * How many schemas `connectors_get_tool_schemas` reads in one call. A
+     * schema can run to a few thousand characters.
+     */
+    ConnectorSchemasMaxPerCall: 8,
+    /**
+     * How many tool calls one `connectors_execute` runs together. Each is
+     * still one action against `ConnectorActionsPerRun`.
+     */
+    ConnectorExecuteMaxCalls: 10,
+    /**
+     * Characters of a tool's description a search result shows: enough to
+     * tell two tools apart, never the whole manual.
+     */
+    ConnectorSearchDescriptionChars: 180,
+    /**
      * Listing an MCP server's tools pages at most this many times and keeps
      * at most this many tools (M11): a server that keeps handing back a
      * cursor, or the same one again, would otherwise page forever.

@@ -164,3 +164,11 @@ export const ConnectorAppFilters = [
 ] as const;
 
 export type ConnectorAppFilter = (typeof ConnectorAppFilters)[number]["value"];
+
+/**
+ * The router's tools (`connectorRouterTools`).
+ */
+export const ConnectorSearchToolsToolName = "connectors_search_tools";
+export const ConnectorGetToolSchemasToolName = "connectors_get_tool_schemas";
+export const ConnectorExecuteToolName = "connectors_execute";
+export const ConnectorConnectToolName = "connectors_connect";

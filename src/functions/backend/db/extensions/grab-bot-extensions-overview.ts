@@ -3,6 +3,7 @@ import type { BotExtensionsPayload } from "@/src/types";
 import grabCrewRole from "../access/grab-crew-role";
 import countBotConnectors from "../connectors/count-bot-connectors";
 import grabBotConnectors from "../connectors/grab-bot-connectors";
+import grabBotConnectorRouters from "../connector-routers/grab-bot-connector-routers";
 import grabExtensionsOverview from "./grab-extensions-overview";
 
 type Params = {
@@ -33,7 +34,7 @@ export default async function grabBotExtensionsOverview({
         BunSQLite.sql<{ kind: string }>({ sql: `SELECT kind FROM bots WHERE id = ?`, values: [bot_id] }),
     ]);
 
-    const [overview, connector_count, connector_entries] = await Promise.all([
+    const [overview, connector_count, connector_entries, router_entries] = await Promise.all([
         grabExtensionsOverview({
             can_manage: role == "super_admin" || (role == "admin" && bot.payload?.[0]?.kind != "coordinator"),
             bot_id,
@@ -41,11 +42,13 @@ export default async function grabBotExtensionsOverview({
         }),
         countBotConnectors({ user_id, bot_id, workspace_id }),
         grabBotConnectors({ user_id, bot_id, workspace_id }),
+        grabBotConnectorRouters({ user_id, bot_id, workspace_id }),
     ]);
 
     /**
      * One icon per app, for the ones a connected account actually reaches
-     * here: a pending sign-in has nothing to use yet.
+     * here, directly or through a router: a pending sign-in has nothing to
+     * use yet.
      */
     const connector_apps = connector_entries
         .filter((entry) => entry.accounts.some((account) => account.status == "connected"))
@@ -55,5 +58,11 @@ export default async function grabBotExtensionsOverview({
             logo: entry.connector.logo,
         }));
 
-    return { ...overview, connector_count, connector_apps };
+    for (const app of router_entries.flatMap((entry) => entry.router.apps)) {
+        if (app.accounts && !connector_apps.some((known) => known.id == app.id)) {
+            connector_apps.push({ id: app.id, name: app.name, logo: app.logo });
+        }
+    }
+
+    return { ...overview, connector_count: connector_count + router_entries.length, connector_apps };
 }

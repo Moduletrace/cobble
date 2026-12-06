@@ -1,18 +1,14 @@
 import { useContext, useState } from "react";
 import Input from "@moduletrace/twui/form/Input";
-import Link from "@moduletrace/twui/layout/Link";
 import Pagination from "@moduletrace/twui/elements/Pagination";
 import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
-import Stack from "@moduletrace/twui/layout/Stack";
-import { ArrowLeft } from "lucide-react";
 import { ConnectorAppFilters, type ConnectorAppFilter } from "@/src/dict/connector-dict";
 import TabButton from "@/src/components/general/tab-button";
 import { AppContext } from "@/src/pages/__root";
 import type { ConnectorAppsPagePayload } from "@/src/types";
 import SettingsGroup from "../../(partials)/settings-group";
 import SettingsList from "../../(partials)/settings-list";
-import SettingsShell from "../../(partials)/settings-shell";
 import SettingsStatus from "../../(partials)/settings-status";
 import useConnectorApps from "../(hooks)/use-connector-apps";
 import ConnectorRow from "../(partials)/connector-row";
@@ -20,7 +16,7 @@ import ConnectorRow from "../(partials)/connector-row";
 type Status = { error?: boolean; success?: boolean; msg?: string };
 
 /**
- * One connection's apps, a page at a time. A connection can hold thousands
+ * One connection's apps, a page at a time: the Apps tab of its page. A connection can hold thousands
  * (Composio listed 1,842), so nothing here renders them all: search narrows
  * them, and each row is one app to give to bots or workspaces.
  */
@@ -73,17 +69,10 @@ export default function ConnectorAppsSection() {
         payload?.access.find((entry) => entry.connector_id == connector_id);
 
     return (
-        <SettingsShell
-            title={connection.name}
-            description={`The apps ${connection.name} offers. Give one to every bot, to a workspace, or to your own runs on a bot; a workspace uses every account connected for that app, whoever connected it.`}
-        >
-            <Row className="w-full items-center gap-2!">
-                <Link href="/admin/settings/connectors" className="text-sm">
-                    <ArrowLeft size={14} aria-hidden className="mr-1 inline" />
-                    All connectors
-                </Link>
-            </Row>
-            <SettingsGroup title="Apps">
+            <SettingsGroup
+                title="Apps"
+                description={`The apps ${connection.name} offers. Give one to every bot, to a workspace, or to your own runs on a bot; a workspace uses every account connected for that app, whoever connected it. A bot gets every tool of an app given to it.`}
+            >
                 <Row role="tablist" aria-label="Which apps" className="w-full gap-1! flex-nowrap mb-2">
                     {ConnectorAppFilters.map((entry) => (
                         <TabButton
@@ -159,6 +148,5 @@ export default function ConnectorAppsSection() {
                 ) : null}
                 <SettingsStatus status={status} />
             </SettingsGroup>
-        </SettingsShell>
     );
 }

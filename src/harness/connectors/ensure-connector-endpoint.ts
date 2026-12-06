@@ -3,6 +3,7 @@ import type { BUN_SQLITE_COBBLE_CONNECTOR_SESSIONS } from "@/db/types/db";
 import { AppData } from "@/src/data/app-data";
 import { ConnectorProviders } from "@/src/dict/connector-dict";
 import AppError from "@/src/utils/app-error";
+import { logError } from "@/src/functions/backend/logger";
 import { decrypt, encrypt } from "@/src/utils/crypt";
 import type { ConnectorAccountRecord, ConnectorRecord } from "@/src/types";
 import connectorAccountGoneMessage from "./connector-account-gone";
@@ -157,10 +158,21 @@ export default async function ensureConnectorEndpoint({
         url = endpoint.url;
         headers = await encrypt(JSON.stringify(endpoint.headers || {}));
         expires_at = endpoint.expires_at || expires_at;
-    } catch {
+    } catch (error: unknown) {
         // A provider that can't pin one account to a session still executes
         // each tool with the account named, so the run loses nothing but the
-        // session. The call itself reports whatever is really wrong.
+        // session. The call itself reports whatever is really wrong, but the
+        // fallback is logged: it lasts `ConnectorRestRetryMs`, and a session
+        // that never opens (a refused key, a changed API) was otherwise
+        // invisible behind tools that still half-worked.
+        await logError({
+            title: "Connector session fell back to REST",
+            category: "system",
+            error,
+            user_id,
+            metadata: { connector_id: connector.id, app: connector.app },
+        }).catch(() => {});
+
         session_id = "rest";
         expires_at = now + AppData.ConnectorRestRetryMs;
     }

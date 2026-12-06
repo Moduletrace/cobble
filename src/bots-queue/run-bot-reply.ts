@@ -499,12 +499,16 @@ export default async function runBotReply({
         attended,
         taken: [...tools, ...extensions.tools, ...browsers.tools].map((tool) => tool.name),
         onMissingAccount: attended
-            ? async ({ connector }) => {
+            ? async ({ connector, account }) => {
+                  // A lapsed sign-in of the user's own is reconnected in
+                  // place, so the card doesn't add a second account beside
+                  // the one that stopped working.
                   const request = await createConnectorRequest({
                       user_id,
                       bot_id: bot.id,
                       session_id: Number(session_id),
                       connector,
+                      ...(account ? { account_id: account.id, label: account.label } : {}),
                   });
                   const ref = connectRef({ id: request.id });
 
@@ -797,7 +801,7 @@ export default async function runBotReply({
                 skills.note,
                 knowledge.note,
                 extensions.note,
-                connectors.lines.length ? ConnectorsNote({ lines: connectors.lines }) : "",
+                connectors.lines.length ? ConnectorsNote({ lines: connectors.lines, routers: connectors.routers, direct: connectors.direct }) : "",
                 knowledge_context,
                 `Now: ${new Date().toUTCString()}.`,
             ]

@@ -138,7 +138,7 @@ export default function ConnectorRow({
             />
             {open == "access" ? (
                 <ConnectorAccessModal
-                    connector={connector}
+                    subject={{ kind: "connector", id: connector.id, name: connector.name, all_bots: connector.all_bots }}
                     access={access}
                     targets={targets}
                     bots={bots}

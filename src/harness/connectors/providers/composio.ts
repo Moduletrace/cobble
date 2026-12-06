@@ -8,6 +8,8 @@ import type {
     ProviderAccountStatus,
     StartConnectParams,
 } from "../connector-provider";
+import composioReason from "./composio-reason";
+import composioTime from "./composio-time";
 
 type Params = {
     /**
@@ -275,7 +277,7 @@ export default function composioConnectorProvider({ key, base_url, fetchImpl }: 
                 // ever reaches the provider, never a model.
                 headers: { "x-api-key": key, ...(mcp.headers || {}) },
                 session_id: answer.session_id || answer.id,
-                expires_at: answer.expires_at || mcp.expires_at || undefined,
+                expires_at: composioTime({ value: answer.expires_at || mcp.expires_at }),
             } satisfies ConnectorEndpoint;
         },
 
@@ -323,7 +325,7 @@ export default function composioConnectorProvider({ key, base_url, fetchImpl }: 
                 url: answer.redirect_url,
                 auth_config_id: config,
                 provider_account_id: answer.connected_account_id ? String(answer.connected_account_id) : undefined,
-                expires_at: answer.expires_at ? Date.parse(String(answer.expires_at)) : undefined,
+                expires_at: composioTime({ value: answer.expires_at }),
             };
         },
 
@@ -371,7 +373,7 @@ export default function composioConnectorProvider({ key, base_url, fetchImpl }: 
 
             if (answer.successful === false) {
                 throw new AppError(
-                    `Composio failed ${tool}: ${answer.error || "it gave no reason"}`,
+                    `Composio failed ${tool}: ${composioReason({ error: answer.error })}`,
                 );
             }
 

@@ -1,8 +1,8 @@
-import ConnectorAppsSection from "../(sections)/connector-apps-section";
+import ConnectorConnectionSection from "../(sections)/connector-connection-section";
 import settingsConnectorPageMeta from "../(functions)/settings-connector-page-meta";
 
 export default function AdminSettingsConnectorPage() {
-    return <ConnectorAppsSection />;
+    return <ConnectorConnectionSection />;
 }
 
 export const meta = settingsConnectorPageMeta();

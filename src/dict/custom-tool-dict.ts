@@ -58,6 +58,10 @@ export type CustomToolScriptLanguage = (typeof CustomToolScriptLanguages)[number
  */
 export const ReservedToolNames = [
     "add_bot_to_workspace",
+    "connectors_connect",
+    "connectors_execute",
+    "connectors_get_tool_schemas",
+    "connectors_search_tools",
     "ask_user",
     "ask_user_to_take_over",
     "assign_computer",

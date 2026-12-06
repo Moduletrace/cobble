@@ -97,6 +97,20 @@ export default async function syncConnectorAccounts({ user_id, connector_id, lab
     for (const account of accounts) {
         const provider_account_id = String(account.provider_account_id);
         const reconnect_id = reconnect_for.get(provider_account_id);
+        const known = local.find((row) => String(row.provider_account_id || "") == provider_account_id);
+
+        /**
+         * A row this install already has follows the provider's status on
+         * every sync: an account that expired there says so here (and offers
+         * Reconnect) instead of staying "connected" until a run fails on it,
+         * and one an earlier listing missed comes back. Only the adoption
+         * rules below are for accounts the install doesn't have yet, so a
+         * known account never takes an id-less reconnect's slot either.
+         */
+        if (known) {
+            await refreshKnownAccount({ row: known, account, now });
+            continue;
+        }
 
         if (
             !shouldAdoptConnectorAccount({
@@ -152,6 +166,27 @@ export default async function syncConnectorAccounts({ user_id, connector_id, lab
     }
 
     return grabUserAccounts({ connector_id: connector.id, user_id: Number(user_id) });
+}
+
+type RefreshParams = {
+    row: BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNTS;
+    account: ProviderAccount;
+    now: number;
+};
+
+/**
+ * One known row brought in line with the provider. The label stays the
+ * user's: they may have renamed it, and the provider's name for the account
+ * is only a starting point.
+ */
+async function refreshKnownAccount({ row, account, now }: RefreshParams) {
+    const connected_at =
+        account.status == "connected" ? Number(row.connected_at) || now : row.connected_at ? Number(row.connected_at) : null;
+
+    await BunSQLite.sql({
+        sql: `UPDATE connector_accounts SET status = ?, connected_at = ?, last_checked_at = ?, updated_at = ? WHERE id = ?`,
+        values: [account.status, connected_at, now, row.status == account.status ? Number(row.updated_at) || now : now, Number(row.id)],
+    });
 }
 
 export function pendingReconnectRow(requests: Array<{ account_id: number; provider_account_id: string }>) {

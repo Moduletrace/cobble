@@ -1327,6 +1327,91 @@ export type ConnectorAccountRecord = {
  * workspaces (super admin only), and these bots for the one user who
  * attached them there.
  */
+/**
+ * A router as Settings and the composer show it: a named set of one
+ * connection's apps, reached through the search, schema and execute tools.
+ */
+export type ConnectorRouterRecord = {
+    id: number;
+    connection_id: number;
+    name: string;
+    slug: string;
+    description: string;
+    all_bots: boolean;
+    enabled: boolean;
+    user_id: number;
+    apps: ConnectorRouterApp[];
+    /**
+     * The workspaces it is given to (the install's grant).
+     */
+    workspace_ids: number[];
+    /**
+     * The viewer's own bots it is attached to, for their runs there.
+     */
+    bot_ids: number[];
+};
+
+/**
+ * One app in a router, or one a router may pick: a connection's app with at
+ * least one connected account, as the picker lists it.
+ */
+export type ConnectorRouterApp = {
+    id: number;
+    name: string;
+    slug: string;
+    logo: string;
+    /**
+     * How many connected accounts it has, anyone's. Zero for an app a router
+     * already holds whose last account went away.
+     */
+    accounts: number;
+    /**
+     * In a router: whether it uses every account a run reaches for the app
+     * (as an app given directly does) or only `account_list`. Always true
+     * for a choice.
+     */
+    all_accounts: boolean;
+    /**
+     * In a router: the accounts it was given for the app (empty when
+     * `all_accounts`). In the choices: the app's connected accounts, anyone's,
+     * so the picker can offer each one.
+     */
+    account_list: ConnectorRouterAccount[];
+};
+
+/**
+ * One account a router uses or may use, as Settings shows it.
+ */
+export type ConnectorRouterAccount = {
+    id: number;
+    connector_id: number;
+    label: string;
+    owner_name: string;
+    status: string;
+};
+
+export type ConnectorRoutersPayload = {
+    routers: ConnectorRouterRecord[];
+    /**
+     * The connection's connected apps a router may pick (super admins only;
+     * empty for everyone else).
+     */
+    choices: ConnectorRouterApp[];
+};
+
+/**
+ * A router as a conversation's composer lists it for one bot and user.
+ */
+export type BotConnectorRouterEntry = {
+    router: ConnectorRouterRecord;
+    connection_name: string;
+    via: "global" | "workspace" | "bot";
+    /**
+     * This user's own attachment to the bot, which they can take away.
+     */
+    removable: boolean;
+};
+
 export type ConnectorAccess = {
     connector_id: number;
     bot_ids: number[];
@@ -1465,6 +1550,10 @@ export type ConnectorAppsPagePayload = {
      * there.
      */
     my_bots: { id: number; name: string }[];
+    /**
+     * The tab the page opens on (`?tab=routers`), Apps unless asked.
+     */
+    tab: "apps" | "routers";
 };
 
 /**
@@ -1864,6 +1953,12 @@ export type HookCallRetentionOverview = {
  * How long a run's detailed trace is kept (the debug view, Settings >
  * General, `grab-bot-trace-keep-days.ts`).
  */
+export type ConnectorSettingsOverview = {
+    actions_per_run: number;
+    default_actions_per_run: number;
+    max_actions_per_run: number;
+};
+
 export type BotTraceRetentionOverview = {
     keep_days: number;
     default_days: number;
@@ -3095,6 +3190,11 @@ export type PagePropsType = {
      * debug view), with the code's default (the General settings page).
      */
     bot_trace_retention?: BotTraceRetentionOverview | null;
+    /**
+     * How many connector actions one run may take, with the code's default
+     * (the General settings page).
+     */
+    connector_settings?: ConnectorSettingsOverview | null;
     /**
      * How many days logs are kept, with the code's default (the General
      * settings page).

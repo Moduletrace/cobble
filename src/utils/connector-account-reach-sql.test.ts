@@ -8,7 +8,16 @@ describe("connectorAccountReachSql", () => {
         expect(sql).toContain("SELECT 1 FROM workspace_connectors wc");
         expect(sql).toContain("wc.connector_id = a.connector_id");
         expect(sql).toContain("wc.workspace_id = ?");
-        expect(values).toEqual([4]);
+        expect(values).toEqual([4, 4]);
+    });
+
+    test("so does an app of a router given to the workspace, while the router is on", () => {
+        const { sql } = connectorAccountReachSql({ workspace_id: 4 });
+
+        expect(sql).toContain("FROM workspace_connector_routers wr");
+        expect(sql).toContain("r.enabled = 1");
+        expect(sql).toContain("ra.connector_id = a.connector_id");
+        expect(sql).toContain("ra.all_accounts = 1");
     });
 
     test("the global scope brings no accounts, only the workspace grant does", () => {

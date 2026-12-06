@@ -786,7 +786,7 @@ export default async function runBotTask({
             skills.note,
             knowledge.note,
             extensions.note,
-            connectors.lines.length ? ConnectorsNote({ lines: connectors.lines }) : "",
+            connectors.lines.length ? ConnectorsNote({ lines: connectors.lines, routers: connectors.routers, direct: connectors.direct }) : "",
         ]
             .filter(Boolean)
             .join("\n\n");

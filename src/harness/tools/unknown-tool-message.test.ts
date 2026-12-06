@@ -56,4 +56,24 @@ describe("unknownToolMessage", () => {
         expect(text).toContain("only exist in a task on a computer");
         expect(text).not.toContain("slug");
     });
+
+    /**
+     * The connector router keeps an app's tools out of the run's own, and a
+     * model that read `gmail__GMAIL_SEND_EMAIL` in a search result calls it
+     * by name: it is pointed at connectors_execute, not told it doesn't exist.
+     */
+    test("points a connector tool called by name at connectors_execute", () => {
+        const text = unknownToolMessage({
+            name: "gmail-work__GMAIL_SEND_EMAIL",
+            tools: [{ name: "send_reply" }, { name: "connectors_execute" }],
+        });
+
+        expect(text).toContain(`run it with connectors_execute, {"tool": "gmail-work__GMAIL_SEND_EMAIL"`);
+    });
+
+    test("leaves the plain message when the run has no router", () => {
+        const text = unknownToolMessage({ name: "gmail__GMAIL_SEND_EMAIL", tools: [{ name: "send_reply" }] });
+
+        expect(text).toStartWith(`Error: There is no tool called "gmail__GMAIL_SEND_EMAIL".`);
+    });
 });

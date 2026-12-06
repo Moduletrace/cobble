@@ -13,6 +13,8 @@ type Params = {
  */
 const ComputerToolPattern = /^(?:computer_|browser_)/;
 const WantsBrowserPattern = /(?:^|__)browser_/;
+/** A connector tool's name: `<namespace>__<PROVIDER_TOOL>`. */
+const ConnectorToolPattern = /^[a-z0-9-]+__[A-Z0-9_]+(?:_[0-9a-f]{8})?$/;
 /** A user's own browser's tool, named under the browser's slug. */
 const SlugBrowserPattern = /__browser_/;
 
@@ -36,6 +38,15 @@ export default function unknownToolMessage({ name, tools }: Params) {
 
     if (own) {
         return `Error: There is no tool called "${name}". Your browser tools carry the browser's slug, e.g. "${own.name}". ${available}`;
+    }
+
+    /**
+     * The connector router keeps an app's tools out of the run's own, so a
+     * model that saw `gmail__GMAIL_SEND_EMAIL` in a search result and called
+     * it by name is told how it runs instead of that it doesn't exist.
+     */
+    if (ConnectorToolPattern.test(name) && tools.some((t) => t.name == "connectors_execute")) {
+        return `Error: "${name}" is a connected app's tool, not one of yours: run it with connectors_execute, {"tool": "${name}", "arguments": {...}}, after reading its arguments with connectors_get_tool_schemas. Nothing ran.`;
     }
 
     if (!ComputerToolPattern.test(name)) {

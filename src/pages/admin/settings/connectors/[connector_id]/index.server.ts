@@ -47,6 +47,7 @@ export const server: BunextPageServerFn<PagePropsType> = async (params) => {
                 connection,
                 targets,
                 my_bots: bots.map((bot) => ({ id: Number(bot.id), name: String(bot.name || "") })),
+                tab: new URL(params.req.url).searchParams.get("tab") == "routers" ? "routers" : "apps",
             },
         },
     };

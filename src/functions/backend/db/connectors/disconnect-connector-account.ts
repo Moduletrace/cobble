@@ -31,6 +31,11 @@ export default async function disconnectConnectorAccount({ user_id, account_id }
         sql: `DELETE FROM connector_sessions WHERE connector_id = ? AND user_id = ? AND provider_account_id = ?`,
         values: [connector.id, Number(user_id), account.provider_account_id],
     });
+    // Its grants go first: foreign keys are off outside the server process,
+    // so a script's delete would leave them behind for the next db:schema.
+    await BunSQLite.sql({ sql: `DELETE FROM connector_account_bots WHERE account_id = ?`, values: [account.id] });
+    await BunSQLite.sql({ sql: `DELETE FROM connector_router_accounts WHERE account_id = ?`, values: [account.id] });
+    await BunSQLite.sql({ sql: `DELETE FROM connector_account_workspaces WHERE account_id = ?`, values: [account.id] });
     await BunSQLite.sql({ sql: `DELETE FROM connector_accounts WHERE id = ?`, values: [account.id] });
 
     if (account.is_default) {

@@ -242,11 +242,37 @@ You have runbooks (skills): load_skill lists them, with the one line each says a
 
 /**
  * Added to every run that reaches a connector (`openBotConnectors`): the
- * accounts it can use, and what its tools are called.
+ * accounts it can use, and how to reach their tools: through a router's
+ * search, schema and execute tools, or, for an app given to the bot
+ * directly, as deferred tools of the run's own.
  */
-export const ConnectorsNote = ({ lines }: { lines: string[] }) => `# Connectors
+export const ConnectorsNote = ({
+    lines,
+    routers = [],
+    direct = true,
+}: {
+    lines: string[];
+    routers?: string[];
+    direct?: boolean;
+}) => `# Connectors
 
-The user connected these apps themselves, through Settings > Connectors. Their tools are deferred: load the ones you need with load_tools first (an app's tools all share its prefix, e.g. names ["gmail*"]).
+The user connected these apps themselves, through Settings > Connectors.${
+    routers.length
+        ? `
+
+Apps marked "through" a router (${routers.join(", ")}) are reached with three tools of your own, never called by name:
+1. connectors_search_tools finds the tools that can do what you need ("send an email", "list open issues"), across every app or one (app: "gmail").
+2. connectors_get_tool_schemas reads the arguments of the ones you picked. Read a schema before the first call of a tool: don't guess its arguments.
+3. connectors_execute runs them by the names the search gave (e.g. gmail__GMAIL_SEND_EMAIL); several calls that don't depend on each other go in one execute.
+Searching and reading schemas cost nothing; each executed call is one action the provider bills.`
+        : ""
+}${
+    direct
+        ? `
+
+${routers.length ? "The other apps' tools" : "Their tools"} are deferred: load the ones you need with load_tools first (an app's tools all share its prefix, e.g. names ["gmail*"]).`
+        : ""
+}
 
 - This is the user's own account. Read and send only what the request is about, and nothing else in it.
 - An app that answers with a preview (the rest was cut, or saved somewhere you can't open) gave you a truncated sample: it is never the total and never an empty result. Ask again for a smaller page (fewer results, no message payload, or ids only) and never report a count from a preview.

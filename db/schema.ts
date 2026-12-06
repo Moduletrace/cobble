@@ -4033,6 +4033,230 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
             ],
         },
         {
+            tableName: "connector_routers",
+            tableDescription: `A router on one connection: a named set of that connection's apps that a run reaches through a few search, schema and execute tools rather than every app tool, so adding apps doesn't fill a bot's context. Given like an app: every bot (all_bots), a workspace (workspace_connector_routers) or a bot for one user (bot_connector_routers). Super admins make and edit them`,
+            fields: [
+                {
+                    fieldName: "connection_id",
+                    fieldDescription: `The connector_connections row whose apps it picks from`,
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connector_connections",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "connector_routers_connections_fk",
+                    },
+                },
+                {
+                    fieldName: "name",
+                    fieldDescription: `Shown, e.g. Work apps`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "slug",
+                    fieldDescription: `Unique across the install, for logs and the run's note`,
+                    dataType: "TEXT",
+                    unique: true,
+                },
+                {
+                    fieldName: "description",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "all_bots",
+                    fieldDescription: `0 or 1: every bot, every user, each with the accounts their run reaches`,
+                    dataType: "INTEGER",
+                    defaultValue: 0,
+                },
+                {
+                    fieldName: "enabled",
+                    dataType: "INTEGER",
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `Who made it. Never reach`,
+                    dataType: "INTEGER",
+                },
+            ],
+        },
+        {
+            tableName: "connector_router_apps",
+            tableDescription: `The apps one router reaches. Only apps of the router's own connection`,
+            fields: [
+                {
+                    fieldName: "router_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connector_routers",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "connector_router_apps_routers_fk",
+                    },
+                },
+                {
+                    fieldName: "connector_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connectors",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "connector_router_apps_connectors_fk",
+                    },
+                },
+                {
+                    fieldName: "all_accounts",
+                    fieldDescription: `1: every account a run reaches for the app, as for an app given directly. 0: only the accounts picked in connector_router_accounts, which reach every run the router reaches`,
+                    dataType: "INTEGER",
+                    defaultValue: 1,
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_app_per_router",
+                    constraintName: "A router lists an app once",
+                    constraintTableFields: [{ value: "router_id" }, { value: "connector_id" }],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_connector_router_apps_connector_id",
+                    indexTableFields: ["connector_id"],
+                },
+            ],
+        },
+        {
+            tableName: "bot_connector_routers",
+            tableDescription: `One user's own attachment of a router to a bot: it reaches that user's runs on that bot and nobody else's`,
+            fields: [
+                {
+                    fieldName: "bot_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "bots",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "bot_connector_routers_bots_fk",
+                    },
+                },
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `Whose attachment it is, and the only user whose runs get it. Not a foreign key: deleting a user deletes these explicitly`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "router_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connector_routers",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "bot_connector_routers_routers_fk",
+                    },
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_router_attachment_per_bot_user",
+                    constraintName: "A user attaches a router to a bot once",
+                    constraintTableFields: [{ value: "bot_id" }, { value: "user_id" }, { value: "router_id" }],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_bot_connector_routers_router_id",
+                    indexTableFields: ["router_id"],
+                },
+            ],
+        },
+        {
+            tableName: "connector_router_accounts",
+            tableDescription: `The accounts a router uses for an app whose connector_router_apps.all_accounts is 0. Each reaches every run the router reaches, acting as its owner`,
+            fields: [
+                {
+                    fieldName: "router_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connector_routers",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "connector_router_accounts_routers_fk",
+                    },
+                },
+                {
+                    fieldName: "account_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connector_accounts",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "connector_router_accounts_accounts_fk",
+                    },
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_account_per_router",
+                    constraintName: "A router lists an account once",
+                    constraintTableFields: [{ value: "router_id" }, { value: "account_id" }],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_connector_router_accounts_account_id",
+                    indexTableFields: ["account_id"],
+                },
+            ],
+        },
+        {
+            tableName: "workspace_connector_routers",
+            tableDescription: `Every run in the workspace reaches the router, with every connected account of its apps, as a workspace's app does. Super admins only`,
+            fields: [
+                {
+                    fieldName: "workspace_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "workspaces",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "workspace_connector_routers_workspaces_fk",
+                    },
+                },
+                {
+                    fieldName: "router_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "connector_routers",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "workspace_connector_routers_routers_fk",
+                    },
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_router_per_workspace",
+                    constraintName: "A workspace gets a router once",
+                    constraintTableFields: [{ value: "workspace_id" }, { value: "router_id" }],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_workspace_connector_routers_router_id",
+                    indexTableFields: ["router_id"],
+                },
+            ],
+        },
+        {
             tableName: "connector_accounts",
             tableDescription: `One user's sign-in to a connector, as the provider keeps it: their work Gmail and their personal one are two rows. A run only ever acts through its own user's accounts, and the value never reaches the model`,
             fields: [

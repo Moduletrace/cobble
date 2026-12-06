@@ -1,3 +1,4 @@
+import { ConnectorGetToolSchemasToolName, ConnectorSearchToolsToolName } from "@/src/dict/connector-dict";
 import { ReadKnowledgebaseDocumentToolName, SearchKnowledgebaseToolName } from "@/src/dict/knowledgebase-dict";
 
 /**
@@ -32,6 +33,8 @@ export const RepeatableToolNames: readonly string[] = [
     "search_past_sessions",
     "read_past_session",
     "search_computers",
+    ConnectorSearchToolsToolName,
+    ConnectorGetToolSchemasToolName,
 ];
 
 /**
