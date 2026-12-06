@@ -1,6 +1,7 @@
 import HarnessError from "../../harness-error";
 import type { HarnessCandidate } from "../../types";
 import { dashScopeOrigin, NativeGenerationPath } from "./dashscope-hosts";
+import audioMimeType from "./audio-mime-type";
 import providerRequest from "./provider-request";
 
 type Params = {
@@ -8,19 +9,6 @@ type Params = {
     audio: { data: Uint8Array; format: string };
     language?: string;
     signal: AbortSignal;
-};
-
-/**
- * What the audio formats the browser records are called as MIME types.
- * DashScope takes a data URL, and Safari's `audio/mp4` recording arrives
- * here as `m4a`, which no browser spells as a MIME type.
- */
-const AudioMimeTypes: Record<string, string> = {
-    m4a: "audio/mp4",
-    mp4: "audio/mp4",
-    mp3: "audio/mpeg",
-    ogg: "audio/ogg",
-    opus: "audio/ogg",
 };
 
 /**
@@ -43,7 +31,7 @@ export default async function transcribeNative({
     const { provider, model } = candidate;
     const name = provider.name || "Alibaba Cloud";
     const format = audio.format.toLowerCase();
-    const mime_type = AudioMimeTypes[format] || `audio/${format}`;
+    const mime_type = audioMimeType({ format });
     const data_url = `data:${mime_type};base64,${Buffer.from(audio.data).toString("base64")}`;
     const hint = languageHint({ language });
 

@@ -23,6 +23,11 @@ type Params = {
      */
     base_url?: string;
     /**
+     * Sent beside the provider's own headers, for a route that reads its
+     * model or protocol version from them (Vercel AI Gateway's `/v4/ai/*`).
+     */
+    headers?: Record<string, string>;
+    /**
      * Deadline for the whole body once the headers are in. Defaults to a
      * generous span so a streamed answer isn't cut off by the header timeout.
      */
@@ -50,12 +55,13 @@ export default async function providerRequest({
     timeout_ms = AppData.HarnessRequestTimeoutMs,
     body_timeout_ms = AppData.HarnessBodyTimeoutMs,
     base_url,
+    headers: extra_headers,
     candidate_key,
 }: Params): Promise<Response> {
     const provider_name =
         provider.name || grabProviderPreset({ kind: provider.kind }).title;
     const url = `${(base_url || provider.base_url).replace(/\/+$/, "")}${path}`;
-    const headers = grabProviderHeaders({ provider });
+    const headers = { ...grabProviderHeaders({ provider }), ...extra_headers };
 
     if (json !== undefined) {
         headers["Content-Type"] = "application/json";

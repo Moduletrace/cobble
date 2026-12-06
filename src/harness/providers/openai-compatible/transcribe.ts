@@ -3,6 +3,8 @@ import type { HarnessAdapter } from "../../types";
 import { isDashScopeHost } from "./dashscope-hosts";
 import transcribeNative from "./dashscope-native-transcribe";
 import providerRequest from "./provider-request";
+import { isVercelGatewayHost } from "./vercel-gateway-hosts";
+import vercelGatewayTranscribe from "./vercel-gateway-transcribe";
 
 /**
  * The native Qwen-ASR models: the only synchronous speech models Alibaba's
@@ -18,8 +20,8 @@ const AsyncOnlyAsrModel = /filetrans|paraformer/i;
 
 /**
  * `POST /audio/transcriptions` as an OpenAI-style file upload, which
- * OpenRouter, OpenAI, Groq and local servers all take. Alibaba's hosts have
- * no such route, so their ASR models go to the native call instead.
+ * OpenRouter, OpenAI, Groq and local servers all take. Alibaba's hosts and
+ * Vercel AI Gateway have no such route, so they get their own calls instead.
  */
 const transcribe: HarnessAdapter["transcribe"] = async ({
     candidate,
@@ -37,6 +39,10 @@ const transcribe: HarnessAdapter["transcribe"] = async ({
         }
 
         return await transcribeNative({ candidate, audio, language, signal });
+    }
+
+    if (isVercelGatewayHost({ base_url: candidate.provider.base_url })) {
+        return await vercelGatewayTranscribe({ candidate, audio, signal });
     }
 
     const form = new FormData();

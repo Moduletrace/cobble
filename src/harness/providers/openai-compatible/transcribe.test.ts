@@ -120,6 +120,28 @@ describe("transcribe", () => {
         expect(request).toBeNull();
     });
 
+    test("Vercel AI Gateway is asked on its own route, not /v1/audio/transcriptions", async () => {
+        payload = { text: " hello " };
+
+        const result = await transcribe({
+            candidate: {
+                ...candidate,
+                provider: { kind: "custom", base_url: "https://ai-gateway.vercel.sh/v1", name: "Vercel" },
+                model: { slug: "openai/gpt-transcribe" },
+            } as unknown as HarnessCandidate,
+            audio: { data: new Uint8Array([1, 2, 3]), format: "m4a" },
+            signal,
+        });
+
+        expect(result.text).toBe("hello");
+        expect(request.base_url).toBe("https://ai-gateway.vercel.sh");
+        expect(request.path).toBe("/v4/ai/transcription-model");
+        expect(request.form).toBeUndefined();
+        expect(request.headers["ai-model-id"]).toBe("openai/gpt-transcribe");
+        expect(request.headers["ai-transcription-model-specification-version"]).toBe("4");
+        expect(request.json).toEqual({ audio: "AQID", mediaType: "audio/mp4" });
+    });
+
     test("an ASR model on another provider keeps the OpenAI-style upload", async () => {
         payload = { text: "hello" };
 

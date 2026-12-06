@@ -28,7 +28,7 @@ type Params = {
 /**
  * Turns speech into text with the transcription harness: its
  * speech-to-text model gets the file, at `/audio/transcriptions` or, on
- * Alibaba's hosts, at their native multimodal route.
+ * Alibaba's hosts and Vercel AI Gateway, at their own routes.
  */
 export default async function transcribeAudio({
     audio,
