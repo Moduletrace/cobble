@@ -69,4 +69,22 @@ describe("cloudflareModelToCatalog", () => {
             }),
         ).toBeNull();
     });
+
+    test("only the multipart FLUX.2 image models take reference images", () => {
+        expect(
+            cloudflareModelToCatalog({
+                model: { name: "@cf/black-forest-labs/flux-2-klein-9b", task: { name: "Text-to-Image" } },
+            })?.input_modalities,
+        ).toEqual(["text", "image"]);
+        expect(
+            cloudflareModelToCatalog({
+                model: { name: "@cf/leonardo/lucid-origin", task: { name: "Text-to-Image" } },
+            })?.input_modalities,
+        ).toEqual(["text"]);
+        expect(
+            cloudflareModelToCatalog({
+                model: { name: "@cf/black-forest-labs/flux-1-schnell", task: { name: "Text-to-Image" } },
+            })?.input_modalities,
+        ).toEqual(["text"]);
+    });
 });

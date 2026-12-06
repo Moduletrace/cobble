@@ -2,6 +2,8 @@ import { AppData } from "@/src/data/app-data";
 import HarnessError from "../../harness-error";
 import type { HarnessAdapter, HarnessCandidate, HarnessImageOutput } from "../../types";
 import grabProviderPreset from "../grab-provider-preset";
+import cloudflareAiRoot from "./cloudflare-ai-hosts";
+import generateImageCloudflare from "./cloudflare-native-image";
 import { isDashScopeHost, isTokenPlanHost } from "./dashscope-hosts";
 import downloadProviderFile from "./download-provider-file";
 import generateImageNative from "./dashscope-native-image";
@@ -23,6 +25,9 @@ import referenceBlob from "./reference-blob";
  * `multimodal-generation` call at the host root, so that call goes there
  * directly. A workspace Model Studio host that answers 404 or 405 on the
  * compatible route falls back to the same native call.
+ *
+ * Cloudflare's AI API has no images route under `/ai/v1` either: its image
+ * models answer only at the native `<account>/ai/run/<model>`.
  */
 const generateImage: HarnessAdapter["generateImage"] = async ({
     candidate,
@@ -34,6 +39,20 @@ const generateImage: HarnessAdapter["generateImage"] = async ({
 }) => {
     const { provider } = candidate;
     const preset = grabProviderPreset({ kind: provider.kind });
+
+    const cloudflare_root = cloudflareAiRoot({ base_url: provider.base_url });
+
+    if (cloudflare_root) {
+        return await generateImageCloudflare({
+            candidate,
+            root: cloudflare_root,
+            prompt,
+            n,
+            size,
+            references,
+            signal,
+        });
+    }
 
     if (isTokenPlanHost({ base_url: provider.base_url })) {
         return await generateImageNative({ candidate, prompt, n, size, references, signal });

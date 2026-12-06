@@ -1,5 +1,6 @@
 import guessModelModalities from "../../catalog/guess-model-modalities";
 import type { HarnessCatalogModel } from "../../types";
+import isCloudflareMultipartImageModel from "./cloudflare-multipart-image-model";
 
 /**
  * One row of Cloudflare's `ai/models/search`.
@@ -21,7 +22,7 @@ const TaskModalities: Record<string, Modalities> = {
     "text generation": { input_modalities: ["text"], output_modalities: ["text"] },
     "image-to-text": { input_modalities: ["text", "image"], output_modalities: ["text"] },
     "text embeddings": { input_modalities: ["text"], output_modalities: ["embeddings"] },
-    "text-to-image": { input_modalities: ["text", "image"], output_modalities: ["image"] },
+    "text-to-image": { input_modalities: ["text"], output_modalities: ["image"] },
     "automatic speech recognition": { input_modalities: ["audio"], output_modalities: ["transcription"] },
     "text-to-speech": { input_modalities: ["text"], output_modalities: ["speech"] },
 };
@@ -38,7 +39,9 @@ function truthy(value: unknown) {
  * A Cloudflare model as the catalog keeps it, or null for a task no harness
  * calls. The task decides the modalities (the id alone misreads many
  * `@cf/...` names); a chat model calls tools only when Cloudflare says it
- * does function calling, and reads images when the id says so.
+ * does function calling, and reads images when the id says so. An image
+ * model takes reference images only when it is one of the multipart FLUX.2
+ * models, so a reference call never goes to one that would drop them.
  */
 export default function cloudflareModelToCatalog({
     model,
@@ -55,10 +58,11 @@ export default function cloudflareModelToCatalog({
 
     const is_chat = modalities.output_modalities.includes("text");
     const context = Number(property({ model, id: "context_window" }));
-    const input_modalities =
-        is_chat && guessModelModalities({ slug }).input_modalities.includes("image")
-            ? ["text", "image"]
-            : modalities.input_modalities;
+    const reads_images = is_chat
+        ? guessModelModalities({ slug }).input_modalities.includes("image")
+        : modalities.output_modalities.includes("image") &&
+          isCloudflareMultipartImageModel({ slug });
+    const input_modalities = reads_images ? ["text", "image"] : modalities.input_modalities;
 
     return {
         slug,
