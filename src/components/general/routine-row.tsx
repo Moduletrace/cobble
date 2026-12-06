@@ -15,6 +15,10 @@ type Props = {
     busy?: boolean;
     onToggle: () => void;
     onEdit: () => void;
+    /**
+     * What clicking its name does: opens it for editing, over the list.
+     */
+    onOpen?: () => void;
     onDelete: () => void;
     /**
      * Hand it to another bot where it runs.
@@ -33,7 +37,16 @@ type Props = {
  * latest run left its messages in), Chat, Pause or Resume, Edit, Hand
  * over and Delete.
  */
-export default function RoutineRow({ cron_job, busy, onToggle, onEdit, onDelete, onHandOver, compact }: Props) {
+export default function RoutineRow({
+    cron_job,
+    busy,
+    onToggle,
+    onEdit,
+    onOpen,
+    onDelete,
+    onHandOver,
+    compact,
+}: Props) {
     const title = cron_job.title || `Routine ${cron_job.id}`;
     const done = Boolean(cron_job.max_runs && Number(cron_job.run_count || 0) >= cron_job.max_runs);
     const chat_url = conversationHref({
@@ -58,6 +71,7 @@ export default function RoutineRow({ cron_job, busy, onToggle, onEdit, onDelete,
                 />
             }
             title={title}
+            onOpen={onOpen}
             badge={cron_job.enabled ? undefined : done ? "Done" : "Paused"}
             subtitle={routineSubtitle({
                 cron_job,

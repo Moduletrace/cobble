@@ -56,6 +56,7 @@ export default function RoutinesSection() {
                         busy={busy}
                         onToggle={() => toggle({ cron_job })}
                         onEdit={() => setEditing(cron_job)}
+                        onOpen={() => setEditing(cron_job)}
                         onHandOver={() => setHanding(cron_job)}
                         onDelete={() =>
                             remove({
