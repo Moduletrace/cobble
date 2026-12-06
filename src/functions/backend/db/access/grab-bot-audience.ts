@@ -7,7 +7,8 @@ type Params = {
 /**
  * Every user who sees a bot (`grabUserBot`), for live updates about it:
  * the super admin, and for a worker the admins, the users it's assigned
- * to and the members of its workspaces.
+ * to and the members of its workspaces (where it was picked for them,
+ * when their bots there are limited).
  */
 export default async function grabBotAudience({ bot_id }: Params): Promise<number[]> {
     const res = await BunSQLite.sql<{ user_id: number }>({
@@ -22,7 +23,11 @@ export default async function grabBotAudience({ bot_id }: Params): Promise<numbe
             SELECT wu.user_id FROM workspace_users wu
             JOIN workspace_bots wb ON wb.workspace_id = wu.workspace_id AND wb.bot_id = ?
             JOIN workspaces w ON w.id = wu.workspace_id AND w.archived = 0
-            JOIN bots b ON b.id = wb.bot_id AND b.kind != 'coordinator'`,
+            JOIN bots b ON b.id = wb.bot_id AND b.kind != 'coordinator'
+            WHERE COALESCE(wu.bots_limited, 0) = 0 OR EXISTS (
+                SELECT 1 FROM workspace_user_bots lub
+                WHERE lub.workspace_id = wu.workspace_id AND lub.user_id = wu.user_id AND lub.bot_id = wb.bot_id
+            )`,
         values: [bot_id, bot_id, bot_id],
     });
 

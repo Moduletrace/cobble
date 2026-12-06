@@ -67,6 +67,7 @@ export default function WorkspaceOverview() {
                 workspace_id={workspace_id}
                 workspace_name={name}
                 people={pageProps?.workspace_people || []}
+                bots={pageProps?.workspace_bots || []}
                 actor_user_id={pageProps?.user?.id}
                 actor_user_types={pageProps?.user_types}
             />

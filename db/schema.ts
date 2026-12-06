@@ -2357,7 +2357,7 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
         },
         {
             tableName: "workspace_users",
-            tableDescription: `Users added to a workspace (by a super admin or admin): they chat with every worker in it there`,
+            tableDescription: `Users added to a workspace (by a super admin or admin): they chat with every worker in it there, unless \`bots_limited\` keeps them to the bots in \`workspace_user_bots\``,
             fields: [
                 {
                     fieldName: "workspace_id",
@@ -2381,6 +2381,13 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                         foreignKeyName: "workspace_users_user_fk",
                     },
                 },
+                {
+                    fieldName: "bots_limited",
+                    fieldDescription: `1: they chat only with the bots picked for them here (\`workspace_user_bots\`), none when none is picked. 0 (default): every worker in the workspace`,
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 0,
+                },
             ],
             uniqueConstraints: [
                 {
@@ -2396,6 +2403,66 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_workspace_users_user_id",
                     indexTableFields: ["user_id"],
+                },
+            ],
+        },
+        {
+            tableName: "workspace_user_bots",
+            tableDescription: `The bots a member chats with in a workspace when their \`workspace_users.bots_limited\` is on. A row for a bot that has left the workspace grants nothing`,
+            fields: [
+                {
+                    fieldName: "workspace_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "workspaces",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "workspace_user_bots_workspace_fk",
+                    },
+                },
+                {
+                    fieldName: "user_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "users",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "workspace_user_bots_user_fk",
+                    },
+                },
+                {
+                    fieldName: "bot_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "bots",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "workspace_user_bots_bot_fk",
+                    },
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_bot_per_workspace_user",
+                    constraintName: "A bot is picked for a member in a workspace once",
+                    constraintTableFields: [
+                        { value: "workspace_id" },
+                        { value: "user_id" },
+                        { value: "bot_id" },
+                    ],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_workspace_user_bots_user_id",
+                    indexTableFields: ["user_id", "workspace_id"],
+                },
+                {
+                    indexName: "idx_workspace_user_bots_bot_id",
+                    indexTableFields: ["bot_id"],
                 },
             ],
         },

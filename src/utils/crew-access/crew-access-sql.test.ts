@@ -14,12 +14,13 @@ beforeAll(() => {
     db.run(`CREATE TABLE bots (id INTEGER PRIMARY KEY, kind TEXT)`);
     db.run(`CREATE TABLE workspaces (id INTEGER PRIMARY KEY, archived INTEGER DEFAULT 0)`);
     db.run(`CREATE TABLE bot_users (bot_id INTEGER, user_id INTEGER)`);
-    db.run(`CREATE TABLE workspace_users (workspace_id INTEGER, user_id INTEGER)`);
+    db.run(`CREATE TABLE workspace_users (workspace_id INTEGER, user_id INTEGER, bots_limited INTEGER DEFAULT 0)`);
+    db.run(`CREATE TABLE workspace_user_bots (workspace_id INTEGER, user_id INTEGER, bot_id INTEGER)`);
     db.run(`CREATE TABLE workspace_bots (workspace_id INTEGER, bot_id INTEGER)`);
     db.run(`INSERT INTO bots VALUES (1, 'coordinator'), (2, 'worker'), (3, 'worker')`);
     db.run(`INSERT INTO workspaces VALUES (10, 0), (11, 0)`);
     db.run(`INSERT INTO bot_users VALUES (2, 7), (1, 7), (3, 9)`);
-    db.run(`INSERT INTO workspace_users VALUES (11, 7)`);
+    db.run(`INSERT INTO workspace_users (workspace_id, user_id) VALUES (11, 7)`);
     db.run(`INSERT INTO workspace_bots VALUES (11, 3)`);
     db.run(`CREATE TABLE computers (id INTEGER PRIMARY KEY)`);
     db.run(`CREATE TABLE workspace_computers (workspace_id INTEGER, computer_id INTEGER)`);
@@ -33,7 +34,7 @@ beforeAll(() => {
     db.run(
         `INSERT INTO user_types VALUES (1, 'super_admin'), (5, 'admin'), (7, 'member'), (8, 'member'), (9, 'member'), (12, 'member'), (12, 'revoked')`,
     );
-    db.run(`INSERT INTO workspace_users VALUES (11, 12)`);
+    db.run(`INSERT INTO workspace_users (workspace_id, user_id) VALUES (11, 12)`);
 });
 
 function ids({ table, alias, condition }: { table: string; alias: string; condition: SqlCondition }) {
@@ -81,10 +82,52 @@ describe("workspacesSql", () => {
 
 describe("workspaceBotsSql", () => {
     test("the coordinator joins the workspace's workers for the super admin only", () => {
-        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "super_admin", workspace_id: 11 }) })).toEqual([1, 3]);
-        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "admin", workspace_id: 11 }) })).toEqual([3]);
-        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", workspace_id: 11 }) })).toEqual([3]);
-        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", workspace_id: 10 }) })).toEqual([]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "super_admin", user_id: 1, workspace_id: 11 }) })).toEqual([1, 3]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "admin", user_id: 5, workspace_id: 11 }) })).toEqual([3]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", user_id: 7, workspace_id: 11 }) })).toEqual([3]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", user_id: 7, workspace_id: 10 }) })).toEqual([]);
+    });
+});
+
+describe("a member limited to some bots in a workspace", () => {
+    const limited = (picks: number[]) => {
+        db.run(`INSERT INTO workspace_bots VALUES (11, 2)`);
+        db.run(`UPDATE workspace_users SET bots_limited = 1 WHERE workspace_id = 11 AND user_id = 7`);
+        for (const bot_id of picks) db.run(`INSERT INTO workspace_user_bots VALUES (11, 7, ${bot_id})`);
+    };
+
+    const reset = () => {
+        db.run(`DELETE FROM workspace_bots WHERE workspace_id = 11 AND bot_id = 2`);
+        db.run(`UPDATE workspace_users SET bots_limited = 0`);
+        db.run(`DELETE FROM workspace_user_bots`);
+    };
+
+    test("chats there only with the bots picked for them", () => {
+        limited([2]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", user_id: 7, workspace_id: 11 }) })).toEqual([2]);
+        reset();
+    });
+
+    test("with none picked, chats with no bot there, and doesn't reach the others through the workspace", () => {
+        limited([]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", user_id: 7, workspace_id: 11 }) })).toEqual([]);
+        expect(ids({ table: "bots", alias: "b", condition: reachableBotsSql({ role: "member", user_id: 7 }) })).toEqual([2]);
+        reset();
+    });
+
+    test("a pick for a bot that left the workspace grants nothing", () => {
+        limited([3]);
+        db.run(`DELETE FROM workspace_bots WHERE workspace_id = 11 AND bot_id = 3`);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", user_id: 7, workspace_id: 11 }) })).toEqual([]);
+        db.run(`INSERT INTO workspace_bots VALUES (11, 3)`);
+        reset();
+    });
+
+    test("other members and admins are not limited by it", () => {
+        limited([]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "member", user_id: 12, workspace_id: 11 }) })).toEqual([2, 3]);
+        expect(ids({ table: "bots", alias: "b", condition: workspaceBotsSql({ role: "admin", user_id: 7, workspace_id: 11 }) })).toEqual([2, 3]);
+        reset();
     });
 });
 

@@ -59,6 +59,19 @@ export const SetWorkspaceUserRoleRequestSchema = z.object({
 
 export type SetWorkspaceUserRoleRequest = z.infer<typeof SetWorkspaceUserRoleRequestSchema>;
 
+/**
+ * Which bots a member chats with in a workspace: every one (`limited`
+ * false, the default), or only `bot_ids`.
+ */
+export const SetWorkspaceUserBotsRequestSchema = z.object({
+    workspace_id: WorkspaceId,
+    user_id: z.coerce.number().int().positive("Pick a user"),
+    limited: z.coerce.boolean().default(false),
+    bot_ids: z.array(z.coerce.number().int().positive()).max(500).default([]),
+});
+
+export type SetWorkspaceUserBotsRequest = z.infer<typeof SetWorkspaceUserBotsRequestSchema>;
+
 export const WorkspaceComputerRequestSchema = z.object({
     workspace_id: WorkspaceId,
     computer_id: z.coerce.number().int().positive("Pick a computer"),

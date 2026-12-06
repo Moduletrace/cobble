@@ -30,7 +30,7 @@ export default async function grabBots({
 }: Params): Promise<BotWithLastMessage[]> {
     const scope = workspace_id ? Number(workspace_id) : null;
     const role = await grabCrewRole({ user_id });
-    const access = scope ? workspaceBotsSql({ role, workspace_id: scope }) : chatBotsSql({ role, user_id });
+    const access = scope ? workspaceBotsSql({ role, user_id, workspace_id: scope }) : chatBotsSql({ role, user_id });
 
     const face = botFaceSql({ user_id });
 

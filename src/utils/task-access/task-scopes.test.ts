@@ -10,12 +10,13 @@ beforeAll(() => {
     db.run(`CREATE TABLE bots (id INTEGER PRIMARY KEY, kind TEXT)`);
     db.run(`CREATE TABLE workspaces (id INTEGER PRIMARY KEY, archived INTEGER DEFAULT 0)`);
     db.run(`CREATE TABLE bot_users (bot_id INTEGER, user_id INTEGER)`);
-    db.run(`CREATE TABLE workspace_users (workspace_id INTEGER, user_id INTEGER)`);
+    db.run(`CREATE TABLE workspace_users (workspace_id INTEGER, user_id INTEGER, bots_limited INTEGER DEFAULT 0)`);
+    db.run(`CREATE TABLE workspace_user_bots (workspace_id INTEGER, user_id INTEGER, bot_id INTEGER)`);
     db.run(`CREATE TABLE workspace_bots (workspace_id INTEGER, bot_id INTEGER)`);
     db.run(`INSERT INTO bots VALUES (1, 'coordinator'), (2, 'worker'), (3, 'worker')`);
     db.run(`INSERT INTO workspaces VALUES (10, 0), (11, 0)`);
     db.run(`INSERT INTO bot_users VALUES (2, 7), (1, 7), (3, 9)`);
-    db.run(`INSERT INTO workspace_users VALUES (11, 7)`);
+    db.run(`INSERT INTO workspace_users (workspace_id, user_id) VALUES (11, 7)`);
     db.run(`INSERT INTO workspace_bots VALUES (11, 3), (10, 3)`);
 
     db.run(`CREATE TABLE tasks (id INTEGER PRIMARY KEY, bot_id INTEGER, workspace_id INTEGER, created_by_bot_id INTEGER)`);
@@ -50,6 +51,19 @@ describe("taskScopesSql", () => {
 
     test("chatting with a bot doesn't show its tasks in a workspace the user isn't in", () => {
         expect(ids({ condition: taskScopesSql({ role: "member", user_id: 9 }) })).toEqual([102]);
+    });
+
+    test("a member limited to some bots in a workspace sees its workspace-wide tasks and their bots' there", () => {
+        db.run(`INSERT INTO tasks VALUES (114, NULL, 11, NULL)`);
+        db.run(`UPDATE workspace_users SET bots_limited = 1 WHERE workspace_id = 11 AND user_id = 7`);
+        db.run(`INSERT INTO workspace_user_bots VALUES (11, 7, 3)`);
+
+        expect(ids({ condition: taskScopesSql({ role: "member", user_id: 7 }) })).toEqual([101, 112, 114]);
+        expect(ids({ condition: taskScopesSql({ role: "admin", user_id: 7 }) })).toContain(113);
+
+        db.run(`DELETE FROM tasks WHERE id = 114`);
+        db.run(`UPDATE workspace_users SET bots_limited = 0`);
+        db.run(`DELETE FROM workspace_user_bots`);
     });
 });
 

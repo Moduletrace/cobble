@@ -50,7 +50,7 @@ export default async function grabWorkspaceBot({
 
     if (!workspace?.id) return null;
 
-    const bot_access = workspaceBotsSql({ role, workspace_id: workspace.id });
+    const bot_access = workspaceBotsSql({ role, user_id, workspace_id: workspace.id });
     const face = botFaceSql({ user_id });
 
     const bot = (

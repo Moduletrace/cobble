@@ -527,6 +527,16 @@ export type WorkspacePerson = {
     user_types?: string | null;
     profile_media_id?: number | null;
     role?: string | null;
+    /**
+     * 1 when a member chats only with `bot_ids` here
+     * (`workspace_users.bots_limited`).
+     */
+    bots_limited?: number | null;
+    /**
+     * The workers picked for them here that are still in the workspace,
+     * comma separated.
+     */
+    bot_ids?: string | null;
 };
 
 /**

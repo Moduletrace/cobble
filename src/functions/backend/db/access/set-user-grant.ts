@@ -26,6 +26,18 @@ export default async function setUserGrant({ user_id, kind, id, granted }: Param
 
     if (!granted) {
         await BunSQLite.sql({ sql: `DELETE FROM ${table} WHERE user_id = ? AND ${column} = ?`, values: [user_id, id] });
+
+        /**
+         * The bots they were limited to there go with the workspace, so
+         * adding them back starts from every bot again.
+         */
+        if (kind == "workspace") {
+            await BunSQLite.sql({
+                sql: `DELETE FROM workspace_user_bots WHERE user_id = ? AND workspace_id = ?`,
+                values: [user_id, id],
+            });
+        }
+
         return;
     }
 

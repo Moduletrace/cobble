@@ -11,7 +11,8 @@ export type CrewRole = "super_admin" | "admin" | "member";
  * included (no one else ever reaches it). `admin`: every worker and
  * workspace, and hands out access. `member` (everyone else): only the
  * workers assigned to them (`bot_users`) and the workspaces they were
- * added to (`workspace_users`).
+ * added to (`workspace_users`), there only the workers picked for them
+ * when their bots there are limited (`workspace_user_bots`).
  */
 export default function crewRole({ user_types }: Params): CrewRole {
     const types = new Set(user_types?.map((ut) => ut.user_type));
