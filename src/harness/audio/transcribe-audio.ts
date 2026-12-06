@@ -6,6 +6,7 @@ import resolveHarnessCandidates from "../resolve/resolve-harness-candidates";
 import withCandidates from "../resolve/with-candidates";
 import type { HarnessAudioInput, HarnessUsage } from "../types";
 import buildUsageCall from "../usage/build-usage-call";
+import cleanTranscript from "./clean-transcript";
 import recordHarnessUsage from "../usage/record-harness-usage";
 
 type Params = {
@@ -82,7 +83,12 @@ export default async function transcribeAudio({
                 });
             }
 
-            return { text: text.trim(), usage };
+            /**
+             * Some models mark speakers and sounds in the text
+             * (`<|speaker:0|> [the sound of the alarm] ...`); only the
+             * words go to the composer or the bot.
+             */
+            return { text: cleanTranscript({ text }), usage };
         },
     });
 
