@@ -1,4 +1,4 @@
-import { ArrowRightLeft, MessageCircle, MessagesSquare, Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, MessageCircle, MessagesSquare, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import type { BotFace } from "@/src/dict/bot-dict";
 import botStoneProps from "@/src/utils/bot-stone-props";
 import type { CronJobWithNames } from "@/src/types";
@@ -32,10 +32,11 @@ type Props = {
 };
 
 /**
- * One routine: its bot's avatar, its name (Paused or Done when it is),
- * whose it is and when it runs, then a menu with Thread (the session its
- * latest run left its messages in), Chat, Pause or Resume, Edit, Hand
- * over and Delete.
+ * One routine: its bot's avatar, its name (Paused or Done when it is, or
+ * Needs a new time for a one-off whose run didn't succeed), whose it is
+ * and when it runs, then a menu with Thread (the session its latest run
+ * left its messages in), Chat, Pause or Resume (Reschedule, which edits
+ * it, for that one-off), Edit, Hand over and Delete.
  */
 export default function RoutineRow({
     cron_job,
@@ -49,6 +50,9 @@ export default function RoutineRow({
 }: Props) {
     const title = cron_job.title || `Routine ${cron_job.id}`;
     const done = Boolean(cron_job.max_runs && Number(cron_job.run_count || 0) >= cron_job.max_runs);
+    const needs_time = Boolean(
+        cron_job.run_at && !cron_job.enabled && (Number(cron_job.run_count || 0) > 0 || cron_job.last_error),
+    );
     const chat_url = conversationHref({
         bot_id: cron_job.bot_id!,
         workspace_id: cron_job.workspace_id,
@@ -72,7 +76,7 @@ export default function RoutineRow({
             }
             title={title}
             onOpen={onOpen}
-            badge={cron_job.enabled ? undefined : done ? "Done" : "Paused"}
+            badge={cron_job.enabled ? undefined : needs_time ? "Needs a new time" : done ? "Done" : "Paused"}
             subtitle={routineSubtitle({
                 cron_job,
                 show_bot: !compact,
@@ -97,12 +101,21 @@ export default function RoutineRow({
                             href={chat_url}
                         />
                     )}
-                    <SettingsRowMenuItem
-                        icon={cron_job.enabled ? Pause : Play}
-                        title={cron_job.enabled ? "Pause" : "Resume"}
-                        description={cron_job.enabled ? `Pause ${title}` : `Resume ${title}`}
-                        onClick={onToggle}
-                    />
+                    {needs_time ? (
+                        <SettingsRowMenuItem
+                            icon={CalendarClock}
+                            title="Reschedule"
+                            description={`Give ${title} a new time to run`}
+                            onClick={onEdit}
+                        />
+                    ) : (
+                        <SettingsRowMenuItem
+                            icon={cron_job.enabled ? Pause : Play}
+                            title={cron_job.enabled ? "Pause" : "Resume"}
+                            description={cron_job.enabled ? `Pause ${title}` : `Resume ${title}`}
+                            onClick={onToggle}
+                        />
+                    )}
                     <SettingsRowMenuItem icon={Pencil} title="Edit" description={`Edit ${title}`} onClick={onEdit} />
                     {onHandOver ? (
                         <SettingsRowMenuItem

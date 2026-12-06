@@ -11,14 +11,18 @@ type Params = {
 };
 
 /**
- * One schedule as a bot reads it: id, title, expression, where it runs,
- * its state and next run (ISO, UTC), and the last error if any.
+ * One schedule as a bot reads it: id, title, expression (or a one-off's
+ * time), where it runs, its state and next run (ISO, UTC), and the last
+ * error if any.
  */
 export default function describeCronJob({ cron_job, owner }: Params) {
     const runs = Number(cron_job.run_count || 0);
+    const one_off = Boolean(cron_job.run_at);
     const parts = [
         `#${cron_job.id} "${cron_job.title}"`,
-        `\`${cron_job.schedule}\` (UTC)`,
+        one_off
+            ? `one-off at ${new Date(Number(cron_job.run_at)).toISOString()} (deleted once its run succeeds)`
+            : `\`${cron_job.schedule}\` (UTC)`,
         cron_job.workspace_name
             ? `in the workspace ${cron_job.workspace_name}`
             : owner
@@ -28,9 +32,13 @@ export default function describeCronJob({ cron_job, owner }: Params) {
         cron_job.enabled
             ? cron_job.next_run_at
                 ? `next run ${new Date(cron_job.next_run_at).toISOString()}`
-                : "no next run"
-            : "paused",
-        `${runs}${cron_job.max_runs ? ` of ${cron_job.max_runs}` : ""} run${runs == 1 ? "" : "s"} so far`,
+                : one_off
+                  ? "its run is going"
+                  : "no next run"
+            : one_off && (runs || cron_job.last_error)
+              ? "off until it's given a new time (run_at)"
+              : "paused",
+        one_off ? "" : `${runs}${cron_job.max_runs ? ` of ${cron_job.max_runs}` : ""} run${runs == 1 ? "" : "s"} so far`,
         cron_job.last_error ? `last error: ${cron_job.last_error}` : "",
     ];
 

@@ -1423,8 +1423,13 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 },
                 {
                     fieldName: "schedule",
-                    fieldDescription: `A Bun.cron expression (5 fields or a nickname like @daily), in UTC`,
+                    fieldDescription: `A Bun.cron expression (5 fields or a nickname like @daily), in UTC. Empty for a one-off (\`run_at\`)`,
                     dataType: "TEXT",
+                },
+                {
+                    fieldName: "run_at",
+                    fieldDescription: `Unix ms a one-off routine runs at, once. It deletes itself after a run that succeeds; a run that fails, is stopped or runs out of steps turns it off until it's given a new time. Null for a repeating one (\`schedule\`)`,
+                    dataType: "INTEGER",
                 },
                 {
                     fieldName: "computer_id",
@@ -1439,7 +1444,7 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 },
                 {
                     fieldName: "max_runs",
-                    fieldDescription: `Turns itself off after this many runs (1 for a one-off); null runs until stopped`,
+                    fieldDescription: `Turns itself off after this many runs; null runs until stopped. A one-off (\`run_at\`) leaves it null`,
                     dataType: "INTEGER",
                 },
                 {

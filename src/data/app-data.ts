@@ -458,6 +458,13 @@ export const AppData = {
      */
     CronJobBatchSize: 50,
     /**
+     * How long after a one-off routine's run ended without settling it
+     * (cancelled, a Stop that timed out, the app restarting mid-run) the
+     * `run-cron-jobs` cron settles it from the job's record. Long enough
+     * that the run's own handler always gets there first.
+     */
+    CronJobOneOffSettleGraceMs: 5 * 60 * 1000,
+    /**
      * A bot's hooks (`bot_hooks`): how many one user gives one bot, the
      * largest body a call may send, how many calls a minute one hook and
      * one address may make, how many calls join one waiting run before

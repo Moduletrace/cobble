@@ -910,16 +910,20 @@ export type BUN_SQLITE_COBBLE_CRON_JOBS = {
      */
     instructions?: string;
     /** 
-     * A Bun.cron expression (5 fields or a nickname like @daily), in UTC
+     * A Bun.cron expression (5 fields or a nickname like @daily), in UTC. Empty for a one-off (`run_at`)
      */
     schedule?: string;
+    /** 
+     * Unix ms a one-off routine runs at, once. It deletes itself after a run that succeeds; a run that fails, is stopped or runs out of steps turns it off until it's given a new time. Null for a repeating one (`schedule`)
+     */
+    run_at?: number | "";
     /** 
      * The computer its runs use; null for the bot's current one when it runs. Not a foreign key
      */
     computer_id?: number | "";
     enabled?: 0 | 1 | "";
     /** 
-     * Turns itself off after this many runs (1 for a one-off); null runs until stopped
+     * Turns itself off after this many runs; null runs until stopped. A one-off (`run_at`) leaves it null
      */
     max_runs?: number | "";
     run_count?: number | "";

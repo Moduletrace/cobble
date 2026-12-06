@@ -47,4 +47,20 @@ describe("routineSubtitle", () => {
             }),
         ).toBe("0 9 * * * UTC · next in 30m");
     });
+    test("shows a one-off's time, and that it's running once it has no next run", () => {
+        const run_at = now + 2 * 60 * 60 * 1000;
+
+        expect(
+            routineSubtitle({
+                cron_job: { bot_name: "Scout", schedule: "", run_at, enabled: 1, next_run_at: run_at },
+                now,
+            }),
+        ).toBe("Scout · once at 2026-10-19 10:30 UTC · next in 2h");
+        expect(
+            routineSubtitle({
+                cron_job: { bot_name: "Scout", schedule: "", run_at, enabled: 1, next_run_at: null as unknown as undefined },
+                now,
+            }),
+        ).toBe("Scout · once at 2026-10-19 10:30 UTC · running");
+    });
 });

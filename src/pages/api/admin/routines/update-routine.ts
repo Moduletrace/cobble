@@ -13,7 +13,9 @@ import type {
 
 /**
  * Changes one of the session user's routines (a bot's schedule): its
- * name, brief or schedule, or pauses and resumes it. Returns the routine.
+ * name, brief, schedule or one-off time (which turns it on: how a one-off
+ * whose run failed is rescheduled), or pauses and resumes it. Returns the
+ * routine.
  */
 export const handler: BunextAPIRouteHandler<APIResponseObject<CronJobWithNames>> = async ({ req, body }) => {
     try {

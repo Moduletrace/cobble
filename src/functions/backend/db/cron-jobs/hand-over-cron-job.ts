@@ -1,4 +1,5 @@
 import BunSQLite from "@moduletrace/bun-sqlite";
+import routineTiming from "@/src/utils/routine-timing";
 import pushBotNotice from "@/src/bots-queue/push-bot-notice";
 import { AppData } from "@/src/data/app-data";
 import AppError from "@/src/utils/app-error";
@@ -121,7 +122,7 @@ export default async function handOverCronJob({
             bot_id: bot.id,
             session_id: Number(session.id),
             workspace_id: run_workspace_id,
-            text: `${handed_by} handed me the routine **${cron_job.title}** (\`${cron_job.schedule}\`, UTC). It runs here from now on.`,
+            text: `${handed_by} handed me the routine **${cron_job.title}** (${cron_job.run_at ? routineTiming({ cron_job }) : `\`${cron_job.schedule}\`, UTC`}). It runs here from now on.`,
         }),
     });
 

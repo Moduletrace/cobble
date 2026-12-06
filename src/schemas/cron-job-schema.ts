@@ -7,6 +7,10 @@ export const UpdateCronJobRequestSchema = z.object({
     title: z.string().trim().min(1, "Give the routine a name").max(80, "Keep the name under 80 characters").optional(),
     instructions: z.string().trim().min(1, "Tell the bot what to do").max(8000).optional(),
     schedule: z.string().trim().min(1, "Set when it runs").max(100).optional(),
+    /**
+     * Unix ms: makes it a one-off at that time and turns it on.
+     */
+    run_at: z.coerce.number().int().positive("Pick when it runs").optional(),
     enabled: z.boolean().optional(),
 });
 

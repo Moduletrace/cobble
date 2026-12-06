@@ -15,6 +15,7 @@ import deferBotJob from "@/src/functions/backend/db/bots-queue/defer-bot-job";
 import recordBotHookFailure from "@/src/functions/backend/db/bot-hooks/record-bot-hook-failure";
 import isUnattendedHookSession from "@/src/functions/backend/db/bot-hooks/is-unattended-hook-session";
 import recordCronJobFailure from "@/src/functions/backend/db/cron-jobs/record-cron-job-failure";
+import settleOneOffCronJob from "@/src/functions/backend/db/cron-jobs/settle-one-off-cron-job";
 import scheduledRunRetryAt from "@/src/utils/scheduled-run-retry-at";
 import providerRetryAt from "@/src/utils/provider-retry-at";
 import grabModelRestMs from "@/src/harness/resolve/grab-model-rest-ms";
@@ -71,7 +72,9 @@ type Params = {
  * the user. If the job is cancelled or lost mid-way, its result is
  * dropped. A failed scheduled run (a routine) is retried with longer gaps
  * (`scheduledRunRetryAt`); once out of tries the user is told, and the
- * schedule keeps why (`recordCronJobFailure`). A hook call's run is
+ * schedule keeps why (`recordCronJobFailure`); a one-off routine's run
+ * deletes it when it succeeds and turns it off for a new time when it
+ * doesn't (`settleOneOffCronJob`). A hook call's run is
  * retried the same way and its hook keeps why (`recordBotHookFailure`).
  */
 export default async function processBotJob({
@@ -85,6 +88,7 @@ export default async function processBotJob({
     const bot_id = job.bot_id;
     const params = parseJobJson({ text: job.params }) || {};
     const schedule_id = Number(params.schedule_id) || null;
+    const one_off = Boolean(schedule_id && params.once);
     const hook_id = Number(params.hook_id) || null;
 
     const controller = new AbortController();
@@ -345,6 +349,20 @@ export default async function processBotJob({
 
         await pushBotNotice({ bot_id, ...completion });
 
+        if (one_off && schedule_id) {
+            await settleOneOffCronJob({
+                cron_job_id: schedule_id,
+                job_id,
+                failure: stop_requested
+                    ? `Its run was stopped.`
+                    : outcome.exhausted
+                      ? `Its run used every step it had without finishing.`
+                      : undefined,
+            }).catch(async (error: unknown) => {
+                await logError({ title: `One-off schedule #${schedule_id} not settled`, error }).catch(() => {});
+            });
+        }
+
         /**
          * Once the first exchange is sent, the bot names the session and
          * previews it. After the reply is pushed, so it never waits on it;
@@ -472,9 +490,11 @@ export default async function processBotJob({
         }
 
         if (schedule_id && failed?.status == "failed") {
-            await recordCronJobFailure({ cron_job_id: schedule_id, job_id, error: message }).catch(
-                () => {},
-            );
+            await (
+                one_off
+                    ? settleOneOffCronJob({ cron_job_id: schedule_id, job_id, failure: `Its run failed: ${message}` })
+                    : recordCronJobFailure({ cron_job_id: schedule_id, job_id, error: message })
+            ).catch(() => {});
         }
 
         if (hook_id && failed?.status == "failed") {

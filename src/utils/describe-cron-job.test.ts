@@ -70,4 +70,40 @@ describe("describeCronJob", () => {
             }),
         ).toContain("in the workspace Launch");
     });
+    test("describes a one-off waiting for its time", () => {
+        expect(
+            describeCronJob({
+                cron_job: {
+                    id: 5,
+                    title: "Send the report",
+                    schedule: "",
+                    run_at: Date.UTC(2026, 9, 21, 14, 30),
+                    enabled: 1,
+                    next_run_at: Date.UTC(2026, 9, 21, 14, 30),
+                    run_count: 0,
+                },
+            }),
+        ).toBe(
+            `#5 "Send the report", one-off at 2026-10-21T14:30:00.000Z (deleted once its run succeeds), in your own chat, next run 2026-10-21T14:30:00.000Z`,
+        );
+    });
+
+    test("describes a one-off whose run failed as waiting for a new time", () => {
+        expect(
+            describeCronJob({
+                cron_job: {
+                    id: 6,
+                    title: "Send the report",
+                    schedule: "",
+                    run_at: Date.UTC(2026, 9, 21, 14, 30),
+                    enabled: 0,
+                    next_run_at: null as unknown as undefined,
+                    run_count: 1,
+                    last_error: "Its run failed: no model. Give it a new time to run it again.",
+                },
+            }),
+        ).toBe(
+            `#6 "Send the report", one-off at 2026-10-21T14:30:00.000Z (deleted once its run succeeds), in your own chat, off until it's given a new time (run_at), last error: Its run failed: no model. Give it a new time to run it again.`,
+        );
+    });
 });

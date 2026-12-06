@@ -1,4 +1,5 @@
 import type { CronJobWithNames } from "@/src/types";
+import routineTiming from "./routine-timing";
 import timeUntil from "./time-until";
 
 type Params = {
@@ -14,7 +15,8 @@ type Params = {
 
 /**
  * The line under a routine's name: whose it is, where it runs, its
- * schedule, then when it runs next or why it last couldn't.
+ * schedule (or a one-off's time), then when it runs next or why it last
+ * couldn't.
  */
 export default function routineSubtitle({
     cron_job,
@@ -22,13 +24,18 @@ export default function routineSubtitle({
     show_bot = true,
     show_workspace = true,
 }: Params) {
-    const next =
-        cron_job.enabled && cron_job.next_run_at ? `next ${timeUntil({ at: cron_job.next_run_at, now })}` : "";
+    const next = !cron_job.enabled
+        ? ""
+        : cron_job.next_run_at
+          ? `next ${timeUntil({ at: cron_job.next_run_at, now })}`
+          : cron_job.run_at
+            ? "running"
+            : "";
 
     return [
         show_bot ? cron_job.bot_name || "A bot" : "",
         show_workspace ? cron_job.workspace_name || "" : "",
-        `${cron_job.schedule} UTC`,
+        routineTiming({ cron_job }),
         cron_job.last_error || next,
     ]
         .filter(Boolean)
