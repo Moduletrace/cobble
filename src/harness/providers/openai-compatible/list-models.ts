@@ -5,6 +5,8 @@ import grabProviderPreset from "../grab-provider-preset";
 import openRouterModelToCatalog, {
     type OpenRouterModel,
 } from "../openrouter/openrouter-model-to-catalog";
+import cloudflareAiRoot from "./cloudflare-ai-hosts";
+import listCloudflareModels from "./list-cloudflare-models";
 import providerRequest from "./provider-request";
 
 /**
@@ -19,6 +21,23 @@ const listModels: HarnessAdapter["listModels"] = async ({
 }) => {
     const preset = grabProviderPreset({ kind: provider.kind });
     const is_openrouter = preset.catalog == "openrouter";
+    const cloudflare_root = cloudflareAiRoot({ base_url: provider.base_url });
+
+    /**
+     * Cloudflare's `/ai/v1` has no `/models`; its list is `ai/models/search`.
+     */
+    if (cloudflare_root) {
+        const models = await listCloudflareModels({ provider, root: cloudflare_root, signal });
+
+        if (models.length === 0) {
+            throw new HarnessError({
+                message: `${provider.name || preset.title} returned an empty model list.`,
+                retryable: true,
+            });
+        }
+
+        return models;
+    }
 
     const res = await providerRequest({
         provider,
