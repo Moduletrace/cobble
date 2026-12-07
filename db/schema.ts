@@ -38,6 +38,9 @@ import {
     ConnectorStatuses,
 } from "@/src/dict/connector-dict";
 import { HostDirectoryAccesses } from "@/src/dict/host-directory-dict";
+import { ServiceHealthChecks, ServiceRestartPolicies, ServiceStatuses } from "@/src/dict/service-dict";
+import { CustomContainerRestartPolicies, CustomContainerSources, CustomContainerStatuses } from "@/src/dict/custom-container-dict";
+import { InfraProposalActions, InfraProposalKinds } from "@/src/dict/infra-proposal-dict";
 import {
     BotFilePurposes,
     BotFileScopes,
@@ -3065,6 +3068,402 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_workspace_computers_computer_id",
                     indexTableFields: ["computer_id"],
+                },
+            ],
+        },
+        {
+            tableName: "services",
+            tableDescription: `A process the app keeps running on a computer (an HTTP server, a worker, a daemon): a keeper script on the computer starts it, checks its health and starts it again by its restart policy, every minute (the \`sync-services\` cron). It runs as a bot's own account in that bot's folder, or (bot_id null, super admin only) as the computer's main user`,
+            fields: [
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `Who made it. Not a foreign key, and not access: crew managers manage every service`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "computer_id",
+                    fieldDescription: `The computer it runs on`,
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "computers",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "service_computer_fk",
+                    },
+                },
+                {
+                    fieldName: "bot_id",
+                    fieldDescription: `The bot whose account and folder it runs in (the coordinator's is the computer's main user). Null: the computer's main user, from the workspace root`,
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "bots",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "service_bot_fk",
+                    },
+                },
+                {
+                    fieldName: "workspace_id",
+                    fieldDescription: `The workspace it belongs to: its shared folder and envs apply. Null: the bot's own`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "name",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "description",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "command",
+                    fieldDescription: `What the keeper runs, with bash -lc. It must stay in the foreground`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "dir",
+                    fieldDescription: `The folder it starts in: relative to the bot's folder (the user's own in it first), or for the main user absolute or relative to the workspace root. Empty: that folder itself`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "port",
+                    fieldDescription: `The port it listens on, if any: the default for its HTTP or TCP check, and how other containers reach it (<computer hostname>:<port>)`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "health_check",
+                    dataType: "TEXT",
+                    options: ServiceHealthChecks.map((check) => check.value),
+                    defaultValue: "none",
+                },
+                {
+                    fieldName: "health_target",
+                    fieldDescription: `http: a URL or a path on 127.0.0.1:<port>; tcp: a port (empty is its own); command: a shell command exiting 0 when well`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "health_timeout_seconds",
+                    dataType: "INTEGER",
+                    defaultValue: 5,
+                },
+                {
+                    fieldName: "health_failures",
+                    fieldDescription: `Checks failed in a row before it counts as unhealthy (and is restarted, unless its policy is never)`,
+                    dataType: "INTEGER",
+                    defaultValue: 3,
+                },
+                {
+                    fieldName: "restart_policy",
+                    dataType: "TEXT",
+                    options: ServiceRestartPolicies.map((policy) => policy.value),
+                    defaultValue: "always",
+                },
+                {
+                    fieldName: "enabled",
+                    fieldDescription: `0: stopped on purpose, and kept stopped`,
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "status",
+                    fieldDescription: `What the last check found`,
+                    dataType: "TEXT",
+                    options: ServiceStatuses.map((status) => status.value),
+                    defaultValue: "unknown",
+                },
+                {
+                    fieldName: "pid",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "started_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "checked_at",
+                    fieldDescription: `Unix ms of the last check`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "healthy_at",
+                    fieldDescription: `Unix ms of the last passed health check`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "exit_code",
+                    fieldDescription: `How the last run ended`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "restart_count",
+                    fieldDescription: `How many times the keeper started it again since it was saved or last started by hand`,
+                    dataType: "INTEGER",
+                    defaultValue: 0,
+                },
+                {
+                    fieldName: "health_output",
+                    fieldDescription: `What the last health check said, cut`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "last_error",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "version",
+                    fieldDescription: `A hash of what it runs (command, folder, envs, check): a change restarts it`,
+                    dataType: "TEXT",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_services_computer_id",
+                    indexTableFields: ["computer_id"],
+                },
+                {
+                    indexName: "idx_services_bot_id",
+                    indexTableFields: ["bot_id"],
+                },
+            ],
+        },
+        {
+            tableName: "custom_containers",
+            tableDescription: `A container of any image the app runs on its docker network beside the computers (a database, a cache, an app), its slug its hostname there, so computers reach it at <slug>:<port>. Super admins only. Its volumes are folders under DATA_DIR/containers/<id>, so they outlive a recreate`,
+            fields: [
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `Who made it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "container_id",
+                    fieldDescription: `Its docker record, once made. Not a foreign key: a container recreated gets a new one`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "name",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "slug",
+                    fieldDescription: `Its hostname on the network, lowercase letters, digits and dashes`,
+                    dataType: "TEXT",
+                    unique: true,
+                },
+                {
+                    fieldName: "description",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "source",
+                    fieldDescription: `image: pulled from a registry; dockerfile: built by the app from its dockerfile`,
+                    dataType: "TEXT",
+                    options: CustomContainerSources.map((source) => source.value),
+                    defaultValue: "image",
+                },
+                {
+                    fieldName: "image",
+                    fieldDescription: `The image to pull (source image); empty for a Dockerfile, whose image the app tags itself`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "dockerfile",
+                    fieldDescription: `The Dockerfile it is built from (source dockerfile), with no build context: what it needs comes from FROM and RUN`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "build_log",
+                    fieldDescription: `The end of its last build's output`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "command",
+                    fieldDescription: `Replaces the image's command, split like a shell would; empty keeps the image's own`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "env",
+                    fieldDescription: `JSON array of {name, key}: each variable's value is read from the install's general env named key (Settings > Environment) when the container is made, never stored here`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "port",
+                    fieldDescription: `The port it serves on inside, for <slug>:<port>`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "volumes",
+                    fieldDescription: `JSON array of {name, target}: each a folder on the data volume (DATA_DIR/containers/<id>/<name>) mounted at target inside it`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "published_ports",
+                    fieldDescription: `JSON array of [ip:]host_port:container_port published on the host machine; empty: reached on the network only`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "restart_policy",
+                    dataType: "TEXT",
+                    options: CustomContainerRestartPolicies.map((policy) => policy.value),
+                    defaultValue: "unless-stopped",
+                },
+                {
+                    fieldName: "health_command",
+                    fieldDescription: `Docker's health check, run in it with sh -c; empty: none`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "health_interval_seconds",
+                    dataType: "INTEGER",
+                    defaultValue: 30,
+                },
+                {
+                    fieldName: "health_retries",
+                    dataType: "INTEGER",
+                    defaultValue: 3,
+                },
+                {
+                    fieldName: "restart_unhealthy",
+                    fieldDescription: `1: the app restarts it when docker marks it unhealthy (docker itself never does)`,
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "cpus",
+                    dataType: "REAL",
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "memory_mb",
+                    dataType: "INTEGER",
+                    defaultValue: 1024,
+                },
+                {
+                    fieldName: "enabled",
+                    fieldDescription: `0: stopped on purpose and kept stopped`,
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "status",
+                    dataType: "TEXT",
+                    options: CustomContainerStatuses.map((status) => status.value),
+                    defaultValue: "unknown",
+                },
+                {
+                    fieldName: "ip_address",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "restart_count",
+                    fieldDescription: `Restarts docker and the app made since it was created`,
+                    dataType: "INTEGER",
+                    defaultValue: 0,
+                },
+                {
+                    fieldName: "started_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "checked_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "last_error",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "config_version",
+                    fieldDescription: `A hash of what its container was made from: a save that changes it recreates the container`,
+                    dataType: "TEXT",
+                },
+            ],
+        },
+        {
+            tableName: "infra_proposals",
+            tableDescription: `A service or custom container a bot proposed making or changing, waiting for a person to confirm or reject it from its card in the chat (a service: a crew manager, the super admin for one running as the main user; a container: the super admin). Nothing is saved, started or pulled until they confirm`,
+            fields: [
+                {
+                    fieldName: "kind",
+                    dataType: "TEXT",
+                    options: InfraProposalKinds.map((kind) => kind.value),
+                },
+                {
+                    fieldName: "action",
+                    dataType: "TEXT",
+                    options: InfraProposalActions.map((action) => action.value),
+                },
+                {
+                    fieldName: "target_id",
+                    fieldDescription: `The service or container it changes, null for a new one. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "name",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "data",
+                    fieldDescription: `JSON: what Confirm saves (for a change, only what differs)`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "reason",
+                    fieldDescription: `The bot's words, shown on the card as its own`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "status",
+                    dataType: "TEXT",
+                    options: [...ExtensionProposalStatuses],
+                    defaultValue: "pending",
+                },
+                {
+                    fieldName: "outcome",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "result_id",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "expires_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "decided_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `The user whose conversation it was proposed in: only they decide it`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "bot_id",
+                    fieldDescription: `The bot that proposed it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "session_id",
+                    fieldDescription: `The conversation it was proposed in. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "workspace_id",
+                    fieldDescription: `Where it was proposed: a new service belongs there. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_infra_proposals_user_id",
+                    indexTableFields: ["user_id"],
                 },
             ],
         },

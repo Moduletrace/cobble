@@ -8,6 +8,7 @@ import BunSQLite from "@moduletrace/bun-sqlite";
 import grabBotGraphic from "@/src/functions/backend/db/bot-graphics/grab-bot-graphic";
 import grabExtensionProposal from "@/src/functions/backend/db/extension-proposals/grab-extension-proposal";
 import grabHookProposal from "@/src/functions/backend/db/hook-proposals/grab-hook-proposal";
+import grabInfraProposal from "@/src/functions/backend/db/infra-proposals/grab-infra-proposal";
 import describeToolUses from "@/src/harness/text/describe-tool-uses";
 import type { HarnessToolUse } from "@/src/harness/types";
 import type { ReplyStatus } from "@/src/dict/reply-status-dict";
@@ -112,6 +113,14 @@ export default async function reviewBotReply({ text, tool_uses, bot_id, user_id,
         if (!row) missing_hook_proposal_ids.push(proposal_id);
     }
 
+    const missing_infra_proposal_ids: number[] = [];
+
+    for (const proposal_id of replyRefIds({ text, kind: "infra-proposal" })) {
+        const row = await grabInfraProposal({ proposal_id, user_id }).catch(() => null);
+
+        if (!row) missing_infra_proposal_ids.push(proposal_id);
+    }
+
     /**
      * The cards the app adds under the message itself: any ref of theirs in
      * the answer was written by the model, since the app's own refs are
@@ -131,6 +140,7 @@ export default async function reviewBotReply({ text, tool_uses, bot_id, user_id,
         missing_graphic_ids,
         missing_proposal_ids,
         missing_hook_proposal_ids,
+        missing_infra_proposal_ids,
         written_card_refs,
         has_open_work: await hasOpenWork({ bot_id, session_id, exclude_job_id: job_id }),
         status,

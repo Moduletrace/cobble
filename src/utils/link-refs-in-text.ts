@@ -12,6 +12,7 @@ import {
     FileRefHrefPrefix,
     FolderRefHrefPrefix,
     HookProposalRefHrefPrefix,
+    InfraProposalRefHrefPrefix,
     ProposalRefHrefPrefix,
     SecretRefHrefPrefix,
     SecretRequestRefHrefPrefix,
@@ -60,6 +61,10 @@ export default function linkRefsInText({ text }: { text: string }) {
         .replace(
             /\[hook-proposal:(\d+)\](?!\()/g,
             (_, id: string) => `[hook proposal ${id}](${HookProposalRefHrefPrefix}${id})`,
+        )
+        .replace(
+            /\[infra-proposal:(\d+)\](?!\()/g,
+            (_, id: string) => `[proposal ${id}](${InfraProposalRefHrefPrefix}${id})`,
         )
         .replace(/\[secret:(\d+)\](?!\()/g, (_, id: string) => `[secret ${id}](${SecretRefHrefPrefix}${id})`)
         .replace(

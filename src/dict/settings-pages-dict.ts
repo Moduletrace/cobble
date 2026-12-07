@@ -4,6 +4,8 @@ import {
     Cable,
     Compass,
     CpuAi,
+    Activity,
+    Boxes,
     Database,
     DatabaseBackup,
     KeyRound,
@@ -45,6 +47,8 @@ export const SettingsDatabasePath = "/admin/settings/database";
 export const SettingsSetupPath = "/admin/settings/setup";
 export const SettingsModelsPath = "/admin/settings/models";
 export const SettingsHostDirectoriesPath = "/admin/settings/host-directories";
+export const SettingsServicesPath = "/admin/settings/services";
+export const SettingsContainersPath = "/admin/settings/containers";
 
 /**
  * The `/admin/settings/*` sub pages, listed in the rail on every settings
@@ -80,6 +84,13 @@ export const SettingsPages: SettingsPage[] = [
         super_admin_only: true,
     },
     { title: "Computers", url: SettingsComputersPath, Icon: Monitor, can_view: canManageCrew },
+    { title: "Services", url: SettingsServicesPath, Icon: Activity, can_view: canManageCrew },
+    {
+        title: "Containers",
+        url: SettingsContainersPath,
+        Icon: Boxes,
+        super_admin_only: true,
+    },
     { title: "MCPs", url: "/admin/settings/mcps", Icon: Plug, can_view: canManageCrew },
     { title: "Tools", url: "/admin/settings/tools", Icon: Wrench, can_view: canManageCrew },
     { title: "Skills", url: "/admin/settings/skills", Icon: BookOpen, can_view: canManageCrew },

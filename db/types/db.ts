@@ -44,6 +44,9 @@ export const BunSQLiteTables = [
     "computers",
     "bot_computers",
     "workspace_computers",
+    "services",
+    "custom_containers",
+    "infra_proposals",
     "host_directories",
     "host_directory_computers",
     "host_directory_workspaces",
@@ -1763,7 +1766,7 @@ export type BUN_SQLITE_COBBLE_CONTAINERS = {
      * Docker container id, once known
      */
     docker_id?: string;
-    purpose?: "computer" | "";
+    purpose?: "computer" | "custom" | "";
     /** 
      * Image the container runs, e.g. ghcr.io/agent-infra/sandbox:latest
      */
@@ -1889,6 +1892,243 @@ export type BUN_SQLITE_COBBLE_WORKSPACE_COMPUTERS = {
      */
     workspace_id?: number | "";
     computer_id?: number | "";
+}
+
+export type BUN_SQLITE_COBBLE_SERVICES = {
+    /** 
+     * The unique identifier of the record.
+     */
+    id?: number | "";
+    /** 
+     * The time when the record was created. (Unix Timestamp)
+     */
+    created_at?: number | "";
+    /** 
+     * The time when the record was updated. (Unix Timestamp)
+     */
+    updated_at?: number | "";
+    /** 
+     * Who made it. Not a foreign key, and not access: crew managers manage every service
+     */
+    user_id?: number | "";
+    /** 
+     * The computer it runs on
+     */
+    computer_id?: number | "";
+    /** 
+     * The bot whose account and folder it runs in (the coordinator's is the computer's main user). Null: the computer's main user, from the workspace root
+     */
+    bot_id?: number | "";
+    /** 
+     * The workspace it belongs to: its shared folder and envs apply. Null: the bot's own
+     */
+    workspace_id?: number | "";
+    name?: string;
+    description?: string;
+    /** 
+     * What the keeper runs, with bash -lc. It must stay in the foreground
+     */
+    command?: string;
+    /** 
+     * The folder it starts in: relative to the bot's folder (the user's own in it first), or for the main user absolute or relative to the workspace root. Empty: that folder itself
+     */
+    dir?: string;
+    /** 
+     * The port it listens on, if any: the default for its HTTP or TCP check, and how other containers reach it (<computer hostname>:<port>)
+     */
+    port?: number | "";
+    health_check?: "none" | "http" | "tcp" | "command" | "";
+    /** 
+     * http: a URL or a path on 127.0.0.1:<port>; tcp: a port (empty is its own); command: a shell command exiting 0 when well
+     */
+    health_target?: string;
+    health_timeout_seconds?: number | "";
+    /** 
+     * Checks failed in a row before it counts as unhealthy (and is restarted, unless its policy is never)
+     */
+    health_failures?: number | "";
+    restart_policy?: "always" | "on-failure" | "never" | "";
+    /** 
+     * 0: stopped on purpose, and kept stopped
+     */
+    enabled?: 0 | 1 | "";
+    /** 
+     * What the last check found
+     */
+    status?: "unknown" | "starting" | "running" | "unhealthy" | "backoff" | "exited" | "failed" | "stopped" | "";
+    pid?: number | "";
+    started_at?: number | "";
+    /** 
+     * Unix ms of the last check
+     */
+    checked_at?: number | "";
+    /** 
+     * Unix ms of the last passed health check
+     */
+    healthy_at?: number | "";
+    /** 
+     * How the last run ended
+     */
+    exit_code?: number | "";
+    /** 
+     * How many times the keeper started it again since it was saved or last started by hand
+     */
+    restart_count?: number | "";
+    /** 
+     * What the last health check said, cut
+     */
+    health_output?: string;
+    last_error?: string;
+    /** 
+     * A hash of what it runs (command, folder, envs, check): a change restarts it
+     */
+    version?: string;
+}
+
+export type BUN_SQLITE_COBBLE_CUSTOM_CONTAINERS = {
+    /** 
+     * The unique identifier of the record.
+     */
+    id?: number | "";
+    /** 
+     * The time when the record was created. (Unix Timestamp)
+     */
+    created_at?: number | "";
+    /** 
+     * The time when the record was updated. (Unix Timestamp)
+     */
+    updated_at?: number | "";
+    /** 
+     * Who made it. Not a foreign key
+     */
+    user_id?: number | "";
+    /** 
+     * Its docker record, once made. Not a foreign key: a container recreated gets a new one
+     */
+    container_id?: number | "";
+    name?: string;
+    /** 
+     * Its hostname on the network, lowercase letters, digits and dashes
+     */
+    slug?: string;
+    description?: string;
+    /** 
+     * image: pulled from a registry; dockerfile: built by the app from its dockerfile
+     */
+    source?: "image" | "dockerfile" | "";
+    /** 
+     * The image to pull (source image); empty for a Dockerfile, whose image the app tags itself
+     */
+    image?: string;
+    /** 
+     * The Dockerfile it is built from (source dockerfile), with no build context: what it needs comes from FROM and RUN
+     */
+    dockerfile?: string;
+    /** 
+     * The end of its last build's output
+     */
+    build_log?: string;
+    /** 
+     * Replaces the image's command, split like a shell would; empty keeps the image's own
+     */
+    command?: string;
+    /** 
+     * JSON array of {name, key}: each variable's value is read from the install's general env named key (Settings > Environment) when the container is made, never stored here
+     */
+    env?: string;
+    /** 
+     * The port it serves on inside, for <slug>:<port>
+     */
+    port?: number | "";
+    /** 
+     * JSON array of {name, target}: each a folder on the data volume (DATA_DIR/containers/<id>/<name>) mounted at target inside it
+     */
+    volumes?: string;
+    /** 
+     * JSON array of [ip:]host_port:container_port published on the host machine; empty: reached on the network only
+     */
+    published_ports?: string;
+    restart_policy?: "unless-stopped" | "always" | "on-failure" | "no" | "";
+    /** 
+     * Docker's health check, run in it with sh -c; empty: none
+     */
+    health_command?: string;
+    health_interval_seconds?: number | "";
+    health_retries?: number | "";
+    /** 
+     * 1: the app restarts it when docker marks it unhealthy (docker itself never does)
+     */
+    restart_unhealthy?: 0 | 1 | "";
+    cpus?: number | "";
+    memory_mb?: number | "";
+    /** 
+     * 0: stopped on purpose and kept stopped
+     */
+    enabled?: 0 | 1 | "";
+    status?: "unknown" | "creating" | "building" | "starting" | "running" | "unhealthy" | "restarting" | "exited" | "stopped" | "failed" | "missing" | "";
+    ip_address?: string;
+    /** 
+     * Restarts docker and the app made since it was created
+     */
+    restart_count?: number | "";
+    started_at?: number | "";
+    checked_at?: number | "";
+    last_error?: string;
+    /** 
+     * A hash of what its container was made from: a save that changes it recreates the container
+     */
+    config_version?: string;
+}
+
+export type BUN_SQLITE_COBBLE_INFRA_PROPOSALS = {
+    /** 
+     * The unique identifier of the record.
+     */
+    id?: number | "";
+    /** 
+     * The time when the record was created. (Unix Timestamp)
+     */
+    created_at?: number | "";
+    /** 
+     * The time when the record was updated. (Unix Timestamp)
+     */
+    updated_at?: number | "";
+    kind?: "service" | "container" | "";
+    action?: "create" | "change" | "";
+    /** 
+     * The service or container it changes, null for a new one. Not a foreign key
+     */
+    target_id?: number | "";
+    name?: string;
+    /** 
+     * JSON: what Confirm saves (for a change, only what differs)
+     */
+    data?: string;
+    /** 
+     * The bot's words, shown on the card as its own
+     */
+    reason?: string;
+    status?: "pending" | "confirmed" | "rejected" | "replaced" | "failed" | "";
+    outcome?: string;
+    result_id?: number | "";
+    expires_at?: number | "";
+    decided_at?: number | "";
+    /** 
+     * The user whose conversation it was proposed in: only they decide it
+     */
+    user_id?: number | "";
+    /** 
+     * The bot that proposed it. Not a foreign key
+     */
+    bot_id?: number | "";
+    /** 
+     * The conversation it was proposed in. Not a foreign key
+     */
+    session_id?: number | "";
+    /** 
+     * Where it was proposed: a new service belongs there. Not a foreign key
+     */
+    workspace_id?: number | "";
 }
 
 export type BUN_SQLITE_COBBLE_HOST_DIRECTORIES = {
@@ -3679,4 +3919,4 @@ export type BUN_SQLITE_COBBLE_APP_SETTINGS = {
     value?: string;
 }
 
-export type BUN_SQLITE_COBBLE_ALL_TYPEDEFS = BUN_SQLITE_COBBLE_USERS & BUN_SQLITE_COBBLE_USER_TYPES & BUN_SQLITE_COBBLE_SSO_LOGIN_CODES & BUN_SQLITE_COBBLE_USER_PASSWORDS & BUN_SQLITE_COBBLE_MEDIA & BUN_SQLITE_COBBLE_MEDIA_PARADIGMS & BUN_SQLITE_COBBLE_BOTS & BUN_SQLITE_COBBLE_BOT_ASKS & BUN_SQLITE_COBBLE_BOT_SESSIONS & BUN_SQLITE_COBBLE_BOT_MESSAGES & BUN_SQLITE_COBBLE_BOT_MESSAGE_REACTIONS & BUN_SQLITE_COBBLE_BOT_TASKS & BUN_SQLITE_COBBLE_BOT_TASK_STEPS & BUN_SQLITE_COBBLE_TASKS & BUN_SQLITE_COBBLE_TASK_MEDIA & BUN_SQLITE_COBBLE_TASK_NOTES & BUN_SQLITE_COBBLE_BOTS_QUEUE & BUN_SQLITE_COBBLE_BOTS_QUEUE_UPDATES & BUN_SQLITE_COBBLE_BOT_JOB_TRACES & BUN_SQLITE_COBBLE_CRON_JOBS & BUN_SQLITE_COBBLE_BOT_HOOKS & BUN_SQLITE_COBBLE_BOT_HOOK_EVENTS & BUN_SQLITE_COBBLE_HOOK_PROPOSALS & BUN_SQLITE_COBBLE_SECRET_REQUESTS & BUN_SQLITE_COBBLE_INSTALL_REQUESTS & BUN_SQLITE_COBBLE_BOT_QUESTIONS & BUN_SQLITE_COBBLE_BOT_SUGGESTIONS & BUN_SQLITE_COBBLE_BOT_PLANS & BUN_SQLITE_COBBLE_BOT_GRAPHICS & BUN_SQLITE_COBBLE_WORKSPACES & BUN_SQLITE_COBBLE_WORKSPACE_BOTS & BUN_SQLITE_COBBLE_BOT_TYPES & BUN_SQLITE_COBBLE_WORKSPACE_USERS & BUN_SQLITE_COBBLE_WORKSPACE_USER_BOTS & BUN_SQLITE_COBBLE_BOT_USERS & BUN_SQLITE_COBBLE_BOT_USER_VISITS & BUN_SQLITE_COBBLE_WORKSPACE_USER_VISITS & BUN_SQLITE_COBBLE_WORKSPACE_USER_ROLES & BUN_SQLITE_COBBLE_BOT_USER_MEMORIES & BUN_SQLITE_COBBLE_BOT_USER_FACES & BUN_SQLITE_COBBLE_BOT_MESSAGE_MEDIA & BUN_SQLITE_COBBLE_CONTAINERS & BUN_SQLITE_COBBLE_COMPUTERS & BUN_SQLITE_COBBLE_BOT_COMPUTERS & BUN_SQLITE_COBBLE_WORKSPACE_COMPUTERS & BUN_SQLITE_COBBLE_HOST_DIRECTORIES & BUN_SQLITE_COBBLE_HOST_DIRECTORY_COMPUTERS & BUN_SQLITE_COBBLE_HOST_DIRECTORY_WORKSPACES & BUN_SQLITE_COBBLE_HOST_DIRECTORY_CHECKS & BUN_SQLITE_COBBLE_HOST_DIRECTORY_GRANTS & BUN_SQLITE_COBBLE_HARNESS_PROVIDERS & BUN_SQLITE_COBBLE_HARNESS_MODELS & BUN_SQLITE_COBBLE_HARNESS_SETTINGS & BUN_SQLITE_COBBLE_BOT_HARNESS_SETTINGS & BUN_SQLITE_COBBLE_WORKSPACE_HARNESS_SETTINGS & BUN_SQLITE_COBBLE_MCP_SERVERS & BUN_SQLITE_COBBLE_BROWSERS & BUN_SQLITE_COBBLE_BROWSER_ACCESS & BUN_SQLITE_COBBLE_CONNECTOR_CONNECTIONS & BUN_SQLITE_COBBLE_CONNECTORS & BUN_SQLITE_COBBLE_BOT_CONNECTORS & BUN_SQLITE_COBBLE_WORKSPACE_CONNECTORS & BUN_SQLITE_COBBLE_CONNECTOR_ROUTERS & BUN_SQLITE_COBBLE_CONNECTOR_ROUTER_APPS & BUN_SQLITE_COBBLE_BOT_CONNECTOR_ROUTERS & BUN_SQLITE_COBBLE_CONNECTOR_ROUTER_ACCOUNTS & BUN_SQLITE_COBBLE_WORKSPACE_CONNECTOR_ROUTERS & BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNTS & BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNT_WORKSPACES & BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNT_BOTS & BUN_SQLITE_COBBLE_CONNECTOR_SESSIONS & BUN_SQLITE_COBBLE_CONNECTOR_REQUESTS & BUN_SQLITE_COBBLE_CUSTOM_TOOLS & BUN_SQLITE_COBBLE_SKILLS & BUN_SQLITE_COBBLE_EXTENSION_PROPOSALS & BUN_SQLITE_COBBLE_BOT_MCP_SERVERS & BUN_SQLITE_COBBLE_WORKSPACE_MCP_SERVERS & BUN_SQLITE_COBBLE_BOT_CUSTOM_TOOLS & BUN_SQLITE_COBBLE_WORKSPACE_CUSTOM_TOOLS & BUN_SQLITE_COBBLE_BOT_SKILLS & BUN_SQLITE_COBBLE_WORKSPACE_SKILLS & BUN_SQLITE_COBBLE_KNOWLEDGEBASES & BUN_SQLITE_COBBLE_KNOWLEDGEBASE_DOCUMENTS & BUN_SQLITE_COBBLE_KNOWLEDGEBASE_CHUNKS & BUN_SQLITE_COBBLE_KNOWLEDGEBASE_VECTORS & BUN_SQLITE_COBBLE_BOT_KNOWLEDGEBASES & BUN_SQLITE_COBBLE_WORKSPACE_KNOWLEDGEBASES & BUN_SQLITE_COBBLE_LOGS & BUN_SQLITE_COBBLE_USER_PRESENCE & BUN_SQLITE_COBBLE_PUSH_SUBSCRIPTIONS & BUN_SQLITE_COBBLE_ENVS & BUN_SQLITE_COBBLE_BOT_FILES & BUN_SQLITE_COBBLE_TOKEN_USAGES & BUN_SQLITE_COBBLE_HARNESS_CALL_FAILURES & BUN_SQLITE_COBBLE_FILE_INGEST_QUEUE & BUN_SQLITE_COBBLE_APP_SETTINGS
+export type BUN_SQLITE_COBBLE_ALL_TYPEDEFS = BUN_SQLITE_COBBLE_USERS & BUN_SQLITE_COBBLE_USER_TYPES & BUN_SQLITE_COBBLE_SSO_LOGIN_CODES & BUN_SQLITE_COBBLE_USER_PASSWORDS & BUN_SQLITE_COBBLE_MEDIA & BUN_SQLITE_COBBLE_MEDIA_PARADIGMS & BUN_SQLITE_COBBLE_BOTS & BUN_SQLITE_COBBLE_BOT_ASKS & BUN_SQLITE_COBBLE_BOT_SESSIONS & BUN_SQLITE_COBBLE_BOT_MESSAGES & BUN_SQLITE_COBBLE_BOT_MESSAGE_REACTIONS & BUN_SQLITE_COBBLE_BOT_TASKS & BUN_SQLITE_COBBLE_BOT_TASK_STEPS & BUN_SQLITE_COBBLE_TASKS & BUN_SQLITE_COBBLE_TASK_MEDIA & BUN_SQLITE_COBBLE_TASK_NOTES & BUN_SQLITE_COBBLE_BOTS_QUEUE & BUN_SQLITE_COBBLE_BOTS_QUEUE_UPDATES & BUN_SQLITE_COBBLE_BOT_JOB_TRACES & BUN_SQLITE_COBBLE_CRON_JOBS & BUN_SQLITE_COBBLE_BOT_HOOKS & BUN_SQLITE_COBBLE_BOT_HOOK_EVENTS & BUN_SQLITE_COBBLE_HOOK_PROPOSALS & BUN_SQLITE_COBBLE_SECRET_REQUESTS & BUN_SQLITE_COBBLE_INSTALL_REQUESTS & BUN_SQLITE_COBBLE_BOT_QUESTIONS & BUN_SQLITE_COBBLE_BOT_SUGGESTIONS & BUN_SQLITE_COBBLE_BOT_PLANS & BUN_SQLITE_COBBLE_BOT_GRAPHICS & BUN_SQLITE_COBBLE_WORKSPACES & BUN_SQLITE_COBBLE_WORKSPACE_BOTS & BUN_SQLITE_COBBLE_BOT_TYPES & BUN_SQLITE_COBBLE_WORKSPACE_USERS & BUN_SQLITE_COBBLE_WORKSPACE_USER_BOTS & BUN_SQLITE_COBBLE_BOT_USERS & BUN_SQLITE_COBBLE_BOT_USER_VISITS & BUN_SQLITE_COBBLE_WORKSPACE_USER_VISITS & BUN_SQLITE_COBBLE_WORKSPACE_USER_ROLES & BUN_SQLITE_COBBLE_BOT_USER_MEMORIES & BUN_SQLITE_COBBLE_BOT_USER_FACES & BUN_SQLITE_COBBLE_BOT_MESSAGE_MEDIA & BUN_SQLITE_COBBLE_CONTAINERS & BUN_SQLITE_COBBLE_COMPUTERS & BUN_SQLITE_COBBLE_BOT_COMPUTERS & BUN_SQLITE_COBBLE_WORKSPACE_COMPUTERS & BUN_SQLITE_COBBLE_SERVICES & BUN_SQLITE_COBBLE_CUSTOM_CONTAINERS & BUN_SQLITE_COBBLE_INFRA_PROPOSALS & BUN_SQLITE_COBBLE_HOST_DIRECTORIES & BUN_SQLITE_COBBLE_HOST_DIRECTORY_COMPUTERS & BUN_SQLITE_COBBLE_HOST_DIRECTORY_WORKSPACES & BUN_SQLITE_COBBLE_HOST_DIRECTORY_CHECKS & BUN_SQLITE_COBBLE_HOST_DIRECTORY_GRANTS & BUN_SQLITE_COBBLE_HARNESS_PROVIDERS & BUN_SQLITE_COBBLE_HARNESS_MODELS & BUN_SQLITE_COBBLE_HARNESS_SETTINGS & BUN_SQLITE_COBBLE_BOT_HARNESS_SETTINGS & BUN_SQLITE_COBBLE_WORKSPACE_HARNESS_SETTINGS & BUN_SQLITE_COBBLE_MCP_SERVERS & BUN_SQLITE_COBBLE_BROWSERS & BUN_SQLITE_COBBLE_BROWSER_ACCESS & BUN_SQLITE_COBBLE_CONNECTOR_CONNECTIONS & BUN_SQLITE_COBBLE_CONNECTORS & BUN_SQLITE_COBBLE_BOT_CONNECTORS & BUN_SQLITE_COBBLE_WORKSPACE_CONNECTORS & BUN_SQLITE_COBBLE_CONNECTOR_ROUTERS & BUN_SQLITE_COBBLE_CONNECTOR_ROUTER_APPS & BUN_SQLITE_COBBLE_BOT_CONNECTOR_ROUTERS & BUN_SQLITE_COBBLE_CONNECTOR_ROUTER_ACCOUNTS & BUN_SQLITE_COBBLE_WORKSPACE_CONNECTOR_ROUTERS & BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNTS & BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNT_WORKSPACES & BUN_SQLITE_COBBLE_CONNECTOR_ACCOUNT_BOTS & BUN_SQLITE_COBBLE_CONNECTOR_SESSIONS & BUN_SQLITE_COBBLE_CONNECTOR_REQUESTS & BUN_SQLITE_COBBLE_CUSTOM_TOOLS & BUN_SQLITE_COBBLE_SKILLS & BUN_SQLITE_COBBLE_EXTENSION_PROPOSALS & BUN_SQLITE_COBBLE_BOT_MCP_SERVERS & BUN_SQLITE_COBBLE_WORKSPACE_MCP_SERVERS & BUN_SQLITE_COBBLE_BOT_CUSTOM_TOOLS & BUN_SQLITE_COBBLE_WORKSPACE_CUSTOM_TOOLS & BUN_SQLITE_COBBLE_BOT_SKILLS & BUN_SQLITE_COBBLE_WORKSPACE_SKILLS & BUN_SQLITE_COBBLE_KNOWLEDGEBASES & BUN_SQLITE_COBBLE_KNOWLEDGEBASE_DOCUMENTS & BUN_SQLITE_COBBLE_KNOWLEDGEBASE_CHUNKS & BUN_SQLITE_COBBLE_KNOWLEDGEBASE_VECTORS & BUN_SQLITE_COBBLE_BOT_KNOWLEDGEBASES & BUN_SQLITE_COBBLE_WORKSPACE_KNOWLEDGEBASES & BUN_SQLITE_COBBLE_LOGS & BUN_SQLITE_COBBLE_USER_PRESENCE & BUN_SQLITE_COBBLE_PUSH_SUBSCRIPTIONS & BUN_SQLITE_COBBLE_ENVS & BUN_SQLITE_COBBLE_BOT_FILES & BUN_SQLITE_COBBLE_TOKEN_USAGES & BUN_SQLITE_COBBLE_HARNESS_CALL_FAILURES & BUN_SQLITE_COBBLE_FILE_INGEST_QUEUE & BUN_SQLITE_COBBLE_APP_SETTINGS

@@ -8,6 +8,11 @@ type Params = {
     path: string;
     query?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
+    /**
+     * A body sent as it is (a build context's tar) instead of as JSON,
+     * with its content type.
+     */
+    raw_body?: { data: Uint8Array<ArrayBuffer>; content_type: string };
     timeout_ms?: number;
 };
 
@@ -32,6 +37,7 @@ export default async function dockerRequest<T = unknown>({
     path,
     query,
     body,
+    raw_body,
     timeout_ms = 60 * 1000,
 }: Params): Promise<DockerResponse<T>> {
     const search = new URLSearchParams();
@@ -45,8 +51,12 @@ export default async function dockerRequest<T = unknown>({
     const res = await fetch(url, {
         method,
         unix: process.env.DOCKER_SOCKET || AppData.DockerSocketPath,
-        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: raw_body
+            ? { "Content-Type": raw_body.content_type }
+            : body === undefined
+              ? undefined
+              : { "Content-Type": "application/json" },
+        body: raw_body ? raw_body.data : body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeout_ms),
     }).catch((error) => {
         throw new Error(

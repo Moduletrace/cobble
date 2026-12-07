@@ -8,6 +8,8 @@ import grabBots from "@/src/functions/backend/db/bots/grab-bots";
 import grabComputerAccess from "@/src/functions/backend/db/computers/grab-computer-access";
 import grabUserComputer from "@/src/functions/backend/db/computers/grab-user-computer";
 import grabUserComputers from "@/src/functions/backend/db/computers/grab-user-computers";
+import BunSQLite from "@moduletrace/bun-sqlite";
+import grabServices from "@/src/functions/backend/db/services/grab-services";
 import grabHostDirectories from "@/src/functions/backend/db/host-directories/grab-host-directories";
 import grabUserWorkspaces from "@/src/functions/backend/db/workspaces/grab-user-workspaces";
 import grabCrewSettingsServerProps from "../../(functions)/grab-crew-settings-server-props";
@@ -47,6 +49,8 @@ export const server: BunextPageServerFn<PagePropsType> = async (params) => {
         workspaces,
         access,
         host_directories,
+        services,
+        service_bots,
     ] = await Promise.all([
         grabUserComputers({ computer_id: allowed.id }).then(
             (rows) => rows[0] || allowed,
@@ -55,6 +59,10 @@ export const server: BunextPageServerFn<PagePropsType> = async (params) => {
         grabUserWorkspaces({ user_id }),
         grabComputerAccess({ computer_id: allowed.id, user_id }),
         grabHostDirectories(),
+        grabServices({ computer_ids: [Number(allowed.id)] }),
+        BunSQLite.sql<{ id: number; name: string; kind: string | null }>({
+            sql: `SELECT id, name, kind FROM bots ORDER BY kind = 'coordinator' DESC, name COLLATE NOCASE`,
+        }).then((res) => res.payload || []),
     ]);
 
     const computer_host_directories: HostDirectoryMountView[] =
@@ -85,6 +93,8 @@ export const server: BunextPageServerFn<PagePropsType> = async (params) => {
             computer_bots: access.bots,
             computer_workspaces: access.workspaces,
             computer_host_directories,
+            services,
+            service_bots,
         },
     };
 };

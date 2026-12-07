@@ -16,9 +16,10 @@ type Props = {
 };
 
 /**
- * A key and token made from an MCP server's form, without leaving it:
- * always general, secret and never set on computers, which is what a
- * header's token is. Everything else about envs stays in Settings.
+ * A key and value made from a form that reads envs (an MCP server's
+ * token, a custom container's variable), without leaving it: always
+ * general, secret and never set on computers. Everything else about envs
+ * stays in Settings.
  */
 export default function NewEnvModal({ onSaved, onCancel }: Props) {
     const [key, setKey] = useState("");

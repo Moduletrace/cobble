@@ -5,6 +5,7 @@ import type { ComputerWithStatus } from "@/src/types";
 import isPassThroughUser from "@/src/utils/rbac/is-pass-through-user";
 import SettingsShell from "../../../(partials)/settings-shell";
 import HostDirectoryMountsGroup from "../../../(partials)/host-directory-mounts-group";
+import ServicesSection from "../../../services/(sections)/services-section";
 import ComputerBotsGroup from "../(partials)/computer-bots-group";
 import ComputerBrowserGroup from "../(partials)/computer-browser-group";
 import ComputerDangerGroup from "../(partials)/computer-danger-group";
@@ -80,6 +81,7 @@ export default function ComputerSettingsSection() {
                     mounts={pageProps?.computer_host_directories || []}
                 />
             )}
+            {is_ssh ? null : <ServicesSection computer_id={Number(computer.id)} computers={[computer]} />}
             {is_super_admin ? (
                 <ComputerDangerGroup computer={computer} onUpdated={update} />
             ) : null}

@@ -13,6 +13,8 @@ import pruneLogs from "./prune-logs";
 import syncNotifyWatchers from "./sync-notify-watchers";
 import cronSyncHarnessModels from "./sync-harness-models";
 import syncComputers from "./sync-computers";
+import cronSyncServices from "./sync-services";
+import cronSyncCustomContainers from "./sync-custom-containers";
 import cronSyncAppNetworks from "./sync-app-networks";
 import syncMcpServers from "./sync-mcp-servers";
 import syncConnectors from "./sync-connectors";
@@ -71,6 +73,22 @@ export default function cron() {
         title: "prune-connector-requests",
         schedule: "@daily",
         task: pruneConnectorRequests,
+    });
+
+    registerCronJob({
+        title: "sync-services",
+        schedule: "* * * * *",
+        task: cronSyncServices,
+        run_on_start: true,
+        quiet: true,
+    });
+
+    registerCronJob({
+        title: "sync-custom-containers",
+        schedule: "* * * * *",
+        task: cronSyncCustomContainers,
+        run_on_start: true,
+        quiet: true,
     });
 
     registerCronJob({

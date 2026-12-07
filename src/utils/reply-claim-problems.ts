@@ -51,6 +51,7 @@ type Params = {
      */
     missing_proposal_ids?: number[];
     missing_hook_proposal_ids?: number[];
+    missing_infra_proposal_ids?: number[];
     /**
      * A run of the bot's, a job it handed over or a room it asked, still
      * open from this conversation: its result is still to come.
@@ -116,6 +117,7 @@ export default function replyClaimProblems({
     written_card_refs = [],
     missing_proposal_ids = [],
     missing_hook_proposal_ids = [],
+    missing_infra_proposal_ids = [],
     has_open_work,
     status,
     plan_mode,
@@ -157,14 +159,15 @@ export default function replyClaimProblems({
      * The card only exists once the tool that proposes returned it, so a
      * ref written beside the answer describes one nobody got.
      */
-    if (missing_proposal_ids.length || missing_hook_proposal_ids.length) {
+    if (missing_proposal_ids.length || missing_hook_proposal_ids.length || missing_infra_proposal_ids.length) {
         const refs = [
             ...missing_proposal_ids.map((id) => `[proposal:${id}]`),
             ...missing_hook_proposal_ids.map((id) => `[hook-proposal:${id}]`),
+            ...missing_infra_proposal_ids.map((id) => `[infra-proposal:${id}]`),
         ];
 
         problems.push(
-            `It names ${refs.join(", ")}, and no such proposal was ever made to the user. A proposal exists only once the tool that proposes one returned its ref (propose_skill, propose_browser, propose_hook and the like); the app puts that ref under your message itself, so never write one or guess the next number. Call the tool again if the proposal should be made now.`,
+            `It names ${refs.join(", ")}, and no such proposal was ever made to the user. A proposal exists only once the tool that proposes one returned its ref (propose_skill, propose_browser, propose_hook, propose_service and the like); the app puts that ref under your message itself, so never write one or guess the next number. Call the tool again if the proposal should be made now.`,
         );
     }
 

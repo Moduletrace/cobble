@@ -516,6 +516,58 @@ export const AppData = {
      */
     BotHookRunnerStopMs: 5 * 1000,
     /**
+     * Services (`services`: a process the app keeps running on a computer,
+     * checked by the `sync-services` cron every minute): the longest
+     * command, folder and health check they may hold, how much of each
+     * log is kept and read back, how long the app waits for the keeper on
+     * the computer, how long a stopped one gets after SIGTERM, and the
+     * cap on how long a restart waits after crash after crash.
+     */
+    ServiceCommandMaxLength: 4000,
+    ServiceDirMaxLength: 300,
+    ServiceHealthTargetMaxLength: 1000,
+    ServiceLogMaxBytes: 1024 * 1024,
+    ServiceLogTailChars: 20000,
+    ServiceErrorChars: 400,
+    ServiceKeeperExecTimeoutMs: 60 * 1000,
+    ServiceStopMs: 10 * 1000,
+    ServiceRestartBackoffMaxMs: 10 * 60 * 1000,
+    ServiceMaxPerComputer: 40,
+    /**
+     * Custom containers (`custom_containers`: any image the app runs on
+     * its network beside the computers, `sync-custom-containers` every
+     * minute): docker names them `<CustomContainerPrefix>-<slug>`, the
+     * slug alone being their hostname there; their volumes live in
+     * `DATA_DIR/<CustomContainerDataDir>/<id>`; how much of their log is
+     * read back; and how many one install holds.
+     */
+    CustomContainerPrefix: `${SiteData["SiteSlug"]}-container`,
+    CustomContainerDataDir: "containers",
+    CustomContainerLogTailLines: 400,
+    CustomContainerLogTailChars: 30000,
+    CustomContainerMax: 50,
+    CustomContainerEnvMaxVars: 50,
+    CustomContainerDockerfileMaxChars: 100_000,
+    CustomContainerBuildLogChars: 56_000,
+    CustomContainerBuildTimeoutMs: 60 * 60 * 1000,
+    CustomContainerDefaultCpus: 1,
+    /**
+     * `wait_for_container`: how long it waits by default and at most (a
+     * Dockerfile build can take minutes), how often it looks, and how much
+     * of the build output or log comes back with a failure.
+     */
+    CustomContainerWaitDefaultSeconds: 300,
+    CustomContainerWaitMaxSeconds: 600,
+    CustomContainerWaitPollMs: 2_000,
+    CustomContainerWaitLogChars: 4_000,
+    /**
+     * How often docker runs a container's health check while it is
+     * starting, so it reads healthy seconds after it is up instead of a
+     * whole interval later.
+     */
+    CustomContainerHealthStartIntervalSeconds: 2,
+    CustomContainerDefaultMemoryMb: 1024,
+    /**
      * Tasks (the crew's to-do list, `tasks`): the longest title, brief and
      * note, how many one bot or workspace can hold, and how many files one
      * task carries. A brief is where an unattended run's whole plan lives

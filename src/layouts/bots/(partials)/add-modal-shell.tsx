@@ -5,6 +5,7 @@ import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import TopModalEscape from "@/src/components/general/top-modal-escape";
+import { twMerge } from "tailwind-merge";
 
 type Props = {
     open: boolean;
@@ -15,6 +16,10 @@ type Props = {
      * A picture beside the title, e.g. the app an account signs in to.
      */
     icon?: ReactNode;
+    /**
+     * A long form in sections (a container's, a service's) gets more room.
+     */
+    wide?: boolean;
     children: ReactNode;
 };
 
@@ -22,12 +27,12 @@ type Props = {
  * The frame every Add modal shares: a title, one line on what it does, the
  * content.
  */
-export default function AddModalShell({ open, setOpen, title, description, icon, children }: Props) {
+export default function AddModalShell({ open, setOpen, title, description, icon, wide, children }: Props) {
     return (
         <Modal
             open={open}
             setOpen={(next) => setOpen(typeof next == "function" ? next(open) : next)}
-            className="max-w-lg bg-paper p-6"
+            className={twMerge("max-w-lg bg-paper p-6", wide && "max-w-2xl")}
         >
             {open ? <TopModalEscape onClose={() => setOpen(false)} /> : null}
             <Row className="w-full items-center gap-3! flex-nowrap">

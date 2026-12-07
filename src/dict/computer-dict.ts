@@ -94,6 +94,10 @@ export const ContainerPurposes = [
         title: "Computer",
         value: "computer",
     },
+    {
+        title: "Custom container",
+        value: "custom",
+    },
 ] as const;
 
 export type ContainerPurpose = (typeof ContainerPurposes)[number]["value"];

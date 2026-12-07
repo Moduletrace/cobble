@@ -6,6 +6,7 @@ import passOnBotTasks from "@/src/functions/backend/db/tasks/pass-on-bot-tasks";
 import AppError from "@/src/utils/app-error";
 import { logError } from "@/src/functions/backend/logger";
 import endAsksForBot from "../asks/end-asks-for-bot";
+import stopBotServices from "../services/stop-bot-services";
 import { clearEnvCache } from "../envs/grab-all-envs";
 import grabUserBot from "./grab-user-bot";
 import assertCrewManager from "@/src/functions/backend/db/access/assert-crew-manager";
@@ -63,6 +64,7 @@ export default async function deleteBot({ user_id, bot_id }: Params) {
     await BunSQLite.sql({ sql: `DELETE FROM bot_user_visits WHERE bot_id = ?`, values: [bot.id] });
     await BunSQLite.sql({ sql: `DELETE FROM workspace_user_bots WHERE bot_id = ?`, values: [bot.id] });
     await BunSQLite.sql({ sql: `DELETE FROM browser_access WHERE bot_id = ?`, values: [bot.id] });
+    await stopBotServices({ bot_id: bot.id });
 
     const res = await BunSQLite.sql({ sql: `DELETE FROM bots WHERE id = ?`, values: [bot.id] });
 

@@ -59,6 +59,10 @@ import type {
 } from "../dict/connector-dict";
 import type { ExtensionProposalKind, ExtensionProposalStatus } from "../dict/extension-proposal-dict";
 import type { HookProposalAction } from "../dict/bot-hook-dict";
+import type { InfraProposalAction, InfraProposalKind } from "../dict/infra-proposal-dict";
+import type { ServiceHealthCheck, ServiceRestartPolicy, ServiceStatus } from "../dict/service-dict";
+import type { CustomContainerRestartPolicy, CustomContainerSource, CustomContainerStatus } from "../dict/custom-container-dict";
+import type { CustomContainerEnvRef, CustomContainerVolume } from "../schemas/custom-container-schema";
 import type { PwaInstallIcon } from "../data/pwa-data";
 import type {
     CustomToolHttpMethod,
@@ -3116,6 +3120,24 @@ export type PagePropsType = {
      * The host directories mounted in a workspace.
      */
     workspace_host_directories?: HostDirectoryMountView[] | null;
+    /**
+     * Settings > Services, and a computer's settings page: the services
+     * kept running on computers.
+     */
+    services?: ServiceView[] | null;
+    /**
+     * Settings > Containers: every custom container.
+     */
+    custom_containers?: CustomContainerView[] | null;
+    /**
+     * The install's general envs a container may read (Settings >
+     * Environment), keys and descriptions only.
+     */
+    container_env_keys?: { key: string; description: string }[];
+    /**
+     * Settings > Services: the bots a service may run as, by computer.
+     */
+    service_bots?: { id: number; name: string; kind: string | null }[] | null;
     workspace_harness_overview?: BotHarnessOverviewPayload | null;
     /**
      * The workspaces a bot works in, with what it has for each alone.
@@ -3845,4 +3867,137 @@ export type PushOverview = {
      */
     public_key: string | null;
     subscriptions: PushDeviceOverview[];
+};
+
+
+/**
+ * A service (`services`) as Settings, a computer's page and the bots'
+ * tools show it: the row with the names of where it runs and how other
+ * containers reach it.
+ */
+export type ServiceView = {
+    id: number;
+    name: string;
+    description: string;
+    computer_id: number;
+    computer_name: string;
+    /**
+     * The computer's hostname on the docker network, null for one with
+     * no container.
+     */
+    computer_hostname: string | null;
+    /**
+     * The bot whose account it runs as; null runs as the computer's main
+     * user.
+     */
+    bot_id: number | null;
+    bot_name: string | null;
+    bot_kind: string | null;
+    workspace_id: number | null;
+    workspace_name: string | null;
+    /**
+     * Whose account it runs as, in words: `cb-<bot>` or the main user.
+     */
+    runs_as: string;
+    command: string;
+    dir: string;
+    port: number | null;
+    /**
+     * `<computer hostname>:<port>`, how another container on the network
+     * reaches it; null without a port.
+     */
+    address: string | null;
+    health_check: ServiceHealthCheck;
+    health_target: string;
+    health_timeout_seconds: number;
+    health_failures: number;
+    restart_policy: ServiceRestartPolicy;
+    enabled: boolean;
+    status: ServiceStatus;
+    pid: number | null;
+    started_at: number | null;
+    checked_at: number | null;
+    healthy_at: number | null;
+    exit_code: number | null;
+    restart_count: number;
+    health_output: string | null;
+    last_error: string | null;
+    user_id: number | null;
+};
+
+/**
+ * A custom container (`custom_containers`) as Settings and the bots'
+ * tools show it. Its env's values only reach the super admin's edit form
+ * (`env`); everyone else gets its keys.
+ */
+export type CustomContainerView = {
+    id: number;
+    name: string;
+    slug: string;
+    description: string;
+    source: CustomContainerSource;
+    /**
+     * The image it runs: pulled, or the tag the app builds its Dockerfile
+     * under.
+     */
+    image: string;
+    dockerfile: string;
+    /** The end of its last build's output (a Dockerfile only). */
+    build_log: string;
+    command: string;
+    /**
+     * Its variables and the Settings > Environment keys their values come
+     * from. Never values.
+     */
+    env: CustomContainerEnvRef[];
+    port: number | null;
+    /**
+     * `<slug>:<port>` (or the slug alone), how computers reach it.
+     */
+    address: string;
+    volumes: CustomContainerVolume[];
+    published_ports: string[];
+    restart_policy: CustomContainerRestartPolicy;
+    health_command: string;
+    health_interval_seconds: number;
+    health_retries: number;
+    restart_unhealthy: boolean;
+    cpus: number;
+    memory_mb: number;
+    enabled: boolean;
+    status: CustomContainerStatus;
+    ip_address: string | null;
+    restart_count: number;
+    started_at: number | null;
+    checked_at: number | null;
+    last_error: string | null;
+};
+
+/**
+ * A service or container a bot proposed (`infra_proposals`), as its card
+ * shows it to the user it was proposed to.
+ */
+export type InfraProposalView = {
+    id: number;
+    kind: InfraProposalKind;
+    action: InfraProposalAction;
+    target_id: number | null;
+    name: string;
+    bot_id: number;
+    bot_name: string;
+    status: ExtensionProposalStatus;
+    expired: boolean;
+    expires_at: number;
+    outcome: string;
+    result_id: number | null;
+    details: ExtensionProposalDetail[];
+    /**
+     * Who may confirm it, in words, e.g. "a crew manager".
+     */
+    confirmer: string;
+    /**
+     * Whether the user reading it may confirm it.
+     */
+    can_confirm: boolean;
+    reason: string;
 };

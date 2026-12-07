@@ -1,6 +1,7 @@
 import {
     ConnectRefHrefPrefix,
     HookProposalRefHrefPrefix,
+    InfraProposalRefHrefPrefix,
     ProposalRefHrefPrefix,
     SecretRequestRefHrefPrefix,
     TakeOverRefHrefPrefix,
@@ -23,6 +24,7 @@ export function isCardRefHref({ href }: { href?: string }): boolean {
             botQuestionRefId({ href }) ||
             href.startsWith(ProposalRefHrefPrefix) ||
             href.startsWith(HookProposalRefHrefPrefix) ||
+            href.startsWith(InfraProposalRefHrefPrefix) ||
             href.startsWith(SecretRequestRefHrefPrefix) ||
             href.startsWith(ConnectRefHrefPrefix) ||
             href.startsWith(TakeOverRefHrefPrefix),

@@ -844,6 +844,15 @@ uninstall() {
         done <<<"$computers"
     fi
 
+    local custom
+    custom="$(docker ps -aq --filter 'label=cobble.container_id' 2>/dev/null || true)"
+    if [ -n "$custom" ]; then
+        say "Removing custom containers"
+        while IFS= read -r id; do
+            [ -n "$id" ] && docker rm -f "$id" >/dev/null 2>&1 || true
+        done <<<"$custom"
+    fi
+
     if docker network inspect "$NETWORK" >/dev/null 2>&1; then
         local attached
         attached="$(docker network inspect -f '{{len .Containers}}' "$NETWORK" 2>/dev/null || echo 1)"
