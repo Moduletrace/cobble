@@ -70,9 +70,9 @@ function detailText({ key, value }: { key: string; value: unknown }) {
 export default function describeInfraProposalDetails({ kind, action, data, computer_name, runs_as, missing_env }: Params): ExtensionProposalDetail[] {
     const rows: ExtensionProposalDetail[] = [];
 
-    if (kind == "service" && action == "create") {
+    if (kind == "service" && (action == "create" || action == "delete")) {
         if (computer_name) rows.push({ label: "Computer", value: computer_name });
-        if (runs_as) rows.push({ label: "Runs as", value: runs_as });
+        if (runs_as && action == "create") rows.push({ label: "Runs as", value: runs_as });
     }
 
     for (const [key, value] of Object.entries(data)) {
@@ -84,6 +84,16 @@ export default function describeInfraProposalDetails({ kind, action, data, compu
             label: Labels[key] || key,
             value: text,
             block: key == "dockerfile" || (Code.has(key) && (text.length > 40 || text.includes("\n"))),
+        });
+    }
+
+    if (action == "delete") {
+        rows.push({
+            label: "What stays",
+            value:
+                kind == "container"
+                    ? "Its volumes' folders on the data volume. The container and its built image go."
+                    : "Its files. Its process is stopped and its log deleted.",
         });
     }
 

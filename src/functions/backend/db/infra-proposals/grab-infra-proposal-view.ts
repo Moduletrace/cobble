@@ -32,7 +32,16 @@ export default async function grabInfraProposalView({
               ?.name || null
         : null;
     const missing = container_data?.env?.length ? (await resolveContainerEnv({ refs: container_data.env })).missing : [];
-    const main_user = proposal.kind == "service" && bot_row?.kind == "coordinator";
+    const runs_as_bot =
+        proposal.kind == "service" && proposal.target_id
+            ? ((await BunSQLite.sql<{ bot_id: number | null; kind: string | null }>({
+                  sql: `SELECT s.bot_id, b.kind FROM services s LEFT JOIN bots b ON b.id = s.bot_id WHERE s.id = ?`,
+                  values: [proposal.target_id],
+              })).payload?.[0] ?? null)
+            : null;
+    const main_user =
+        proposal.kind == "service" &&
+        (runs_as_bot ? !runs_as_bot.bot_id || runs_as_bot.kind == "coordinator" : bot_row?.kind == "coordinator");
     const needs_super = proposal.kind == "container" || main_user;
     const details: ExtensionProposalDetail[] = describeInfraProposalDetails({
         kind: proposal.kind,

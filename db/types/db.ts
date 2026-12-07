@@ -2094,7 +2094,7 @@ export type BUN_SQLITE_COBBLE_INFRA_PROPOSALS = {
      */
     updated_at?: number | "";
     kind?: "service" | "container" | "";
-    action?: "create" | "change" | "";
+    action?: "create" | "change" | "delete" | "";
     /** 
      * The service or container it changes, null for a new one. Not a foreign key
      */

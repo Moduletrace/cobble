@@ -12,7 +12,7 @@ type Params = {
 export default function infraProposalDecisionMessage({ view }: Params) {
     const title = infraProposalTitle({ view });
 
-    if (view.status == "rejected") return `I rejected proposal #${view.id} (${title}). Nothing was saved.`;
+    if (view.status == "rejected") return `I rejected proposal #${view.id} (${title}). Nothing was changed.`;
 
     if (view.status == "failed") return `I confirmed proposal #${view.id} (${title}), but it failed. ${view.outcome}`;
 

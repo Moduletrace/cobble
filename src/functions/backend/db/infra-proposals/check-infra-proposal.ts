@@ -23,6 +23,8 @@ type Params = {
     workspace_id?: number | string | null;
     target_id?: number | string | null;
     data: ServiceProposalData | CustomContainerProposalData;
+    /** `delete` proposes deleting `target_id`; otherwise create or change. */
+    action?: InfraProposalAction;
 };
 
 export type CheckedInfraProposal = {
@@ -47,12 +49,14 @@ export type CheckedInfraProposal = {
  * coordinator's to propose, its env references read from Settings >
  * Environment on confirm. Throws why when it can't.
  */
-export default async function checkInfraProposal({ kind, user_id, bot_id, workspace_id, target_id, data }: Params): Promise<CheckedInfraProposal> {
+export default async function checkInfraProposal({ kind, user_id, bot_id, workspace_id, target_id, data, action }: Params): Promise<CheckedInfraProposal> {
     const bot = (
         await BunSQLite.sql<{ id: number; kind: string | null }>({ sql: `SELECT id, kind FROM bots WHERE id = ?`, values: [bot_id] })
     ).payload?.[0];
 
     if (!bot) throw new AppError(`The bot that proposed it is gone.`);
+
+    if (action == "delete") return await checkDelete({ kind, is_coordinator: bot.kind == "coordinator", bot_id: bot.id, target_id });
 
     if (kind == "container") return await checkContainer({ user_id, is_coordinator: bot.kind == "coordinator", target_id, data: data as CustomContainerProposalData });
 
@@ -166,4 +170,51 @@ async function checkContainer({
     const { missing } = await resolveContainerEnv({ refs: container.env });
 
     return { action: "create", name: container.name, data: { ...data, source: container.source }, container, missing_env: missing };
+}
+
+/**
+ * Deleting a service (one that runs as the bot; the coordinator: any) or
+ * a container (the coordinator's to propose). Its data is what the card
+ * shows about what goes and what stays.
+ */
+async function checkDelete({
+    kind,
+    is_coordinator,
+    bot_id,
+    target_id,
+}: {
+    kind: InfraProposalKind;
+    is_coordinator: boolean;
+    bot_id: number;
+    target_id?: number | string | null;
+}): Promise<CheckedInfraProposal> {
+    if (!Number(target_id)) throw new AppError(`Say which ${kind} to delete (its id from list_${kind}s).`);
+
+    if (kind == "container") {
+        if (!is_coordinator) throw new AppError(`Only the coordinator proposes deleting a container.`);
+
+        const { view } = await grabCustomContainer({ container_id: target_id! });
+
+        return {
+            action: "delete",
+            name: view.name,
+            data: {
+                slug: view.slug,
+                ...(view.source == "dockerfile" ? { source: view.source } : { image: view.image }),
+                volumes: view.volumes,
+            },
+            missing_env: [],
+        };
+    }
+
+    const service = await grabService({ service_id: target_id! });
+
+    if (!is_coordinator && Number(service.bot_id) != bot_id) throw new AppError(`Service #${service.id} isn't one of yours.`);
+
+    return {
+        action: "delete",
+        name: service.name,
+        data: { computer_id: service.computer_id, command: service.command, ...(service.port ? { port: service.port } : {}) },
+        missing_env: [],
+    };
 }

@@ -9,5 +9,7 @@ type Params = {
  * container Postgres`.
  */
 export default function infraProposalTitle({ view }: Params) {
-    return `${view.action == "change" ? "Change" : "Add"} ${view.kind == "container" ? "container" : "service"} ${view.name}`;
+    const verb = view.action == "delete" ? "Delete" : view.action == "change" ? "Change" : "Add";
+
+    return `${verb} ${view.kind == "container" ? "container" : "service"} ${view.name}`;
 }

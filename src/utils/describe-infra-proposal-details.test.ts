@@ -45,4 +45,29 @@ describe("describeInfraProposalDetails", () => {
         expect(rows.at(-1)?.label).toBe("Missing env");
         expect(rows.at(-1)?.value).toContain("POSTGRES_PASSWORD");
     });
+
+    test("deleting one says what goes and what stays", () => {
+        const container = describeInfraProposalDetails({
+            kind: "container",
+            action: "delete",
+            data: { slug: "postgres", image: "postgres:17", volumes: [{ name: "pgdata", target: "/var/lib/postgresql/data" }] },
+            computer_name: null,
+            runs_as: null,
+            missing_env: [],
+        });
+
+        expect(container.find((row) => row.label == "What stays")?.value).toContain("volumes' folders");
+
+        const service = describeInfraProposalDetails({
+            kind: "service",
+            action: "delete",
+            data: { computer_id: 1, command: "node server.js" },
+            computer_name: "Main computer",
+            runs_as: "gem",
+            missing_env: [],
+        });
+
+        expect(service.map((row) => row.label)).toEqual(["Computer", "Command", "What stays"]);
+    });
 });
+

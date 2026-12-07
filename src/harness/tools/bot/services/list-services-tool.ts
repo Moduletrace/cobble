@@ -24,7 +24,7 @@ export default function listServicesTool({ bot_id, is_coordinator, computers }: 
 
     return {
         name: "list_services",
-        description: `List the services on your computers: processes the app keeps running (a web server, a worker, a bridge), each with its state from the last check (every minute), where and as whom it runs, its command, the address other containers reach it at (computer hostname:port), and its last error. Ids from here for read_service_log${is_coordinator ? ", restart_service, stop_service and delete_service (any of them)" : ", and for restart_service, stop_service and delete_service on the ones marked yours"}. This is the app's record: check it before saying whether something runs, and before proposing a service that may already exist.`,
+        description: `List the services on your computers: processes the app keeps running (a web server, a worker, a bridge), each with its state from the last check (every minute), where and as whom it runs, its command, the address other containers reach it at (computer hostname:port), and its last error. Ids from here for read_service_log${is_coordinator ? ", restart_service, stop_service and propose_delete_service (any of them)" : ", and for restart_service, stop_service and propose_delete_service on the ones marked yours"}. This is the app's record: check it before saying whether something runs, and before proposing a service that may already exist.`,
         schema: z.object({
             computer_id: z.number().int().positive().optional().describe("Only this computer's"),
             service_id: z.number().int().positive().optional().describe("Only this one"),

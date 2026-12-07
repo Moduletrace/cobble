@@ -1,6 +1,8 @@
 import BunSQLite from "@moduletrace/bun-sqlite";
 import AppError from "@/src/utils/app-error";
 import saveCustomContainer from "../custom-containers/save-custom-container";
+import controlCustomContainer from "../custom-containers/control-custom-container";
+import controlService from "../services/control-service";
 import saveService from "../services/save-service";
 import checkInfraProposal from "./check-infra-proposal";
 import grabInfraProposal from "./grab-infra-proposal";
@@ -36,7 +38,7 @@ export default async function decideInfraProposal({ user_id, proposal_id, decisi
 
     if (decision == "reject") {
         await BunSQLite.sql({
-            sql: `UPDATE infra_proposals SET outcome = 'Rejected. Nothing was saved.' WHERE id = ?`,
+            sql: `UPDATE infra_proposals SET outcome = 'Rejected. Nothing was changed.' WHERE id = ?`,
             values: [proposal.id],
         });
 
@@ -61,11 +63,24 @@ export default async function decideInfraProposal({ user_id, proposal_id, decisi
             workspace_id: proposal.workspace_id,
             target_id: proposal.target_id,
             data: proposal.data,
+            action: proposal.action,
         });
         let outcome = "";
         let result_id = 0;
 
-        if (checked.service) {
+        if (checked.action == "delete") {
+            if (proposal.kind == "service") {
+                const service = await controlService({ user_id, service_id: proposal.target_id!, action: "delete" });
+
+                outcome = `Deleted service #${service.id} (${service.name}): its process was stopped and its log deleted. Its files stay.`;
+            } else {
+                await controlCustomContainer({ user_id, container_id: proposal.target_id!, action: "delete" });
+
+                outcome = `Deleted container #${proposal.target_id} (${checked.name}). Its volumes' folders stay on the data volume.`;
+            }
+
+            result_id = Number(proposal.target_id);
+        } else if (checked.service) {
             const service = await saveService({ user_id, data: checked.service, service_id: proposal.target_id });
 
             result_id = service.id;
@@ -96,7 +111,7 @@ export default async function decideInfraProposal({ user_id, proposal_id, decisi
 
         await BunSQLite.sql({
             sql: `UPDATE infra_proposals SET status = 'failed', outcome = ?, updated_at = ? WHERE id = ?`,
-            values: [`Couldn't save it: ${message}`, Date.now(), proposal.id],
+            values: [`${proposal.action == "delete" ? "Couldn't delete it" : "Couldn't save it"}: ${message}`, Date.now(), proposal.id],
         });
     }
 

@@ -1,6 +1,6 @@
 import type { BUN_SQLITE_COBBLE_INFRA_PROPOSALS } from "@/db/types/db";
 import type { ExtensionProposalStatus } from "@/src/dict/extension-proposal-dict";
-import type { InfraProposalAction, InfraProposalKind } from "@/src/dict/infra-proposal-dict";
+import { InfraProposalActions, type InfraProposalAction, type InfraProposalKind } from "@/src/dict/infra-proposal-dict";
 import { CustomContainerProposalDataSchema, type CustomContainerProposalData } from "@/src/schemas/custom-container-schema";
 import { ServiceProposalDataSchema, type ServiceProposalData } from "@/src/schemas/service-schema";
 import parseWithSchema from "@/src/utils/parse-with-schema";
@@ -35,7 +35,7 @@ export default function parseInfraProposalRow({ row }: { row: BUN_SQLITE_COBBLE_
     return {
         id: Number(row.id),
         kind,
-        action: row.action == "change" ? "change" : "create",
+        action: InfraProposalActions.find((action) => action.value == row.action)?.value || "create",
         target_id: row.target_id ? Number(row.target_id) : null,
         name: row.name || "",
         data:

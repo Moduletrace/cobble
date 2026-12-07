@@ -37,8 +37,12 @@ export default function InfraProposalCard({ view, onDecided }: Props) {
     const decide = async (decision: "confirm" | "reject") => {
         const question =
             decision == "reject"
-                ? `Reject this proposal? Nothing will be saved.`
-                : view.kind == "container"
+                ? `Reject this proposal? Nothing will be changed.`
+                : view.action == "delete"
+                  ? view.kind == "container"
+                      ? `${title}? The container and its built image are removed; its volumes' folders stay.`
+                      : `${title}? Its process is stopped and its log deleted; its files stay.`
+                  : view.kind == "container"
                   ? `${title}? ${view.action == "create" ? "Its image is pulled and it starts on Cobble's network." : "Its container is recreated if what it runs changed."}`
                   : `${title}? ${view.action == "create" ? "It starts at once and is kept running." : "It restarts if what it runs changed."}`;
 
@@ -93,7 +97,7 @@ export default function InfraProposalCard({ view, onDecided }: Props) {
                         variant="outlined"
                         color="gray"
                         size="small"
-                        title={`Reject: nothing is saved`}
+                        title={`Reject: nothing is changed`}
                         loading={busy == "reject"}
                         disabled={Boolean(busy)}
                         onClick={() => decide("reject")}
@@ -108,7 +112,7 @@ export default function InfraProposalCard({ view, onDecided }: Props) {
                         disabled={Boolean(busy) || !view.can_confirm}
                         onClick={() => decide("confirm")}
                     >
-                        Confirm
+                        {view.action == "delete" ? "Confirm delete" : "Confirm"}
                     </Button>
                 </Row>
             ) : null}

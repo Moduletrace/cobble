@@ -7,6 +7,7 @@ import readContainerLogTool from "../containers/read-container-log-tool";
 import waitForContainerTool from "../containers/wait-for-container-tool";
 import controlServiceTool from "./control-service-tool";
 import listServicesTool from "./list-services-tool";
+import proposeDeleteTool from "./propose-delete-tool";
 import proposeServiceTool from "./propose-service-tool";
 import readServiceLogTool from "./read-service-log-tool";
 
@@ -27,8 +28,8 @@ type Params = {
  * A bot's tools for services and custom containers. Every run lists both
  * and reads its services' logs; restarting, stopping and deleting reach
  * the services that run as it (the coordinator: all, plus restarting and
- * stopping containers); making or changing one is a proposal the user
- * confirms from a card.
+ * stopping containers); making, changing or deleting one is a proposal
+ * the user confirms from a card.
  */
 export default function grabBotInfraTools({ user_id, bot_id, session_id, workspace_id, computers, is_coordinator, hooked, onPropose }: Params): HarnessTool[] {
     const docker = computers.filter((computer) => computer.connection != "ssh");
@@ -38,7 +39,7 @@ export default function grabBotInfraTools({ user_id, bot_id, session_id, workspa
         tools.push(listServicesTool({ bot_id, is_coordinator, computers: docker }), readServiceLogTool({ computers: docker }));
 
         if (!hooked) {
-            for (const action of ["restart", "stop", "delete"] as const) {
+            for (const action of ["restart", "stop"] as const) {
                 tools.push(controlServiceTool({ action, user_id, bot_id, is_coordinator, computers: docker }));
             }
         }
@@ -49,8 +50,19 @@ export default function grabBotInfraTools({ user_id, bot_id, session_id, workspa
     }
 
     if (session_id && onPropose && !hooked) {
-        if (docker.length) tools.push(proposeServiceTool({ user_id, bot_id, session_id, workspace_id, computers: docker, is_coordinator, onPropose }));
-        if (is_coordinator) tools.push(proposeContainerTool({ user_id, bot_id, session_id, workspace_id, onPropose }));
+        if (docker.length) {
+            tools.push(
+                proposeServiceTool({ user_id, bot_id, session_id, workspace_id, computers: docker, is_coordinator, onPropose }),
+                proposeDeleteTool({ kind: "service", user_id, bot_id, session_id, workspace_id, is_coordinator, onPropose }),
+            );
+        }
+
+        if (is_coordinator) {
+            tools.push(
+                proposeContainerTool({ user_id, bot_id, session_id, workspace_id, onPropose }),
+                proposeDeleteTool({ kind: "container", user_id, bot_id, session_id, workspace_id, is_coordinator, onPropose }),
+            );
+        }
     }
 
     return tools;
