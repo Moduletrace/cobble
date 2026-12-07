@@ -5,7 +5,7 @@ import Span from "@moduletrace/twui/layout/Span";
 import fetchApi from "@moduletrace/twui/utils/fetch/fetchApi";
 import type { APIResponseObject } from "@moduletrace/bunext/types";
 import { ListChecks } from "lucide-react";
-import TaskDetailModal from "@/src/components/general/task-detail-modal";
+import TaskDetailModal from "@/src/components/general/lazy-task-detail-modal";
 import MarkdownText from "@/src/components/general/markdown-text";
 import { TaskStatuses } from "@/src/dict/task-dict";
 import { AppContext } from "@/src/pages/__root";

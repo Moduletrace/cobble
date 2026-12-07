@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 import Button from "@moduletrace/twui/layout/Button";
 import Span from "@moduletrace/twui/layout/Span";
 import { ListChecks } from "lucide-react";
-import TaskDetailModal from "@/src/components/general/task-detail-modal";
+import TaskDetailModal from "@/src/components/general/lazy-task-detail-modal";
 import { TaskStatuses } from "@/src/dict/task-dict";
 import { AppContext } from "@/src/pages/__root";
 import canManageCrew from "@/src/utils/rbac/can-manage-crew";
