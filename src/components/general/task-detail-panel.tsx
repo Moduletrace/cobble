@@ -16,7 +16,9 @@ import TaskFactRow from "@/src/components/general/task-fact-row";
 import TaskNoteRow from "@/src/components/general/task-note-row";
 import TaskSubtaskRow from "@/src/components/general/task-subtask-row";
 import TaskSubtasksModal from "@/src/components/general/task-subtasks-modal";
-import TaskChatButton from "@/src/components/general/task-chat-button";
+import TaskActionsMenu from "@/src/components/general/task-actions-menu";
+import TaskChatBotPickerModal from "@/src/components/general/task-chat-bot-picker-modal";
+import openTaskChat from "@/src/functions/frontend/open-task-chat";
 import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import SubtaskLinkForm from "@/src/components/general/subtask-link-form";
 import MarkdownText from "@/src/components/general/markdown-text";
@@ -68,6 +70,7 @@ export default function TaskDetailPanel({
     const [handing_over, setHandingOver] = useState(false);
     const [linking, setLinking] = useState(false);
     const [showing_parts, setShowingParts] = useState(false);
+    const [picking_bot, setPickingBot] = useState(false);
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<string>();
@@ -150,6 +153,41 @@ export default function TaskDetailPanel({
         });
     };
 
+    /**
+     * Opens the task's chat thread: with its bot, or after picking one for a
+     * workspace-wide task.
+     */
+    const openChat = async () => {
+        if (!task.bot_id) {
+            setPickingBot(true);
+            return;
+        }
+
+        setBusy(true);
+        setStatus(undefined);
+        const reason = await openTaskChat({ task_id: Number(task.id) });
+        setBusy(false);
+        setStatus(reason);
+    };
+
+    const deleteTask = async () => {
+        if (!window.confirm(`Delete "${task.title}"? Its notes and links go with it.`)) return;
+
+        setBusy(true);
+        const res = await fetchApi<Record<string, unknown>, APIResponseObject>("/api/admin/tasks/delete-task", {
+            method: "POST",
+            body: { task_id: Number(task.id) },
+        });
+        setBusy(false);
+
+        if (!res.success) {
+            setStatus(res.msg || "That didn't work.");
+            return;
+        }
+
+        onDeleted();
+    };
+
     if (editing) {
         return (
             <TaskForm
@@ -200,10 +238,6 @@ export default function TaskDetailPanel({
     const open_parts = subtasks.filter((subtask) =>
         (OpenTaskStatuses as readonly string[]).includes(subtask.status || ""),
     ).length;
-    const is_task_linked_to_another_task =
-        Boolean(task.parent_task_id) ||
-        Boolean(Number(task.subtask_count || 0));
-    const is_tasks_disabled = busy || is_task_linked_to_another_task;
     /**
      * Anyone who writes can talk a task through with its bot: the chat is a
      * thread of its own, and the server checks they chat with that bot there.
@@ -230,170 +264,57 @@ export default function TaskDetailPanel({
                         }
                     />
                 ) : null}
-                {can_chat && !can_manage ? (
-                    <TaskChatButton
+                <Row className="ml-auto shrink-0">
+                    <TaskActionsMenu
                         task={task}
-                        disabled={busy}
-                        onProblem={setStatus}
-                        className="ml-auto shrink-0"
-                    />
-                ) : null}
-                {can_manage ? (
-                    <Row className="ml-auto shrink-0 gap-1! flex-nowrap">
-                        {can_chat ? (
-                            <TaskChatButton
-                                task={task}
-                                disabled={busy}
-                                onProblem={setStatus}
-                            />
-                        ) : null}
-                        {(OpenTaskStatuses as readonly string[]).includes(
-                            task.status || "",
-                        ) ? (
-                            <Button
-                                title={
-                                    is_task_linked_to_another_task
-                                        ? "Task is linked to another task. Unlink first before handover"
-                                        : "Hand the task to another bot"
-                                }
-                                type="button"
-                                variant="ghost"
-                                color="gray"
-                                size="small"
-                                disabled={is_tasks_disabled}
-                                onClick={() => setHandingOver(true)}
-                                className="px-2! text-[12px]"
-                            >
-                                Hand over
-                            </Button>
-                        ) : null}
-                        {task.workspace_id &&
-                        task.bot_id &&
-                        !task.parent_task_id &&
-                        (OpenTaskStatuses as readonly string[]).includes(
-                            task.status || "",
-                        ) ? (
-                            <Button
-                                title="Make it workspace-wide: every bot in the workspace works on it"
-                                type="button"
-                                variant="ghost"
-                                color="gray"
-                                size="small"
-                                disabled={busy}
-                                onClick={() => {
-                                    if (
-                                        !window.confirm(
-                                            `Make "${task.title}" workspace-wide? It stops being ${task.bot_name || "this bot"}'s, and every bot in ${task.workspace_name || "the workspace"} works on it.`,
-                                        )
-                                    )
-                                        return;
-
-                                    run({
-                                        path: "tasks/make-workspace-wide",
-                                        body: { task_id: Number(task.id) },
-                                        done: "It's workspace-wide now.",
-                                    }).catch(() => {});
-                                }}
-                                className="px-2! text-[12px]"
-                            >
-                                Make workspace-wide
-                            </Button>
-                        ) : null}
-                        {can_manage &&
-                        task.workspace_id &&
-                        task.bot_id &&
-                        !task.parent_task_id ? (
-                            <Button
-                                title="Make it a subtask of a workspace-wide task: the piece this bot took on"
-                                type="button"
-                                variant="ghost"
-                                color="gray"
-                                size="small"
-                                disabled={busy}
-                                onClick={() => setLinking(true)}
-                                className="px-2! text-[12px]"
-                            >
-                                Make it a subtask of...
-                            </Button>
-                        ) : null}
-                        {task.parent_task_id ? (
-                            <Button
-                                title="Take it out of its workspace-wide task: it becomes a task of its own"
-                                type="button"
-                                variant="ghost"
-                                color="gray"
-                                size="small"
-                                disabled={busy}
-                                onClick={() => {
-                                    if (
-                                        !window.confirm(
-                                            `Unlink "${task.title}" from task #${task.parent_task_id}? It becomes a task of its own.`,
-                                        )
-                                    )
-                                        return;
-
-                                    run({
-                                        path: "tasks/detach-subtask",
-                                        body: { task_id: Number(task.id) },
-                                        done: "It's a task of its own now.",
-                                    }).catch(() => {});
-                                }}
-                                className="px-2! text-[12px]"
-                            >
-                                Unlink from parent
-                            </Button>
-                        ) : null}
-                        <Button
-                            title="Edit the task"
-                            type="button"
-                            variant="ghost"
-                            color="gray"
-                            size="small"
-                            disabled={busy}
-                            onClick={() => setEditing(true)}
-                            className="px-2! text-[12px]"
-                        >
-                            Edit
-                        </Button>
-                        <Button
-                            title="Delete the task"
-                            type="button"
-                            variant="ghost"
-                            color="gray"
-                            size="small"
-                            disabled={busy}
-                            onClick={async () => {
-                                if (
-                                    !window.confirm(
-                                        `Delete "${task.title}"? Its notes and links go with it.`,
-                                    )
+                        can_manage={can_manage}
+                        can_chat={can_chat}
+                        busy={busy}
+                        onChat={() => openChat().catch(() => {})}
+                        onHandOver={() => setHandingOver(true)}
+                        onMakeWorkspaceWide={() => {
+                            if (
+                                !window.confirm(
+                                    `Make "${task.title}" workspace-wide? It stops being ${task.bot_name || "this bot"}'s, and every bot in ${task.workspace_name || "the workspace"} works on it.`,
                                 )
-                                    return;
+                            )
+                                return;
 
-                                setBusy(true);
-                                const res = await fetchApi<
-                                    Record<string, unknown>,
-                                    APIResponseObject
-                                >("/api/admin/tasks/delete-task", {
-                                    method: "POST",
-                                    body: { task_id: Number(task.id) },
-                                });
-                                setBusy(false);
+                            run({
+                                path: "tasks/make-workspace-wide",
+                                body: { task_id: Number(task.id) },
+                                done: "It's workspace-wide now.",
+                            }).catch(() => {});
+                        }}
+                        onLinkSubtask={() => setLinking(true)}
+                        onUnlinkParent={() => {
+                            if (
+                                !window.confirm(
+                                    `Unlink "${task.title}" from task #${task.parent_task_id}? It becomes a task of its own.`,
+                                )
+                            )
+                                return;
 
-                                if (!res.success) {
-                                    setStatus(res.msg || "That didn't work.");
-                                    return;
-                                }
-
-                                onDeleted();
-                            }}
-                            className="px-2! text-[12px]"
-                        >
-                            Delete
-                        </Button>
-                    </Row>
-                ) : null}
+                            run({
+                                path: "tasks/detach-subtask",
+                                body: { task_id: Number(task.id) },
+                                done: "It's a task of its own now.",
+                            }).catch(() => {});
+                        }}
+                        onEdit={() => setEditing(true)}
+                        onDelete={() => deleteTask().catch(() => {})}
+                    />
+                </Row>
             </Row>
+            {task.bot_id ? null : (
+                <TaskChatBotPickerModal
+                    open={picking_bot}
+                    setOpen={setPickingBot}
+                    task_id={Number(task.id)}
+                    title={task.title}
+                    workspace_name={task.workspace_name}
+                />
+            )}
 
             <Stack className="w-full gap-1.5! items-stretch">
                 <TaskFactRow label="Who has it">
