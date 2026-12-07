@@ -164,6 +164,7 @@ async function carryOverSession({
         status: next_status,
         hook_id: Number(active.hook_id) || null,
         routine_id: Number(active.routine_id) || null,
+        task_id: Number(active.task_id) || null,
         title:
             title?.replace(/\s+/g, " ").trim().slice(0, AppData.BotSessionTitleMaxChars) ||
             active.title ||

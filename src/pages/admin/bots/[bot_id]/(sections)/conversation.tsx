@@ -41,6 +41,7 @@ import useOlderMessages from "../(hooks)/use-older-messages";
 import ConversationHeader from "../(partials)/conversation-header";
 import useDebugOpen from "../(hooks)/use-debug-open";
 import MessageThread from "../(partials)/message-thread";
+import TaskThreadCard from "../(partials)/task-thread-card";
 import conversationHref from "@/src/utils/conversation-href";
 import Composer, { type ComposerHandle } from "../(partials)/composer";
 /**
@@ -265,6 +266,12 @@ export default function Conversation() {
             ]),
     });
 
+    /**
+     * The task the session on show is the chat about, if it's a task's
+     * thread: it opens with that task's card.
+     */
+    const [session_task_id, setSessionTaskId] = useState<number | null>(null);
+
     const history = useConversationHistory({
         bot_id: Number(bot?.id) || 0,
         workspace_id,
@@ -280,6 +287,7 @@ export default function Conversation() {
                 session: history.session,
             });
             setMessages((prev) => mergeLoadedHistory({ shown: prev, history }));
+            setSessionTaskId(Number(history.session.task_id) || null);
             older.reset({
                 session_id: loaded_session_id,
                 has_more: history.has_more,
@@ -645,6 +653,11 @@ export default function Conversation() {
                                     notice={
                                         !text_model && !history.loading ? (
                                             <NoModelNotice bot_name={live_bot.name || "This bot"} />
+                                        ) : null
+                                    }
+                                    opening={
+                                        session_task_id ? (
+                                            <TaskThreadCard key={session_task_id} task_id={session_task_id} />
                                         ) : null
                                     }
                                     older={{ ...older, previous_session_href }}

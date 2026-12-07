@@ -16,6 +16,8 @@ import TaskFactRow from "@/src/components/general/task-fact-row";
 import TaskNoteRow from "@/src/components/general/task-note-row";
 import TaskSubtaskRow from "@/src/components/general/task-subtask-row";
 import TaskSubtasksModal from "@/src/components/general/task-subtasks-modal";
+import TaskChatButton from "@/src/components/general/task-chat-button";
+import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import SubtaskLinkForm from "@/src/components/general/subtask-link-form";
 import MarkdownText from "@/src/components/general/markdown-text";
 import type { BotFace } from "@/src/dict/bot-dict";
@@ -202,6 +204,11 @@ export default function TaskDetailPanel({
         Boolean(task.parent_task_id) ||
         Boolean(Number(task.subtask_count || 0));
     const is_tasks_disabled = busy || is_task_linked_to_another_task;
+    /**
+     * Anyone who writes can talk a task through with its bot: the chat is a
+     * thread of its own, and the server checks they chat with that bot there.
+     */
+    const can_chat = !isReadOnlyUser({ user_types: pageProps?.user_types });
 
     return (
         <Stack className="w-full gap-4! items-stretch">
@@ -223,8 +230,23 @@ export default function TaskDetailPanel({
                         }
                     />
                 ) : null}
+                {can_chat && !can_manage ? (
+                    <TaskChatButton
+                        task={task}
+                        disabled={busy}
+                        onProblem={setStatus}
+                        className="ml-auto shrink-0"
+                    />
+                ) : null}
                 {can_manage ? (
                     <Row className="ml-auto shrink-0 gap-1! flex-nowrap">
+                        {can_chat ? (
+                            <TaskChatButton
+                                task={task}
+                                disabled={busy}
+                                onProblem={setStatus}
+                            />
+                        ) : null}
                         {(OpenTaskStatuses as readonly string[]).includes(
                             task.status || "",
                         ) ? (

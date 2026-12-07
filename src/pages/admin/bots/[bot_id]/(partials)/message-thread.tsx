@@ -86,6 +86,11 @@ type Props = {
      */
     notice?: ReactNode;
     /**
+     * What the session opens with, above its first message: a task thread's
+     * card. Shown only once the thread reaches the session's start.
+     */
+    opening?: ReactNode;
+    /**
      * Quotes text selected in a message in the composer.
      */
     onQuote?: (params: { text: string }) => void;
@@ -143,6 +148,7 @@ export default function MessageThread({
     answer_ask,
     rerun_message_id,
     notice,
+    opening,
     onQuote,
     onReload,
     older,
@@ -235,6 +241,7 @@ export default function MessageThread({
                             label="Show the previous session"
                         />
                     ) : null}
+                    {older?.has_more ? null : opening}
                     <SessionGalleryContext.Provider value={session_gallery}>
                         <LastUserMessageContext.Provider value={last_user_id}>
                             {groups.map((group) => (

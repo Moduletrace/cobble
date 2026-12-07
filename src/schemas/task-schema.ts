@@ -111,3 +111,12 @@ export const HandOverTaskRequestSchema = z.object({
 export const TaskIdRequestSchema = z.object({
     task_id: z.number().int().positive(),
 });
+
+export const OpenTaskChatRequestSchema = z.object({
+    task_id: z.number().int().positive(),
+    /**
+     * The bot to chat with about a workspace-wide task, picked by the user;
+     * ignored when the task has a bot of its own.
+     */
+    bot_id: z.number().int().positive().optional(),
+});

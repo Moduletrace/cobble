@@ -405,6 +405,10 @@ export type BUN_SQLITE_COBBLE_BOT_SESSIONS = {
      */
     routine_id?: number | "";
     /** 
+     * The tracker task (`tasks`) this session is the chat about, opened from the task's Chat button. Not a foreign key: a deleted task detaches its thread. Null: a session about no one task
+     */
+    task_id?: number | "";
+    /** 
      * One active session per conversation; `ask` for a bot's part of a crew request, `hook` for a hook's runs
      */
     status?: "active" | "ask" | "hook" | "closed" | "";

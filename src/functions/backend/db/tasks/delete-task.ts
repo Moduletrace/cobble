@@ -77,6 +77,17 @@ export default async function deleteTask({ user_id, task_id, deleted_by_bot_id }
         await BunSQLite.sql({ sql: `DELETE FROM tasks WHERE id IN (${marks})`, values: child_ids });
     }
 
+    /**
+     * A task's chat threads stay, detached: they are conversations of their
+     * own by then, and the messages are the user's.
+     */
+    const thread_task_ids = [Number(task.id), ...child_ids];
+
+    await BunSQLite.sql({
+        sql: `UPDATE bot_sessions SET task_id = NULL, updated_at = ? WHERE task_id IN (${thread_task_ids.map(() => "?").join(", ")})`,
+        values: [Date.now(), ...thread_task_ids],
+    });
+
     const uploads = links.filter((link) => !link.bot_file_id).map((link) => Number(link.media_id));
 
     if (uploads.length) {

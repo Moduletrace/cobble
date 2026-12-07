@@ -32,6 +32,7 @@ import {
     PlanPausedNote,
     PlanModeNote,
     OpenTasksNote,
+    TaskThreadNote,
 } from "@/src/data/harness-prompts";
 import grabBotRunPowers from "@/src/functions/backend/db/bot-types/grab-bot-run-powers";
 import grabTasks from "@/src/functions/backend/db/tasks/grab-tasks";
@@ -57,6 +58,7 @@ import createConnectorRequest from "@/src/functions/backend/db/connectors/create
 import connectRef from "@/src/utils/connect-ref";
 import openBotExtensions from "@/src/harness/tools/extensions/open-bot-extensions";
 import isHiddenSession from "@/src/functions/backend/db/bot-sessions/is-hidden-session";
+import grabSessionTask from "@/src/functions/backend/db/tasks/grab-session-task";
 import grabSessionAskId from "@/src/functions/backend/db/bot-sessions/grab-session-ask-id";
 import grabOpenAskBySession from "@/src/functions/backend/db/asks/grab-open-ask-by-session";
 import grabEndedAskBySession from "@/src/functions/backend/db/asks/grab-ended-ask-by-session";
@@ -298,6 +300,10 @@ export default async function runBotReply({
             ).payload?.[0]?.n,
         ) || 0;
     const session_max = await grabBotSessionMaxMessages();
+    /**
+     * A task's own chat thread: the task is the conversation's subject.
+     */
+    const thread_task = await grabSessionTask({ session_id }).catch(() => null);
     const long_session_note =
         session_messages >= Math.ceil(session_max / 2)
             ? longSessionNote({ messages: session_messages, max: session_max })
@@ -759,6 +765,7 @@ export default async function runBotReply({
                     ? ComputerFilesNote({ computer_id: computers[0]?.id || 0, dirs, can_import: true })
                     : "",
                 TasksNote,
+                thread_task ? TaskThreadNote({ task: thread_task }) : "",
                 open_tasks.length
                     ? `${OpenTasksNote({ tasks: open_tasks })}\n\n${TaskReminderNote}`
                     : "",

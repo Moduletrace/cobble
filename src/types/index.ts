@@ -133,6 +133,22 @@ export type HandOverTarget = {
     name: string;
 };
 
+/**
+ * A bot the user can chat with about a workspace-wide task, for the picker:
+ * just enough to draw its stone and name.
+ */
+export type TaskChatBot = {
+    id: number;
+    name: string;
+    kind?: string | null;
+    color?: string | null;
+    stone?: string | null;
+    hue?: string | null;
+    image_media_id?: number | null;
+    face?: BotFace;
+    role?: string | null;
+};
+
 export type CronJobWithNames = BUN_SQLITE_COBBLE_CRON_JOBS & {
     bot_name?: string | null;
     bot_kind?: string | null;
@@ -346,6 +362,10 @@ export type BotSessionListItem = BUN_SQLITE_COBBLE_BOT_SESSIONS & {
      * as a tag on the row.
      */
     routine_title?: string | null;
+    /**
+     * The tracker task the session is the chat about, when it is one.
+     */
+    task_title?: string | null;
     /**
      * The hook that runs in this session, when one does.
      */

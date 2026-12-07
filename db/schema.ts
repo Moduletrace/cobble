@@ -511,6 +511,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     dataType: "INTEGER",
                 },
                 {
+                    fieldName: "task_id",
+                    fieldDescription: `The tracker task (\`tasks\`) this session is the chat about, opened from the task's Chat button. Not a foreign key: a deleted task detaches its thread. Null: a session about no one task`,
+                    dataType: "INTEGER",
+                },
+                {
                     fieldName: "status",
                     fieldDescription: `One active session per conversation; \`ask\` for a bot's part of a crew request, \`hook\` for a hook's runs`,
                     dataType: "TEXT",
@@ -541,6 +546,10 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_bot_sessions_routine_id",
                     indexTableFields: ["routine_id"],
+                },
+                {
+                    indexName: "idx_bot_sessions_task_id",
+                    indexTableFields: ["task_id"],
                 },
                 {
                     indexName: "idx_bot_sessions_bot_id_workspace_id",

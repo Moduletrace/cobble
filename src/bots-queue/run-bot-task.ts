@@ -32,6 +32,7 @@ import {
     PlanActiveNote,
     PlanPausedNote,
     OpenTasksNote,
+    TaskThreadNote,
 } from "@/src/data/harness-prompts";
 import {
     grabContextBudgetTokens,
@@ -90,6 +91,7 @@ import grabRunScopes from "@/src/functions/backend/db/bot-files/grab-run-scopes"
 import composeJobBrief from "./compose-job-brief";
 import grabSessionCarryOver from "./grab-session-carry-over";
 import jobSessionId from "@/src/functions/backend/db/bots-queue/job-session-id";
+import grabSessionTask from "@/src/functions/backend/db/tasks/grab-session-task";
 import withTakeOverRefs from "./with-take-over-refs";
 import stripAppRecords from "@/src/utils/strip-app-records";
 import ScheduledRunFailedError from "./scheduled-run-failed-error";
@@ -176,6 +178,11 @@ export default async function runBotTask({
      * delete inside a host folder can ask its user there.
      */
     const session_id = await jobSessionId({ job });
+    /**
+     * A run started from a task's own chat thread works with that task as
+     * its subject.
+     */
+    const thread_task = await grabSessionTask({ session_id }).catch(() => null);
 
     const computer = job.computer_id
         ? await openComputerTools({
@@ -728,6 +735,7 @@ export default async function runBotTask({
             computer ? ComputerFilesNote({ computer_id: job.computer_id || 0, dirs }) : "",
             named_files_note,
             TasksNote,
+            thread_task ? TaskThreadNote({ task: thread_task }) : "",
             open_tasks.length ? OpenTasksNote({ tasks: open_tasks }) : "",
             /**
              * The plan this run sits in when it isn't a step's own work:

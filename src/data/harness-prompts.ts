@@ -823,6 +823,35 @@ Tasks are the crew's to-do list. A task belongs to one bot, on its own list or i
 - When you name a task, write its [task:ID] ref, e.g. [task:12], so the user can open it. Only tasks from list_tasks or create_task have one; a run from send_reply's work, start_task or delegate_task is not a task.`;
 
 /**
+ * Added to a run in a task's own chat thread (opened from the task's Chat
+ * button, \`bot_sessions.task_id\`): the conversation is about that task,
+ * so the bot reads it as the subject of every message here.
+ */
+export const TaskThreadNote = ({
+    task,
+}: {
+    task: {
+        id?: number | string;
+        title?: string | null;
+        status?: string | null;
+        description?: string | null;
+        blocked_reason?: string | null;
+        bot_id?: number | string | null;
+        workspace_id?: number | string | null;
+    };
+}) => {
+    const brief = (task.description || "").trim();
+    const cut = brief.length > AppData.TaskThreadBriefMaxChars;
+
+    return `# This conversation is about one task
+
+The user opened this thread from [task:${task.id}]${task.title ? ` ${task.title}` : ""} (${task.status || "open"}${task.status == "blocked" && task.blocked_reason ? `: ${task.blocked_reason}` : ""})${!task.bot_id && task.workspace_id ? ", a workspace-wide task every bot in the workspace works on" : ""}. Read every message here as being about that task unless the user plainly moves on.
+
+${brief ? `Its brief, as the app has it${cut ? " (cut: read the rest with list_tasks and task_id)" : ""}:\n\n${cut ? `${brief.slice(0, AppData.TaskThreadBriefMaxChars)}...` : brief}\n\n` : ""}- Read its notes and files with list_tasks and task_id before you answer about its progress, and keep it true with update_task as the work here moves it. That this thread is about it starts no work: the request still comes from the user.
+- If update_task refuses it, the task has moved on (handed to another bot, or deleted): say so instead of acting as if it were still yours.`;
+};
+
+/**
  * Added to every run: the bot's open tasks as the app reads them, so it
  * works against the list instead of remembering to look it up. Paused ones
  * are left out: the user parked them, and the run needn't push them.

@@ -53,7 +53,8 @@ export default async function grabBotSessions({
     sql += `    (SELECT COUNT(*) FROM bot_messages m WHERE m.session_id = s.id) AS message_count,\n`;
     sql += `    (SELECT m.text FROM bot_messages m WHERE m.session_id = s.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_text,\n`;
     sql += `    (SELECT c.title FROM cron_jobs c WHERE c.id = s.routine_id) AS routine_title,\n`;
-    sql += `    (SELECT h.title FROM bot_hooks h WHERE h.id = s.hook_id) AS hook_title\n`;
+    sql += `    (SELECT h.title FROM bot_hooks h WHERE h.id = s.hook_id) AS hook_title,\n`;
+    sql += `    (SELECT t.title FROM tasks t WHERE t.id = s.task_id) AS task_title\n`;
     sql += `FROM bot_sessions s\n`;
     sql += `WHERE s.user_id = ? AND s.bot_id = ? AND s.workspace_id IS ?\n`;
 

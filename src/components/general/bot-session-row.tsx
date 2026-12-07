@@ -27,8 +27,8 @@ type Props = {
 };
 
 /**
- * One session in the sessions modal: its title (tagged Routine or Hook
- * when one owns it), the summary or last message, how long and how
+ * One session in the sessions modal: its title (tagged Routine, Hook or
+ * Task when one owns it), the summary or last message, how long and how
  * recent. The one on screen is Current (greyed out); any other opens on
  * click (reopening a closed one, going back to the active one).
  */
@@ -39,7 +39,9 @@ export default function BotSessionRow({ session, loading, disabled, onOpen, onDe
         ? { title: `A routine's thread: ${session.routine_title}`, label: "Routine" }
         : session.hook_title
           ? { title: `A hook's thread: ${session.hook_title}`, label: "Hook" }
-          : null;
+          : session.task_title
+            ? { title: `A task's thread: ${session.task_title}`, label: "Task" }
+            : null;
 
     return (
         <Row className="w-full flex-nowrap items-center gap-1">

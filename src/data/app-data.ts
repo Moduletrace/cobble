@@ -580,6 +580,12 @@ export const AppData = {
     TaskMaxPerScope: 200,
     TaskMediaMaxPerTask: 20,
     /**
+     * How much of a task's brief goes into the prompt of a reply in the
+     * task's own chat thread (`TaskThreadNote`); the rest is one
+     * `list_tasks` with `task_id` away.
+     */
+    TaskThreadBriefMaxChars: 2000,
+    /**
      * Parts one workspace-wide task can be split into, so a crew that keeps
      * splitting never turns one task into a hundred. A part can't be split
      * again, so this is the whole tree.
