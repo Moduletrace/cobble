@@ -12,7 +12,9 @@ type Props = {
     task_id: number;
     /**
      * Its title, when the page already has it (a message's linked tasks):
-     * shown at once instead of "Task <id>".
+     * shown at once instead of "Task <id>". A chip given none (a task named
+     * in a message's text) keeps reading "Task <id>" for good, and the
+     * title it reads when opened only goes on its hover title.
      */
     title?: string;
     /**
@@ -33,7 +35,7 @@ export default function TaskRefChip({ task_id, title: initial_title, status: ini
     const [title, setTitle] = useState<string | undefined>(initial_title || undefined);
     const [status, setStatus] = useState<string | undefined>(initial_status || undefined);
     const [deleted, setDeleted] = useState(false);
-    const label = title ? `#${task_id} ${title}` : `Task ${task_id}`;
+    const label = initial_title && title ? `#${task_id} ${title}` : `Task ${task_id}`;
     const status_title = status ? TaskStatuses.find((it) => it.value == status)?.title : undefined;
 
     return (
@@ -41,7 +43,7 @@ export default function TaskRefChip({ task_id, title: initial_title, status: ini
             <Button
                 type="button"
                 variant="ghost"
-                title={deleted ? "This task was deleted" : "Open the task"}
+                title={deleted ? "This task was deleted" : title || "Open the task"}
                 disabled={deleted}
                 onClick={() => setOpen(true)}
                 className={twMerge(
