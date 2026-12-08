@@ -7,7 +7,7 @@ type Params = {
 
 /**
  * Ties a run's trace to the message it ended in, so its Details modal can
- * show what the run did under its debug logs tab. Best effort: a run that
+ * show what the run did from its calls (and copy as its debug logs). Best effort: a run that
  * kept no trace, or one whose entries the prune already took, has nothing
  * to update and isn't an error.
  */

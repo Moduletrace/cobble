@@ -139,7 +139,7 @@ export default async function completeBotJob({
 
         /**
          * What the run did goes with the message it ended in, for its
-         * Details modal's debug logs tab.
+         * Details modal (each call's turn).
          */
         await attachJobTracesToMessage({ job_id: job.id, message_id: inserted.id });
 

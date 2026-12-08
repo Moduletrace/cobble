@@ -4,20 +4,19 @@ import Modal from "@moduletrace/twui/elements/Modal";
 import H2 from "@moduletrace/twui/layout/H2";
 import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
-import Spacer from "@moduletrace/twui/layout/Spacer";
 import Stack from "@moduletrace/twui/layout/Stack";
 import { Info } from "lucide-react";
 import useMessageDetails from "../(hooks)/use-message-details";
+import useMessageTrace from "../(hooks)/use-message-trace";
 import CopyMessageDetailsButton from "./copy-message-details-button";
 import MessageActionButton from "./message-action-button";
 import MessageDetailsBody from "./message-details-body";
-import MessageDetailsTabButton from "./message-details-tab-button";
 
 /**
- * Only the modal's second tab needs the logs, and only once it's opened, so
- * it loads as its own chunk rather than with the conversation.
+ * The copy of the debug logs carries their markdown writer, so it loads as
+ * its own chunk once a run's logs are there to copy.
  */
-const MessageDebugLogs = lazy(() => import("./message-debug-logs"));
+const CopyDebugLogsButton = lazy(() => import("./copy-debug-logs-button"));
 
 type Props = {
     message_id: number;
@@ -29,16 +28,17 @@ type Props = {
 };
 
 /**
- * The info button under a bot message, and the modal it opens: which provider and model generated it, the run
- * behind it, what its tools did, and every model call with its tokens and
- * cost - then, under "Debug logs", what the run did step by step (its
- * turns and what it reasoned, every tool call with its arguments and
- * answer), which is read only when that tab is opened.
+ * The info button under a bot message, and the modal it opens: which
+ * provider and model generated it, the run behind it, what its tools did,
+ * and every model call with its tokens and cost, each call opening what its
+ * turn did step by step (what it reasoned, every tool call with its
+ * arguments and answer). The run's trace is read with the details, and
+ * copies whole as the debug logs.
  */
 export default function MessageDetailsModal({ message_id, tool_log }: Props) {
     const [open, set_open] = useState(false);
-    const [tab, set_tab] = useState<"details" | "debug">("details");
     const { details, loading, error } = useMessageDetails({ message_id, enabled: open });
+    const trace = useMessageTrace({ message_id, enabled: open });
 
     return (
         <Modal
@@ -55,47 +55,34 @@ export default function MessageDetailsModal({ message_id, tool_log }: Props) {
             <Stack className="w-full gap-1! items-stretch">
                 <H2 className="text-lg! leading-6! tracking-normal! font-bold text-ink">Message details</H2>
                 <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                    How this answer was generated: the provider and model behind it, the settings they were called with,
-                    what it spent, and what its run did step by step.
+                    How this answer was generated: the provider and model behind it, the settings they were called with
+                    and what it spent. Open a call to see what its turn did step by step.
                 </Span>
             </Stack>
 
-            <Row className="mt-4 w-full gap-2! flex-nowrap items-center">
-                <Row className="gap-0.5! p-0.5 flex-nowrap items-center rounded-default border border-solid border-hairline">
-                    <MessageDetailsTabButton
-                        label="Details"
-                        selected={tab == "details"}
-                        onSelect={() => set_tab("details")}
-                    />
-                    <MessageDetailsTabButton
-                        label="Debug logs"
-                        selected={tab == "debug"}
-                        onSelect={() => set_tab("debug")}
-                    />
-                </Row>
-                <Spacer />
+            <Row className="mt-4 w-full gap-1! flex-nowrap items-center justify-end">
+                {trace.jobs?.length ? (
+                    <Suspense fallback={null}>
+                        <CopyDebugLogsButton message_id={message_id} jobs={trace.jobs} />
+                    </Suspense>
+                ) : null}
+                <CopyMessageDetailsButton message_id={message_id} />
             </Row>
 
             <Divider className="mt-3 w-full border-hairline dark:border-hairline" />
 
             <Stack className="mt-3 max-h-[60vh] w-full gap-0! items-stretch overflow-y-auto">
-                {tab == "details" ? (
-                    <Stack className="w-full gap-3! items-stretch">
-                        <Row className="w-full flex-nowrap items-center justify-end">
-                            <CopyMessageDetailsButton message_id={message_id} />
-                        </Row>
-                        {details ? (
-                            <MessageDetailsBody details={details} tool_log={tool_log} />
-                        ) : (
-                            <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                                {loading || !error ? "Loading details..." : error}
-                            </Span>
-                        )}
-                    </Stack>
+                {details ? (
+                    <MessageDetailsBody
+                        details={details}
+                        tool_log={tool_log}
+                        jobs={trace.jobs}
+                        trace_loading={trace.loading}
+                    />
                 ) : (
-                    <Suspense fallback={null}>
-                        <MessageDebugLogs message_id={message_id} />
-                    </Suspense>
+                    <Span className="text-[13px] leading-[18px] text-ink-secondary">
+                        {loading || !error ? "Loading details..." : error}
+                    </Span>
                 )}
             </Stack>
         </Modal>

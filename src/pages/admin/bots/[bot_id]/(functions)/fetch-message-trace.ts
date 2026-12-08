@@ -7,10 +7,10 @@ type Params = {
 };
 
 /**
- * What the run behind one message did, in detail: the debug logs tab of
- * its Details modal. Read when that tab is opened rather than with the
+ * What the run behind one message did, in detail, for its Details modal:
+ * each call's turn and Copy debug logs. A request of its own beside the
  * details, since a long run's tool answers are the biggest thing the modal
- * would carry.
+ * reads.
  */
 export default async function fetchMessageTrace({ message_id }: Params) {
     return await fetchApi<{ message_id: number }, APIResponseObject<BotTraceJob[]>>(

@@ -9,10 +9,10 @@ import safeErrorMessage from "@/src/utils/safe-error-message";
 import type { APIResponseObject, BunextAPIRouteHandler } from "@moduletrace/bunext/types";
 
 /**
- * What the run behind one message did, in detail: the debug logs tab of
- * that message's Details modal. Read when the tab is opened rather than
- * with the details, since a long run's tool answers are the biggest thing
- * the modal would carry. The conversation's own user reads it; a super
+ * What the run behind one message did, in detail, for that message's
+ * Details modal (each call's turn, and Copy debug logs). A read of its own
+ * beside the details, since a long run's tool answers are the biggest
+ * thing the modal reads. The conversation's own user reads it; a super
  * admin reads any.
  */
 export const handler: BunextAPIRouteHandler<APIResponseObject<BotTraceJob[]>> = async ({

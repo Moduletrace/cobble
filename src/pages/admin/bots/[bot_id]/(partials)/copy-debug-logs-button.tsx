@@ -9,13 +9,13 @@ import messageDebugLogsMarkdown from "../(utils)/message-debug-logs-markdown";
 type Props = {
     message_id: number;
     /**
-     * The runs behind the message, as the tab already read them.
+     * The runs behind the message, as the modal already read them.
      */
     jobs: BotTraceJob[];
 };
 
 /**
- * The debug logs tab's "Copy debug logs": puts the message's whole trace on
+ * The Details modal's "Copy debug logs": puts the message's whole trace on
  * the clipboard as one markdown document (`messageDebugLogsMarkdown`),
  * every step it kept included. The row shows a check for a moment, then
  * goes back.

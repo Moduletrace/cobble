@@ -8,7 +8,7 @@ type Params = {
      */
     message_id: number;
     /**
-     * The runs behind it, oldest first, as the debug logs tab reads them.
+     * The runs behind it, oldest first, as the Details modal reads them.
      */
     jobs: BotTraceJob[];
     /**

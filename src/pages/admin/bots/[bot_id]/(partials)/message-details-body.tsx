@@ -1,9 +1,11 @@
+import { lazy, Suspense, useMemo, useState } from "react";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
-import type { MessageDetails } from "@/src/types";
+import type { BotTraceJob, MessageDetails } from "@/src/types";
 import formatTokens from "@/src/utils/format-tokens";
 import relativeTime from "@/src/utils/relative-time";
 import costLabel from "@/src/utils/cost-label";
+import callTurnEntries from "../(utils)/call-turn-entries";
 import messageDetailsFacts from "../(utils)/message-details-facts";
 import MessageDetailRow from "./message-detail-row";
 import MessageDetailsCallRow from "./message-details-call-row";
@@ -12,22 +14,38 @@ import MessageDetailsHeading from "./message-details-heading";
 import MessageDetailsModelRow from "./message-details-model-row";
 import MessageToolsRollup from "./message-tools-rollup";
 
+/**
+ * A call's modal carries the trace's rows, so it loads as its own chunk the
+ * first time a call is opened rather than with the conversation.
+ */
+const MessageCallModal = lazy(() => import("./message-call-modal"));
+
 type Props = {
     details: MessageDetails;
     /**
      * The message's `tool_log`: what its run did, tool by tool.
      */
     tool_log?: string | null;
+    /**
+     * The runs behind the message as the trace read them, once it has.
+     */
+    jobs?: BotTraceJob[];
+    trace_loading: boolean;
 };
 
 /**
  * How a message was generated: the provider and model that answered and
  * what it spent, then the job that ran it, what its tools did, every model
- * it used, every call in order and every call that failed, with why.
+ * it used, every call in order (each opening what its turn did) and every
+ * call that failed, with why.
  */
-export default function MessageDetailsBody({ details, tool_log }: Props) {
+export default function MessageDetailsBody({ details, tool_log, jobs, trace_loading }: Props) {
     const { totals, models, calls, failures, failed_calls, job } = details;
     const { providers, model_names, first_at, job_kind, job_took } = messageDetailsFacts({ details });
+    const [open_call, set_open_call] = useState<number>();
+    const entries = useMemo(() => (jobs ? callTurnEntries({ calls, jobs }) : {}), [calls, jobs]);
+    const opened = open_call == undefined ? -1 : calls.findIndex((call) => call.id == open_call);
+    const opened_call = calls[opened];
 
     return (
         <Stack className="w-full gap-0! items-stretch">
@@ -82,11 +100,18 @@ export default function MessageDetailsBody({ details, tool_log }: Props) {
                 </>
             ) : null}
 
-            {calls.length > 1 ? (
+            {calls.length ? (
                 <>
                     <MessageDetailsHeading>Calls in order (tokens in / out)</MessageDetailsHeading>
                     {calls.map((call, index) => (
-                        <MessageDetailsCallRow key={call.id} call={call} index={index} first_at={first_at} />
+                        <MessageDetailsCallRow
+                            key={call.id}
+                            call={call}
+                            index={index}
+                            first_at={first_at}
+                            traced={Boolean(entries[call.id])}
+                            onOpen={() => set_open_call(call.id)}
+                        />
                     ))}
                     {totals.calls > calls.length ? (
                         <Span className="mt-1 text-[12px] leading-4 text-ink-secondary">
@@ -113,6 +138,19 @@ export default function MessageDetailsBody({ details, tool_log }: Props) {
                         </Span>
                     ) : null}
                 </>
+            ) : null}
+
+            {opened_call ? (
+                <Suspense fallback={null}>
+                    <MessageCallModal
+                        call={opened_call}
+                        index={opened}
+                        first_at={first_at}
+                        entries={entries[opened_call.id]}
+                        trace_loading={trace_loading}
+                        onClose={() => set_open_call(undefined)}
+                    />
+                </Suspense>
             ) : null}
         </Stack>
     );

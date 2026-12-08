@@ -19,7 +19,7 @@ type JobRow = {
 
 /**
  * The traces behind one bot message: what its run did, turn by turn, for
- * the debug logs tab of its Details modal. Usually one job (a reply or the
+ * its Details modal (each call's turn, and Copy debug logs). Usually one job (a reply or the
  * task run that reported back); a retried job that posted the same message
  * would list both.
  */

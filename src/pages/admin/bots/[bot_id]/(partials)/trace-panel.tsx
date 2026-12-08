@@ -31,7 +31,7 @@ const FollowSlackPx = 24;
  * strip that follows its newest line while it's scrolled to the bottom,
  * and stays where the user scrolled when it isn't. Once the run ends the
  * strip goes with the thinking row, and its log is under the response's
- * Details > Debug logs (`grabMessageTraces`).
+ * Details, each call opening its turn (`grabMessageTraces`).
  */
 export default function TracePanel({ session_id, open }: Props) {
     const { jobs, loading, error, reload } = useBotTrace({ session_id, open });

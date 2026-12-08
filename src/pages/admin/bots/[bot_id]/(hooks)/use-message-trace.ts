@@ -5,16 +5,15 @@ import fetchMessageTrace from "../(functions)/fetch-message-trace";
 type Params = {
     message_id: number;
     /**
-     * Read only once the debug logs tab is open, so the modal's first tab
-     * doesn't wait on a long run's trace.
+     * Read only once the Details modal is open.
      */
     enabled?: boolean;
 };
 
 /**
  * The trace behind one message (`api/admin/bots/message-trace`), for the
- * debug logs tab of its Details modal. Read when that tab opens, and kept
- * while the modal is open.
+ * Details modal: each call's turn and Copy debug logs. Read when the modal
+ * opens, and kept while it is open.
  */
 export default function useMessageTrace({ message_id, enabled = true }: Params) {
     const [jobs, setJobs] = useState<BotTraceJob[]>();
