@@ -169,11 +169,14 @@ export default async function generateText({
             let answer;
 
             try {
-                if (hasNativeVideo({ candidate, messages })) {
+                /**
+                 * Only a video in the latest user message is announced: the
+                 * transcript resends an old upload on every turn, and saying
+                 * it is being sent again reads as new work.
+                 */
+                if (hasNewVideo({ candidate, messages })) {
                     await Promise.resolve(
-                        on_progress?.(
-                            `Sending the video to ${candidate.model.slug}, which takes a while for a long one…`,
-                        ),
+                        on_progress?.("Sending the video to the provider..."),
                     ).catch(() => {});
                 }
 
@@ -202,9 +205,7 @@ export default async function generateText({
                 }
 
                 await Promise.resolve(
-                    on_progress?.(
-                        `That provider can't take the video, so it is being read another way for ${candidate.model.slug}…`,
-                    ),
+                    on_progress?.("That provider can't take the video, so it is being read another way..."),
                 ).catch(() => {});
 
                 answer = await chat({ read_videos: true });
@@ -264,6 +265,28 @@ function hasNativeVideo({
             message.role == "user" &&
             typeof message.content != "string" &&
             message.content.some((part) => part.type == "video"),
+    );
+}
+
+/**
+ * Whether the latest user message carries a video (freshly sent this turn,
+ * as opposed to an older upload the transcript resends every turn).
+ */
+function hasNewVideo({
+    candidate,
+    messages,
+}: {
+    candidate: HarnessCandidate;
+    messages: HarnessMessage[];
+}) {
+    if (!hasNativeVideo({ candidate, messages })) return false;
+
+    const latest = [...messages].reverse().find((message) => message.role == "user");
+
+    return (
+        !!latest &&
+        typeof latest.content != "string" &&
+        latest.content.some((part) => part.type == "video")
     );
 }
 

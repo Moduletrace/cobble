@@ -105,6 +105,29 @@ describe("generateText", () => {
         expect(progress_lines.some((line) => line.includes("can't take the video"))).toBe(true);
     });
 
+    test("the sending status is not announced for a video in older history", async () => {
+        seen = [];
+        native_video_fails = false;
+        const progress_lines: string[] = [];
+
+        const with_follow_up: HarnessMessage[] = [
+            ...messages,
+            { role: "assistant", content: "A cat crosses the yard." },
+            { role: "user", content: "And what style is it in?" },
+        ];
+
+        await generateText({
+            messages: with_follow_up,
+            candidates: [candidate],
+            read_video,
+            on_progress: async (text) => {
+                progress_lines.push(text);
+            },
+        });
+
+        expect(progress_lines.some((line) => line.includes("Sending the video"))).toBe(false);
+    });
+
     test("a video-shaped rejection with no video in the messages does not retry", async () => {
         seen = [];
         native_video_fails = true;
