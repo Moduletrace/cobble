@@ -45,7 +45,7 @@ test("renders nothing without attachments", () => {
     expect(render({})).toBe("");
 });
 
-test("numbers each of several files with the words the bot will use", () => {
+test("several files show no number captions", () => {
     const html = render({
         attachments: [
             { id: 60, name: "clip.mp4", media_type: "video", url: "/media/60" },
@@ -55,17 +55,19 @@ test("numbers each of several files with the words the bot will use", () => {
         ],
     });
 
-    expect(html).toContain("video 1 of 1, attachment 1 of 4");
-    expect(html).toContain("image 1 of 2, attachment 2 of 4");
-    expect(html).toContain("image 2 of 2, attachment 3 of 4");
-    expect(html).toContain("document 1 of 1, attachment 4 of 4");
-});
-
-test("a lone file carries no number", () => {
-    const html = render({ attachments: [attached] });
-
     expect(html).not.toContain("image 1 of");
     expect(html).not.toContain("attachment 1 of");
+});
+
+test("an image and a video share the same tile classes", () => {
+    const html = render({
+        attachments: [
+            { id: 60, name: "clip.mp4", media_type: "video", url: "/media/60" },
+            { id: 40, name: "ceo.png", media_type: "image", url: "/media/40", thumbnail_url: "/media/40/thumbnail" },
+        ],
+    });
+
+    expect(html.match(/h-48 w-64/g)?.length).toBe(2);
 });
 
 test("with the conversation's gallery provided it still shows its thumbnails", () => {
