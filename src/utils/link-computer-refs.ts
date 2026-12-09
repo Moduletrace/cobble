@@ -33,6 +33,13 @@ export const WorkspaceRefHrefPrefix = "#workspace-";
 export const FileRefHrefPrefix = "#file-";
 
 /**
+ * The link target a media ref (`[media:12]`, a file attached to a message)
+ * becomes, e.g. `#media-12`. The chat renders it as the attached file's
+ * chip.
+ */
+export const MediaRefHrefPrefix = "#media-";
+
+/**
  * The link target a folder ref (`folderRef`) becomes, e.g.
  * `#folder-computer%3A3%3Aseo%2Fraw`. The chat renders it as a chip that
  * opens that folder in the files browser.
@@ -82,7 +89,7 @@ export const ConnectRefHrefPrefix = "#connect-";
  * The kinds of ref a message can carry, as written before the colon.
  */
 const RefKinds =
-    "computer|take-over|bot|workspace|proposal|hook-proposal|infra-proposal|secret|secret-request|question|suggestion|plan|graphic|room|task|setting|file|folder|connect";
+    "computer|take-over|bot|workspace|media|proposal|hook-proposal|infra-proposal|secret|secret-request|question|suggestion|plan|graphic|room|task|setting|file|folder|connect";
 
 /**
  * A code span holding nothing but one ref (`` `[file:12]` ``): bots often

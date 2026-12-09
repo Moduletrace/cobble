@@ -170,6 +170,52 @@ describe("botMessagesToHarness with files", () => {
 });
 
 describe("botMessagesToHarness with mentions", () => {
+    test("names a file a user message points at with a [media:] pill", () => {
+        const files = [
+            { id: 81, name: "ceo.png", media_type: "image" as const, url: "/media/81" },
+            { id: 82, name: "director.png", media_type: "image" as const, url: "/media/82" },
+            { id: 83, name: "onboarding.md", media_type: "document" as const, url: "/media/83" },
+        ];
+
+        expect(
+            botMessagesToHarness({
+                messages: [
+                    {
+                        id: 1,
+                        author: "user",
+                        text: "[media:82] is the director, [media:83] the onboarding note.",
+                        attachments: files,
+                    },
+                ],
+            }),
+        ).toEqual([
+            {
+                role: "user",
+                content:
+                    '[media:82] is the director, [media:83] the onboarding note.\n\n[Mentions: [media:82] is image 2 of 2, attachment 2 of 3: "director.png"; [media:83] is document 1 of 1, attachment 3 of 3: "onboarding.md"]\n\n[Attached earlier: image 1 of 2, attachment 1 of 3: "ceo.png", media id 81, image 2 of 2, attachment 2 of 3: "director.png", media id 82, document 1 of 1, attachment 3 of 3: "onboarding.md", media id 83]',
+            },
+        ]);
+    });
+
+    test("a forged [media:] id never resolves to another message's file", () => {
+        const files = [{ id: 81, name: "ceo.png", media_type: "image" as const, url: "/media/81" }];
+
+        expect(
+            botMessagesToHarness({
+                messages: [
+                    { id: 1, author: "user", text: "here", attachments: files },
+                    { id: 2, author: "user", text: "and [media:81] too? plus [media:999]", attachments: [] },
+                ],
+            }),
+        ).toEqual([
+            {
+                role: "user",
+                content:
+                    'here\n\n[Attached earlier: "ceo.png", media id 81]\n\nand [media:81] too? plus [media:999]',
+            },
+        ]);
+    });
+
     test("names the bots and workspaces a user message mentions", () => {
         expect(
             botMessagesToHarness({

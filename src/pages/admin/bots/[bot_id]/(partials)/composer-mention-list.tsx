@@ -16,14 +16,14 @@ export default function ComposerMentionList({ menu }: Props) {
     return (
         <Stack
             role="listbox"
-            aria-label={menu.char == "#" ? "Workspaces" : "Bots"}
+            aria-label={menu.char == "#" ? "Workspaces" : "Bots and attachments"}
             className="w-full max-w-container mx-auto gap-0.5! items-stretch px-3 md:px-6 pt-3"
         >
             <Stack className="gap-0.5! items-stretch p-1 rounded-default border border-solid border-hairline bg-surface shadow-popover">
                 {menu.items.length ? (
                     menu.items.map((item, index) => (
                         <ComposerMentionOption
-                            key={item.id}
+                            key={`${item.kind}:${item.id}`}
                             item={item}
                             active={index == menu.index}
                             onPick={menu.select}
@@ -31,7 +31,7 @@ export default function ComposerMentionList({ menu }: Props) {
                     ))
                 ) : (
                     <Span className="px-2 py-1.5 text-xs leading-4 text-ink-secondary">
-                        {menu.char == "#" ? "No workspace by that name" : "No bot by that name"}
+                        {menu.char == "#" ? "No workspace by that name" : "No bot or attached file by that name"}
                     </Span>
                 )}
             </Stack>

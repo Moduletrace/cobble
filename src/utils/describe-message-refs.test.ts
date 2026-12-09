@@ -11,7 +11,15 @@ describe("messageRefIds", () => {
     test("collects each bot and workspace once, links aside", () => {
         expect(
             messageRefIds({ texts: ["[bot:3] and [bot:3]", "[workspace:2] [bot:9](https://x.y)"] }),
-        ).toEqual({ bot_ids: [3], workspace_ids: [2] });
+        ).toEqual({ bot_ids: [3], workspace_ids: [2], media_ids: [] });
+    });
+
+    test("collects attached files once, links aside", () => {
+        expect(messageRefIds({ texts: ["[media:7] and [media:7]", "[media:9](https://x.y)"] })).toEqual({
+            bot_ids: [],
+            workspace_ids: [],
+            media_ids: [7],
+        });
     });
 });
 

@@ -7,20 +7,26 @@ import type { BotFace } from "@/src/dict/bot-dict";
 import botStoneProps from "@/src/utils/bot-stone-props";
 import { CrewBotsContext } from "../(data)/crew-bots-context";
 import { CrewWorkspacesContext } from "../(data)/crew-workspaces-context";
+import AttachmentIcon from "./attachment-icon";
 
 /**
- * A bot or workspace mentioned in the composer, shown like the chips in
- * the thread (`BotRefChip`, `WorkspaceRefChip`) but not a link. One the
- * user can't see any more keeps its ref's words.
+ * A bot, workspace or attached file mentioned in the composer, shown like
+ * the chips in the thread (`BotRefChip`, `WorkspaceRefChip`) but not a
+ * link. One the user can't see any more keeps its ref's words.
  */
 export default function ComposerMentionChip({ node, selected }: ReactNodeViewProps) {
     const bots = useContext(CrewBotsContext);
     const workspaces = useContext(CrewWorkspacesContext);
     const id = Number(node.attrs.id);
-    const is_workspace = node.attrs.mentionSuggestionChar == "#";
-    const bot = is_workspace ? undefined : bots.find((b) => b.id == id);
+    const is_media = node.attrs.mentionKind == "media";
+    const is_workspace = node.attrs.mentionSuggestionChar == "#" && !is_media;
+    const bot = is_workspace || is_media ? undefined : bots.find((b) => b.id == id);
     const workspace = is_workspace ? workspaces.find((w) => w.id == id) : undefined;
-    const name = bot?.name || workspace?.name || node.attrs.label || `${is_workspace ? "workspace" : "bot"} ${id}`;
+    const name =
+        bot?.name ||
+        workspace?.name ||
+        node.attrs.label ||
+        `${is_media ? "media" : is_workspace ? "workspace" : "bot"} ${id}`;
 
     return (
         <NodeViewWrapper
@@ -38,6 +44,7 @@ export default function ComposerMentionChip({ node, selected }: ReactNodeViewPro
                 />
             ) : null}
             {workspace ? <WorkspaceAvatar image_media_id={workspace.image_media_id} size="xs" /> : null}
+            {is_media ? <AttachmentIcon media_type={node.attrs.media_type} size={14} /> : null}
             <Span>{name}</Span>
         </NodeViewWrapper>
     );

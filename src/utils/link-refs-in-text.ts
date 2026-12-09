@@ -10,6 +10,7 @@ import {
     ComputerRefHrefPrefix,
     ConnectRefHrefPrefix,
     FileRefHrefPrefix,
+    MediaRefHrefPrefix,
     FolderRefHrefPrefix,
     HookProposalRefHrefPrefix,
     InfraProposalRefHrefPrefix,
@@ -88,6 +89,7 @@ export default function linkRefsInText({ text }: { text: string }) {
             `[setting ${section}](${GeneralSettingsRefHrefPrefix}${section}${field ? `:${field}` : ""})`,
         )
         .replace(/\[file:(\d+)\](?!\()/g, (_, id: string) => `[file ${id}](${FileRefHrefPrefix}${id})`)
+        .replace(/\[media:(\d+)\](?!\()/g, (_, id: string) => `[media ${id}](${MediaRefHrefPrefix}${id})`)
         .replace(/\[folder:([a-z]+):(\d+):([^\]\n]+)\](?!\()/g, (_, volume: string, owner: string, path: string) =>
             `[${path}](${FolderRefHrefPrefix}${encodeURIComponent(`${volume}:${owner}:${path}`)})`,
         )

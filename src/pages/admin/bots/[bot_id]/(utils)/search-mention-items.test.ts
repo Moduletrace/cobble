@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { BotWithLastMessage, WorkspaceWithActivity } from "@/src/types";
+import type { BotMessageAttachment, BotWithLastMessage, WorkspaceWithActivity } from "@/src/types";
 import searchMentionItems from "./search-mention-items";
 
 const bots = [
@@ -28,5 +28,56 @@ describe("searchMentionItems", () => {
         const items = searchMentionItems({ kind: "workspace", query: "launch", bots, workspaces });
 
         expect(items.map((item) => item.label)).toEqual(["Launch"]);
+    });
+
+    test("offers attached files beside bots under @, files first", () => {
+        const attachments = [
+            { id: 81, name: "ceo.png", media_type: "image" },
+            { id: 82, name: "director.png", media_type: "image" },
+            { id: 83, name: "onboarding.md", media_type: "document" },
+        ] as BotMessageAttachment[];
+
+        const items = searchMentionItems({ kind: "bot", query: "", bots, workspaces, attachments });
+
+        expect(items.slice(0, 3).map((item) => [item.kind, item.id])).toEqual([
+            ["media", 81],
+            ["media", 82],
+            ["media", 83],
+        ]);
+        expect(items[1]!.number_label).toBe("image 2 of 2, attachment 2 of 3");
+        expect(items[0]!.search).toContain("image 1 of 2");
+    });
+
+    test("keeps the bots beside the files when both fill the menu", () => {
+        const attachments = [81, 82, 83, 84, 85, 86].map((id) => ({
+            id,
+            name: `file-${id}.png`,
+            media_type: "image",
+        })) as BotMessageAttachment[];
+
+        const items = searchMentionItems({ kind: "bot", query: "", bots, workspaces, attachments });
+
+        expect(items.map((item) => item.kind)).toEqual([
+            "media",
+            "media",
+            "media",
+            "media",
+            "media",
+            "media",
+            "bot",
+            "bot",
+            "bot",
+        ]);
+    });
+
+    test("finds an attached file by kind and number, not only its name", () => {
+        const attachments = [
+            { id: 81, name: "ceo.png", media_type: "image" },
+            { id: 82, name: "director.png", media_type: "image" },
+        ] as BotMessageAttachment[];
+
+        const by_number = searchMentionItems({ kind: "bot", query: "image 2", bots, workspaces, attachments });
+
+        expect(by_number.map((item) => item.id)).toEqual([82]);
     });
 });

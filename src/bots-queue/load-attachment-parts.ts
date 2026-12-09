@@ -31,21 +31,38 @@ export default async function loadAttachmentParts({ messages }: Params) {
     for (const [message_id, files] of media) {
         parts.set(
             message_id,
-            (await Promise.all(files.map((file) => fileToParts({ file })))).flat(),
+            (
+                await Promise.all(files.map((file, index) => fileToParts({ file, files, index })))
+            ).flat(),
         );
     }
 
     return parts;
 }
 
-async function fileToParts({ file }: { file: MessageMediaRow }): Promise<HarnessContentPart[]> {
+async function fileToParts({
+    file,
+    files,
+    index,
+}: {
+    file: MessageMediaRow;
+    files: MessageMediaRow[];
+    index: number;
+}): Promise<HarnessContentPart[]> {
     const name = file.title || `file ${file.id}`;
     /**
-     * The upload's own id, so a bot can name it back to a tool
-     * (`set_picture` and `update_workspace` take one) instead of guessing
-     * which file the user means.
+     * Its numbered place among the message's files, the same words the
+     * user sees on the file, and its own id, so a bot can name it back to
+     * a tool (`set_picture` and `update_workspace` take one) instead of
+     * guessing which file the user means.
      */
-    const label = describeAttachment({ name, id: file.id! });
+    const label = describeAttachment({ name, id: file.id!, items: files, index, media_type: file.media_type });
+    /**
+     * A numbered label already names its kind (`image 2 of 3: ...`), so the
+     * heading adds no kind word of its own; a lone file's label has none to
+     * give, and keeps the word as before.
+     */
+    const headed = (kind: string) => (files.length > 1 ? label : `${kind} ${label}`);
 
     if (file.media_type == "document") {
         /**
@@ -61,7 +78,7 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
         )?.trim();
 
         if (!text) {
-            return [{ type: "text", text: `[Attached file ${label}: its text couldn't be read.]` }];
+            return [{ type: "text", text: `[Attached ${headed("file")}: its text couldn't be read.]` }];
         }
 
         const cut = text.length > AppData.BotAttachmentMaxTextChars;
@@ -69,7 +86,7 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
         return [
             {
                 type: "text",
-                text: `Attached file ${label}:\n\n${text.slice(0, AppData.BotAttachmentMaxTextChars)}${cut ? `\n\n[The rest of "${name}" was cut: it's ${text.length} characters long.]` : ""}`,
+                text: `Attached ${headed("file")}:\n\n${text.slice(0, AppData.BotAttachmentMaxTextChars)}${cut ? `\n\n[The rest of "${name}" was cut: it's ${text.length} characters long.]` : ""}`,
             },
         ];
     }
@@ -78,7 +95,7 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
     const disk = absolute ? Bun.file(absolute) : null;
 
     if (!disk || !(await disk.exists())) {
-        return [{ type: "text", text: `[Attached file ${label} is missing on the server.]` }];
+        return [{ type: "text", text: `[Attached ${headed("file")} is missing on the server.]` }];
     }
 
     const base64 = Buffer.from(await disk.arrayBuffer()).toString("base64");
@@ -90,7 +107,7 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
         const subtype = (file.mime_type || "").replace(/^image\//i, "").toLowerCase() || "jpeg";
 
         return [
-            { type: "text", text: `[Attached image ${label}]` },
+            { type: "text", text: `[Attached ${headed("image")}]` },
             { type: "image", url: `data:image/${subtype};base64,${base64}`, name },
         ];
     }
@@ -103,7 +120,7 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
         const subtype = (file.mime_type || "").replace(/^video\//i, "").toLowerCase() || "mp4";
 
         return [
-            { type: "text", text: `[Attached video ${label}]` },
+            { type: "text", text: `[Attached ${headed("video")}]` },
             {
                 type: "video",
                 url: `data:video/${subtype == "mov" ? "quicktime" : subtype};base64,${base64}`,
@@ -113,7 +130,7 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
     }
 
     return [
-        { type: "text", text: `[Attached audio ${label}]` },
+        { type: "text", text: `[Attached ${headed("audio")}]` },
         { type: "audio", data: base64, format: file.mime_type || "mp3", name },
     ];
 }

@@ -171,6 +171,10 @@ export default function Composer({
     const [error, setError] = useState<string>();
     const files = useComposerAttachments({ bot_id: bot.id, workspace_id, max_bytes: max_attachment_bytes });
     const online = useOnlineStatus();
+    /** The ready files (those that will be sent), for the `@` menu. */
+    const ready_attachments = files.pending.flatMap((item) =>
+        item.status == "ready" && item.attachment ? [item.attachment] : [],
+    );
     const bots = useContext(CrewBotsContext);
     const workspaces = useContext(CrewWorkspacesContext);
     const { pageProps } = useContext(AppContext);
@@ -220,6 +224,7 @@ export default function Composer({
         placeholder: `Message ${bot.name}`,
         bots,
         workspaces,
+        attachments: ready_attachments,
         onChange: ({ markdown }) => {
             history.reset();
             setText(markdown);
@@ -666,7 +671,15 @@ export default function Composer({
         >
             <ComposerAttachments
                 pending={files.pending}
-                onRemove={files.remove}
+                onRemove={({ key }) => {
+                    const item = files.pending.find((pending) => pending.key == key);
+
+                    if (item?.attachment) {
+                        input.detachMediaMention({ id: item.attachment.id, label: item.name });
+                    }
+
+                    files.remove({ key });
+                }}
             />
             <Stack className="shrink-0 gap-0! items-stretch border-0 border-t border-solid border-hairline">
                 {reply_to && onCancelReply ? (

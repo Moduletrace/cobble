@@ -4,6 +4,7 @@ import {
     BotRefHrefPrefix,
     ComputerRefHrefPrefix,
     FileRefHrefPrefix,
+    MediaRefHrefPrefix,
     HookProposalRefHrefPrefix,
     InfraProposalRefHrefPrefix,
     ProposalRefHrefPrefix,
@@ -28,6 +29,7 @@ import BotRefChip from "../(partials)/bot-ref-chip";
 import ConnectRefCard from "../(partials)/connect-ref-card";
 import ComputerRefChip from "../(partials)/computer-ref-chip";
 import FileRefChip from "../(partials)/file-ref-chip";
+import MediaRefChip from "../(partials)/media-ref-chip";
 import FolderRefChip from "../(partials)/folder-ref-chip";
 import GraphicRefCard from "../(partials)/graphic-ref-card";
 import HookProposalRefCard from "../(partials)/hook-proposal-ref-card";
@@ -89,6 +91,12 @@ export default function refChipForHref({ href }: { href?: string }): ReactNode |
         const file_id = Number(href.slice(FileRefHrefPrefix.length));
 
         if (file_id) return <FileRefChip file_id={file_id} />;
+    }
+
+    if (href?.startsWith(MediaRefHrefPrefix)) {
+        const media_id = Number(href.slice(MediaRefHrefPrefix.length));
+
+        if (media_id) return <MediaRefChip media_id={media_id} />;
     }
 
     if (href?.startsWith(ProposalRefHrefPrefix)) {

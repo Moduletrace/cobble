@@ -92,6 +92,15 @@ describe("linkComputerRefs", () => {
             }),
         ).toBe("Added to [workspace 2](#workspace-2). Not [workspace:x] or [workspace:3](https://example.com).");
     });
+
+    test("links a file attached to the message ([media:])", () => {
+        expect(linkComputerRefs({ text: "The CEO in `[media:81]` here." })).toBe(
+            "The CEO in [media 81](#media-81) here.",
+        );
+        expect(linkComputerRefs({ text: "Not [media:x] or [media:81](https://example.com)." })).toBe(
+            "Not [media:x] or [media:81](https://example.com).",
+        );
+    });
 });
 
 describe("linkComputerRefs and code", () => {

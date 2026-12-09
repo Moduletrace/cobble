@@ -2387,6 +2387,8 @@ export type EnvsOverviewPayload = {
  */
 export type PublicBotFile = {
     id: number;
+    /** The media row behind it, so an attachment (`[media:]`) can name it. */
+    media_id?: number;
     name: string;
     path: string;
     size: number;

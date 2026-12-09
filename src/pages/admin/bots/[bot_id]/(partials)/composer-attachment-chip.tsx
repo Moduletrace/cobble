@@ -9,6 +9,11 @@ import ComposerAttachmentPreview from "./composer-attachment-preview";
 
 type Props = Omit<PendingAttachment, "key"> & {
     onRemove: () => void;
+    /**
+     * The words the bot will use for this file (`image 2 of 3`), or nothing
+     * when it is the only file, so no number is shown.
+     */
+    number_label?: string;
 };
 
 /**
@@ -22,6 +27,7 @@ export default function ComposerAttachmentChip({
     attachment,
     error,
     preview_url,
+    number_label,
     onRemove,
 }: Props) {
     const image_src =
@@ -32,8 +38,8 @@ export default function ComposerAttachmentChip({
 
     return (
         <Row
-            title={status == "failed" ? `${name}: ${error}` : name}
-            className={`max-w-56 gap-2! flex-nowrap items-center rounded-default-lg border border-solid bg-surface pl-3 pr-1 py-1 text-[13px] leading-[18px] ${status == "failed" ? "border-ink text-ink-secondary line-through" : "border-hairline text-ink"}`}
+            title={number_label ? `${number_label}: ${name}` : name}
+            className={`max-w-full gap-2! flex-nowrap items-center rounded-default-lg border border-solid bg-surface pl-3 pr-2 py-1 text-[13px] leading-[18px] ${status == "failed" ? "border-ink text-ink-secondary line-through" : "border-hairline text-ink"}`}
         >
             {status == "uploading" ? (
                 <Loading size="smaller" />
@@ -42,14 +48,19 @@ export default function ComposerAttachmentChip({
             ) : (
                 <AttachmentIcon media_type={attachment?.media_type} />
             )}
-            <Span className="truncate">{name}</Span>
+            {/* {number_label ? (
+                <Span className="min-w-0 truncate rounded-default bg-sunken px-1.5 py-px text-[11px] leading-[14px] text-ink-secondary">
+                    {number_label}
+                </Span>
+            ) : null} */}
+            <Span className="min-w-0 max-w-44 truncate">{name}</Span>
             <Button
                 title={`Remove ${name}`}
                 type="button"
                 variant="ghost"
                 color="gray"
                 size="small"
-                className="shrink-0 p-1!"
+                className="shrink-0 ms-1 p-1!"
                 onClick={onRemove}
             >
                 <X size={14} aria-hidden />

@@ -3,7 +3,7 @@ import { BotMessageReactions } from "@/src/dict/bot-dict";
 import describeToolUses from "@/src/harness/text/describe-tool-uses";
 import type { HarnessContentPart, HarnessMessage, HarnessToolUse } from "@/src/harness/types";
 import type { BotMessageReaction, BotMessageWithAttachments } from "@/src/types";
-import describeMessageRefs, { type MessageRefNames } from "@/src/utils/describe-message-refs";
+import describeMessageRefs, { messageMediaNames, type MessageRefNames } from "@/src/utils/describe-message-refs";
 import { AppRecordPrefix } from "@/src/utils/strip-app-records";
 import stripCardRefs from "@/src/utils/strip-card-refs";
 import describeAttachment from "./describe-attachment";
@@ -115,7 +115,23 @@ function messageParts({
      * bot's history here; the message the user reads keeps them.
      */
     const said = role == "assistant" && own ? stripCardRefs({ text: own }) : own;
-    const mentions = role == "user" && refs && own ? describeMessageRefs({ text: own, names: refs }) : "";
+    /**
+     * A `[media:]` pill resolves only against this message's own files, so
+     * a forged or carried-over id stays unnamed; bots and workspaces come
+     * from the shared `refs` (`grabMessageRefNames`).
+     */
+    const media_names = messageMediaNames({ attachments: message.attachments });
+    const mentions =
+        role == "user" && (refs || media_names.size) && own
+            ? describeMessageRefs({
+                  text: own,
+                  names: {
+                      bots: refs?.bots || new Map(),
+                      workspaces: refs?.workspaces || new Map(),
+                      media: media_names,
+                  },
+              })
+            : "";
     const text = replyContext({ message, text: mentions ? `${said}\n\n${mentions}` : said });
     const content: HarnessContentPart[] = text ? [{ type: "text", text }] : [];
 
@@ -137,7 +153,17 @@ function messageParts({
         ...content,
         {
             type: "text",
-            text: `[Attached earlier: ${message.attachments.map((file) => describeAttachment({ name: file.name, id: file.id })).join(", ")}]`,
+            text: `[Attached earlier: ${message.attachments
+                .map((file, index) =>
+                    describeAttachment({
+                        name: file.name,
+                        id: file.id,
+                        items: message.attachments,
+                        index,
+                        media_type: file.media_type,
+                    }),
+                )
+                .join(", ")}]`,
         },
     ];
 }

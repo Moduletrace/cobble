@@ -16,6 +16,11 @@ type Params = {
      */
     file_id?: number | string | null;
     /**
+     * Or the chat attachment it was copied from (`bot_files.media_id`): a
+     * `[media:]` pill names that, not the saved file's id.
+     */
+    media_id?: number | string | null;
+    /**
      * Or its path, with the directory it's in.
      */
     scope?: string | null;
@@ -34,21 +39,27 @@ export type BotFileWithMedia = BUN_SQLITE_COBBLE_BOT_FILES & {
 export default async function grabBotFile({
     scopes,
     file_id,
+    media_id,
     scope,
     owner_id,
     path,
 }: Params): Promise<BotFileWithMedia | null> {
-    if (!file_id && !(scope && owner_id != null && path)) return null;
+    if (!file_id && !media_id && !(scope && owner_id != null && path)) return null;
 
     const res = file_id
         ? await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
               sql: `SELECT * FROM bot_files WHERE id = ? LIMIT 1`,
               values: [file_id],
           })
-        : await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
-              sql: `SELECT * FROM bot_files WHERE scope = ? AND owner_id = ? AND path = ? LIMIT 1`,
-              values: [String(scope), Number(owner_id), String(path)],
-          });
+        : media_id
+          ? await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
+                sql: `SELECT * FROM bot_files WHERE media_id = ? LIMIT 1`,
+                values: [media_id],
+            })
+          : await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
+                sql: `SELECT * FROM bot_files WHERE scope = ? AND owner_id = ? AND path = ? LIMIT 1`,
+                values: [String(scope), Number(owner_id), String(path)],
+            });
 
     const file = res.payload?.[0];
 

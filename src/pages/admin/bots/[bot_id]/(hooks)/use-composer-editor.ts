@@ -5,14 +5,14 @@ import Mention from "@tiptap/extension-mention";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
-import type { BotWithLastMessage, WorkspaceWithActivity } from "@/src/types";
+import type { BotMessageAttachment, BotWithLastMessage, WorkspaceWithActivity } from "@/src/types";
 import ComposerOrderedList from "../(data)/composer-ordered-list";
 import {
     ComposerMentionKinds,
     type ComposerMentionChar,
 } from "../(data)/composer-mention-kinds";
 import ComposerMentionChip from "../(partials)/composer-mention-chip";
-import { MentionMarkdown, mentionRef } from "../(utils)/mention-markdown";
+import { MentionKindAttribute, MentionMarkdown, mentionRef } from "../(utils)/mention-markdown";
 import shouldPastePlainText from "../(utils)/should-paste-plain-text";
 import searchMentionItems, { type ComposerMentionItem } from "../(utils)/search-mention-items";
 
@@ -31,6 +31,11 @@ type Params = {
     placeholder: string;
     bots: BotWithLastMessage[];
     workspaces: WorkspaceWithActivity[];
+    /**
+     * The ready files attached to the message being written, in send
+     * order; offered in the `@` menu beside the bots.
+     */
+    attachments?: BotMessageAttachment[];
     /**
      * The message as markdown, on every change.
      */
@@ -63,13 +68,14 @@ export default function useComposerEditor({
     placeholder,
     bots,
     workspaces,
+    attachments = [],
     onChange,
     onSubmit,
     onFiles,
     onHistory,
 }: Params) {
-    const latest = useRef({ bots, workspaces, onChange, onSubmit, onFiles, onHistory });
-    latest.current = { bots, workspaces, onChange, onSubmit, onFiles, onHistory };
+    const latest = useRef({ bots, workspaces, attachments, onChange, onSubmit, onFiles, onHistory });
+    latest.current = { bots, workspaces, attachments, onChange, onSubmit, onFiles, onHistory };
 
     const [menu, setMenu] = useState<ComposerMentionMenu | null>(null);
     const menu_ref = useRef<ComposerMentionMenu | null>(null);
@@ -89,6 +95,7 @@ export default function useComposerEditor({
                 query,
                 bots: latest.current.bots,
                 workspaces: latest.current.workspaces,
+                attachments: latest.current.attachments,
             }),
         render: () => {
             const open = (props: SuggestionProps<ComposerMentionItem>) => {
@@ -98,7 +105,13 @@ export default function useComposerEditor({
                     char,
                     items: props.items,
                     index: Math.min(index, Math.max(props.items.length - 1, 0)),
-                    select: (item) => props.command({ id: String(item.id), label: item.label }),
+                    select: (item) =>
+                        props.command({
+                            id: String(item.id),
+                            label: item.label,
+                            mentionKind: item.kind,
+                            ...(item.attachment ? { media_type: item.attachment.media_type } : {}),
+                        }),
                 });
             };
 
@@ -151,6 +164,19 @@ export default function useComposerEditor({
             Markdown,
             Mention.extend({
                 ...MentionMarkdown,
+                addAttributes() {
+                    // `parent` is the mention's own attributes (id, label, char).
+                    return {
+                        ...(this.parent ? this.parent() : {}),
+                        ...MentionKindAttribute,
+                        media_type: {
+                            default: null,
+                            parseHTML: (element: HTMLElement) => element.getAttribute("data-media-type"),
+                            renderHTML: (attributes: Record<string, unknown>) =>
+                                attributes.media_type ? { "data-media-type": String(attributes.media_type) } : {},
+                        },
+                    };
+                },
                 addNodeView() {
                     return ReactNodeViewRenderer(ComposerMentionChip, { as: "span" });
                 },
@@ -158,7 +184,11 @@ export default function useComposerEditor({
                 renderText: ({ node }) =>
                     node.attrs.label
                         ? `${node.attrs.mentionSuggestionChar || "@"}${node.attrs.label}`
-                        : mentionRef({ id: node.attrs.id, char: node.attrs.mentionSuggestionChar }),
+                        : mentionRef({
+                              id: node.attrs.id,
+                              kind: node.attrs.mentionKind,
+                              char: node.attrs.mentionSuggestionChar,
+                          }),
                 suggestions: [suggestion("@"), suggestion("#")],
             }),
             Extension.create({
@@ -308,7 +338,34 @@ export default function useComposerEditor({
             .run();
     };
 
-    return { editor, menu, setMarkdown, clear, insertText, insertQuote };
+    /**
+     * Swaps a media mention for its file's name as plain text, so taking
+     * the file off the message never leaves a `[media:]` ref pointing at
+     * a file that isn't going with it.
+     */
+    const detachMediaMention = ({ id, label }: { id: number; label: string }) => {
+        if (!editor) return;
+
+        const replacement = editor.schema.text(label);
+
+        editor.commands.command(({ tr, dispatch }) => {
+            let changed = false;
+
+            tr.doc.descendants((node, pos) => {
+                if (node.type.name != "mention" || node.attrs.mentionKind != "media" || Number(node.attrs.id) != id) {
+                    return;
+                }
+
+                changed = true;
+
+                if (dispatch) tr.replaceWith(pos, pos + node.nodeSize, replacement);
+            });
+
+            return changed;
+        });
+    };
+
+    return { editor, menu, setMarkdown, clear, insertText, insertQuote, detachMediaMention };
 }
 
 /**

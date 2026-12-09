@@ -33,6 +33,7 @@ export default function botFileToPublic({ file }: { file: BotFileWithMediaLite }
 
     return {
         id: Number(file.id),
+        media_id: file.media_id ? Number(file.media_id) : undefined,
         name: file.name || "",
         path: file.path || "",
         size: Number(file.size) || 0,
