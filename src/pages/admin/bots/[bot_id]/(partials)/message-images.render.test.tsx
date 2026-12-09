@@ -109,13 +109,14 @@ describe("MessageImages", () => {
         expect(html).toBe("");
     });
 
-    test("shows an attached video as an inline player", () => {
+    test("shows an attached video as a muted autoplay tile", () => {
         const html = render({ message: { text: "Here it is.", attachments: [attached_clip] } });
 
         expect(html).toContain("<video");
         expect(html).toContain('src="/media/60"');
         expect(html).toContain('title="intro.mp4"');
-        expect(html).toContain("controls");
+        expect(html).toContain('href="/media/60"');
+        expect(html).not.toContain("controls");
     });
 
     test("shows a video file the message names", () => {
