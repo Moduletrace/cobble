@@ -47,9 +47,14 @@ mock.module("../providers/grab-harness-adapter", () => ({
 mock.module("@/src/functions/backend/db/harness/grab-harness-setting", () => ({
     default: async () => ({ options: {} }),
 }));
-mock.module("./grab-chat-params", () => ({
-    default: async () => ({ source: "default", paramsFor: () => ({}) }),
-}));
+/**
+ * `grabChatParams` itself, not a stub: this file's stub leaked into
+ * `grab-chat-params.test.ts` whenever this file ran first (Bun's
+ * `mock.restore()` doesn't undo `mock.module`), so that suite read
+ * empty params. The real one works here too, since the setting above
+ * is stubbed to no options.
+ */
+
 mock.module("../usage/record-harness-usage", () => ({
     default: async () => {},
 }));
