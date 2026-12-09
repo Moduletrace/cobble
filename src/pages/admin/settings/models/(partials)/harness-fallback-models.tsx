@@ -3,6 +3,7 @@ import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import { AppData } from "@/src/data/app-data";
 import type { HarnessModelOption, HarnessProviderChoice } from "@/src/types";
+import movedFallbackModel from "../(utils)/moved-fallback-model";
 import HarnessFallbackModelModal from "./harness-fallback-model-modal";
 import HarnessFallbackModelRow from "./harness-fallback-model-row";
 
@@ -47,12 +48,18 @@ export default function HarnessFallbackModels({ id, providers, models, model_id,
             <Span className="text-[13px] leading-[18px] text-ink-secondary">
                 {`When the model above fails or is resting, these are tried in order before the free automatic picks. Add up to ${AppData.HarnessTextFallbackModelsMax}, from any provider.`}
             </Span>
-            {backups.map((backup) => (
+            {backups.map((backup, index) => (
                 <HarnessFallbackModelRow
                     key={backup.id}
                     name={backup.name}
                     provider_name={backup.provider_name}
                     onRemove={() => onChange(ids.filter((other) => other != backup.id))}
+                    {...(index > 0
+                        ? { onMoveUp: () => onChange(movedFallbackModel({ ids, index, direction: -1 })) }
+                        : {})}
+                    {...(index < backups.length - 1
+                        ? { onMoveDown: () => onChange(movedFallbackModel({ ids, index, direction: 1 })) }
+                        : {})}
                 />
             ))}
             <HarnessFallbackModelModal
