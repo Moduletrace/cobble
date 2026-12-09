@@ -12,7 +12,9 @@ import type {
     HarnessContentPart,
     HarnessMessage,
     HarnessModelInfo,
+    HarnessProviderConfig,
 } from "../types";
+import videoPartAccepted from "../media/video-part-accepted";
 
 /**
  * How a reading made to cut secrets out is keyed apart from the plain one:
@@ -24,6 +26,14 @@ const RedactedReadingSuffix = ":redacted";
 type Params = {
     messages: HarnessMessage[];
     model: Pick<HarnessModelInfo, "input_modalities">;
+    /**
+     * The candidate's provider. A video part stays native only where the
+     * provider accepts one (`videoPartAccepted`); elsewhere it is read
+     * through the cascade even when the catalog says the model takes
+     * video. Omitted counts as unaccepted, so a call that doesn't know
+     * its provider reads videos rather than risking the shape.
+     */
+    provider?: HarnessProviderConfig;
     /**
      * The text setting lets the model look at images itself
      * (`textSeesImages`). Off: every image is read for it, even when the
@@ -83,6 +93,7 @@ type Params = {
 export default async function prepareMessagesForModel({
     messages,
     model,
+    provider,
     sees_images = false,
     read_videos = false,
     cache,
@@ -97,7 +108,10 @@ export default async function prepareMessagesForModel({
 }: Params): Promise<HarnessMessage[]> {
     const sees = sees_images && model.input_modalities.includes("image");
     const hears = model.input_modalities.includes("audio");
-    const watches = !read_videos && model.input_modalities.includes("video");
+    const watches =
+        !read_videos &&
+        model.input_modalities.includes("video") &&
+        videoPartAccepted({ provider });
     let replaced = false;
 
     const fitPart = async (

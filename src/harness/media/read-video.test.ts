@@ -13,16 +13,25 @@ let modalitied: Record<string, string[]> = {
     vision: ["text", "image", "video"],
 };
 let frames_reads = 0;
+let unaccepted_provider = false;
 
 const candidateFor = (harness: string) => ({
     key: `1:${harness}-model`,
-    provider: {
-        id: 1,
-        kind: "custom" as const,
-        name: "Test",
-        base_url: "https://models.test/v1",
-        api_key: "key",
-    },
+    provider: unaccepted_provider
+        ? {
+              id: 2,
+              kind: "google" as const,
+              name: "Test",
+              base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
+              api_key: "key",
+          }
+        : {
+              id: 1,
+              kind: "openrouter" as const,
+              name: "Test",
+              base_url: "https://openrouter.ai/api/v1",
+              api_key: "key",
+          },
     model: {
         slug: `${harness}-model`,
         input_modalities: modalitied[harness] || ["text"],
@@ -123,6 +132,27 @@ describe("readVideo", () => {
         expect(text).toBe("From sampled frames.");
         expect(frames_reads).toBe(1);
         expect(progress_lines.some((line) => line.includes("sampled frames"))).toBe(true);
+    });
+
+    test("a candidate whose provider doesn't accept a video part is skipped to frames", async () => {
+        harnesses = [];
+        fail = [];
+        modalitied = { video_reading: ["text", "video"], vision: ["text", "video"] };
+        frames_reads = 0;
+        unaccepted_provider = true;
+
+        const text = await readVideo({
+            url,
+            read_frames: async () => {
+                frames_reads++;
+                return "From sampled frames.";
+            },
+        });
+
+        expect(text).toBe("From sampled frames.");
+        expect(frames_reads).toBe(1);
+        expect(fail).toEqual([]);
+        unaccepted_provider = false;
     });
 
     test("when nothing can watch and frames fail, the last error is thrown", async () => {

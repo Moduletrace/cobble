@@ -84,18 +84,29 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
     const base64 = Buffer.from(await disk.arrayBuffer()).toString("base64");
 
     if (file.media_type == "image") {
+        /**
+         * Generated images store a full `image/png`; uploads a bare subtype.
+         */
+        const subtype = (file.mime_type || "").replace(/^image\//i, "").toLowerCase() || "jpeg";
+
         return [
             { type: "text", text: `[Attached image ${label}]` },
-            { type: "image", url: `data:image/${file.mime_type || "jpeg"};base64,${base64}`, name },
+            { type: "image", url: `data:image/${subtype};base64,${base64}`, name },
         ];
     }
 
     if (file.media_type == "video") {
+        /**
+         * Generated videos store a full `video/mp4`; uploads a bare subtype.
+         * Either way the data URL takes the subtype alone.
+         */
+        const subtype = (file.mime_type || "").replace(/^video\//i, "").toLowerCase() || "mp4";
+
         return [
             { type: "text", text: `[Attached video ${label}]` },
             {
                 type: "video",
-                url: `data:video/${file.mime_type == "mov" ? "quicktime" : file.mime_type || "mp4"};base64,${base64}`,
+                url: `data:video/${subtype == "mov" ? "quicktime" : subtype};base64,${base64}`,
                 name,
             },
         ];

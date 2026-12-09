@@ -317,6 +317,7 @@ describe("prepareMessagesForModel", () => {
         const watching = await prepareMessagesForModel({
             messages: [{ role: "user", content: [video] }],
             model: { input_modalities: ["text", "video"] },
+            provider: { kind: "openrouter", base_url: "https://openrouter.ai/api/v1" },
             cache: new Map(),
             signal,
         });
@@ -360,6 +361,28 @@ describe("prepareMessagesForModel", () => {
         });
 
         expect(reads).toBe(1);
+    });
+
+    test("reads a video for a video-capable model whose provider doesn't accept one", async () => {
+        const video = { type: "video" as const, url: "data:video/mp4;base64,FFFF", name: "clip.mp4" };
+        const fitted = await prepareMessagesForModel({
+            messages: [{ role: "user", content: [video] }],
+            model: { input_modalities: ["text", "video"] },
+            provider: { kind: "google", base_url: "https://generativelanguage.googleapis.com/v1beta/openai" },
+            cache: new Map(),
+            signal,
+            read_video: async () => "A cat crosses the yard.",
+        });
+
+        expect(fitted[0]).toEqual({
+            role: "user",
+            content: [
+                {
+                    type: "text",
+                    text: '[Video "clip.mp4", read for this model: A cat crosses the yard.]',
+                },
+            ],
+        });
     });
 
     test("reads a video for a video-capable model when read_videos forces it", async () => {

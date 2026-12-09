@@ -20,6 +20,7 @@ import prepareMessagesForModel from "./prepare-messages-for-model";
 import stripThinkTags from "./strip-think-tags";
 import recordHarnessFailure from "../usage/record-harness-failure";
 import type readVideo from "../media/read-video";
+import videoPartAccepted from "../media/video-part-accepted";
 
 export type GenerateTextParams = {
     messages: HarnessMessage[];
@@ -149,6 +150,7 @@ export default async function generateText({
                     messages: await prepareMessagesForModel({
                         messages,
                         model: candidate.model,
+                        provider: candidate.provider,
                         sees_images,
                         read_videos,
                         cache: media_cache,
@@ -255,6 +257,7 @@ function hasNativeVideo({
     messages: HarnessMessage[];
 }) {
     if (!candidate.model.input_modalities.includes("video")) return false;
+    if (!videoPartAccepted({ provider: candidate.provider })) return false;
 
     return messages.some(
         (message) =>

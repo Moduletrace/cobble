@@ -16,6 +16,7 @@ import flattenSentParams from "../usage/flatten-sent-params";
 import buildUsageCall from "../usage/build-usage-call";
 import recordHarnessUsage from "../usage/record-harness-usage";
 import readImage from "./read-image";
+import videoPartAccepted from "./video-part-accepted";
 
 type Params = {
     /**
@@ -56,8 +57,13 @@ type Params = {
  */
 export default async function readVideo(params: Params) {
     const { url, signal, bot_id, workspace_id } = params;
+    /**
+     * A tier candidate watches natively only where its provider accepts
+     * the video part; the rest fall through to the sampled frames.
+     */
     const takes_video = (candidate: HarnessCandidate) =>
-        candidate.model.input_modalities.includes("video");
+        candidate.model.input_modalities.includes("video") &&
+        videoPartAccepted({ provider: candidate.provider });
 
     const tiers: { harness: "video_reading" | "vision"; candidates: HarnessCandidate[] }[] = [];
 
