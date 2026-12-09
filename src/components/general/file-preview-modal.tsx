@@ -71,8 +71,14 @@ export default function FilePreviewModal({
         onNext: () => step({ by: 1 }),
     });
     usePreloadImages({
+        // Neighbours only: a video neighbour is loaded by its player when
+        // stepped to, never as an image here.
         urls: stepping
-            ? [gallery?.[index + 1]?.url || "", gallery?.[index - 1]?.url || ""]
+            ? [gallery?.[index + 1], gallery?.[index - 1]].map((item) =>
+                  item && filePreviewKind({ name: item.name, media_type: item.media_type }) == "image"
+                      ? item.url
+                      : "",
+              )
             : [],
     });
 

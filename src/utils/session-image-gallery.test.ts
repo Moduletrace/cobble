@@ -19,6 +19,7 @@ const shot: PublicBotFile = {
 
 const photo: PublicBotFile = { ...shot, id: 14, name: "photo.png", url: "/media/50", thumbnail_url: "/media/50/thumbnail" };
 const report: PublicBotFile = { ...shot, id: 13, name: "report.md", media_type: "document", url: "/media/41", thumbnail_url: undefined };
+const clip: PublicBotFile = { ...shot, id: 15, name: "intro.mp4", media_type: "video", url: "/media/60", thumbnail_url: undefined };
 
 function attachment({ id, url, media_type = "image", file_id }: { id: number; url: string; media_type?: BotMessageAttachment["media_type"]; file_id?: number }): BotMessageAttachment {
     return { id, name: `file-${id}`, media_type, url, file_id };
@@ -70,6 +71,18 @@ describe("sessionImageGallery", () => {
         ];
 
         expect(urls(sessionImageGallery({ messages, files: new Map() }))).toEqual(["/media/1"]);
+    });
+
+    test("videos join the gallery in message order, attached and named", () => {
+        const messages = [
+            msg({ id: 1, attachments: [attachment({ id: 9, url: "/media/9", media_type: "video" })] }),
+            msg({ id: 2, text: "And [file:15]." }),
+        ];
+
+        expect(urls(sessionImageGallery({ messages, files: new Map([[15, clip]]) }))).toEqual([
+            "/media/9",
+            "/media/60",
+        ]);
     });
 
     test("leaves out non-image attachments and files", () => {

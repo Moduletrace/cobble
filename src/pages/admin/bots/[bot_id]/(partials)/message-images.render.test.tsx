@@ -40,6 +40,25 @@ const attached: BotMessageAttachment = {
     file_id: 12,
 };
 
+const clip: PublicBotFile = {
+    ...shot,
+    id: 15,
+    name: "intro.mp4",
+    path: "videos/intro.mp4",
+    media_type: "video",
+    url: "/media/60",
+    thumbnail_url: undefined,
+    full_path: "bots/3/videos/intro.mp4",
+};
+
+const attached_clip: BotMessageAttachment = {
+    id: 60,
+    name: "intro.mp4",
+    media_type: "video",
+    url: "/media/60",
+    file_id: 15,
+};
+
 type RenderProps = {
     message: Partial<BotMessageWithAttachments>;
     files?: PublicBotFile[];
@@ -88,6 +107,32 @@ describe("MessageImages", () => {
         });
 
         expect(html).toBe("");
+    });
+
+    test("shows an attached video as an inline player", () => {
+        const html = render({ message: { text: "Here it is.", attachments: [attached_clip] } });
+
+        expect(html).toContain("<video");
+        expect(html).toContain('src="/media/60"');
+        expect(html).toContain('title="intro.mp4"');
+        expect(html).toContain("controls");
+    });
+
+    test("shows a video file the message names", () => {
+        const html = render({ message: { text: "Saved [file:15] for you." }, files: [clip] });
+
+        expect(html).toContain("<video");
+        expect(html).toContain('src="/media/60"');
+        expect(html).toContain('title="intro.mp4"');
+    });
+
+    test("a video attached and named shows once", () => {
+        const html = render({
+            message: { text: "Saved [file:15] for you.", attachments: [attached_clip] },
+            files: [clip],
+        });
+
+        expect(html.match(/<video/g)).toHaveLength(1);
     });
 
     test("a ref quoted alone in a code span still shows its picture", () => {

@@ -5,9 +5,10 @@ import FilePreviewLink from "@/src/components/general/file-preview-link";
 import AttachmentIcon from "./attachment-icon";
 
 /**
- * One file on a message: an image as a thumbnail, anything else as a
- * named chip. Both open the file in the preview; an image steps through
- * the message's other images (`gallery`).
+ * One file on a message: an image as a thumbnail, a video as an inline
+ * player (its first frame, played in place), anything else as a named
+ * chip. An image opens the file in the preview and steps through the
+ * message's other media (`gallery`); a video plays where it sits.
  */
 export default function MessageAttachment({
     name,
@@ -36,6 +37,19 @@ export default function MessageAttachment({
                     className="max-h-48 max-w-64 rounded-default-lg border border-solid border-hairline object-cover"
                 />
             </FilePreviewLink>
+        );
+    }
+
+    if (media_type == "video") {
+        return (
+            <video
+                src={url}
+                title={name}
+                controls
+                preload="metadata"
+                playsInline
+                className="max-h-48 max-w-64 rounded-default-lg border border-solid border-hairline bg-sunken object-cover"
+            />
         );
     }
 

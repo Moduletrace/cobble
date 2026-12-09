@@ -17,7 +17,7 @@ type Props = {
  * way: its `bot_files` id doubles as the attachment id (nothing else on
  * the message carries that id).
  */
-function fileToImage({ file }: { file: PublicBotFile }): BotMessageAttachment {
+function fileToAttachment({ file }: { file: PublicBotFile }): BotMessageAttachment {
     return {
         id: file.id,
         name: file.name,
@@ -31,14 +31,14 @@ function fileToImage({ file }: { file: PublicBotFile }): BotMessageAttachment {
 }
 
 /**
- * The images a bot message is about, under its text: the pictures attached
- * to it and the image files it names (`[file:ID]`), each a thumbnail that
- * opens the file preview. In a thread they open the conversation's gallery
- * (every image in the session, bot and user); on their own, one gallery of
- * this message's images, so opening one steps through the others. A file
- * named twice (attached and referenced) shows once; refs inside longer code
- * never render as chips, so they show no picture either. Nothing renders
- * when the message names no image.
+ * The media a bot message is about, under its text: the pictures and
+ * videos attached to it and the picture/video files it names (`[file:ID]`),
+ * each a thumbnail or an inline player. In a thread an image opens the
+ * conversation's gallery (every picture and video in the session, bot and
+ * user); on their own, one gallery of this message's media, so opening one
+ * steps through the others. A file named twice (attached and referenced)
+ * shows once; refs inside longer code never render as chips, so they show
+ * no picture either. Nothing renders when the message names neither.
  */
 export default function MessageImages({ message }: Props) {
     const session_gallery = useContext(SessionGalleryContext);
@@ -52,33 +52,31 @@ export default function MessageImages({ message }: Props) {
     );
     const referenced = useReferencedFiles({ file_ids: ref_ids });
 
-    const referenced_images: PublicBotFile[] = [];
+    const referenced_media: PublicBotFile[] = [];
 
     for (const file of referenced) {
-        if (
-            file &&
-            file.url &&
-            filePreviewKind({ name: file.name, media_type: file.media_type }) == "image"
-        ) {
-            referenced_images.push(file);
-        }
+        if (!file || !file.url) continue;
+
+        const kind = filePreviewKind({ name: file.name, media_type: file.media_type });
+
+        if (kind == "image" || kind == "video") referenced_media.push(file);
     }
 
-    const images = [
+    const media = [
         ...attachments
-            .filter((it) => it.media_type == "image")
-            .map((it) => ({ key: `attachment-${it.id}`, image: it })),
-        ...referenced_images.map((file) => ({ key: `file-${file.id}`, image: fileToImage({ file }) })),
+            .filter((it) => it.media_type == "image" || it.media_type == "video")
+            .map((it) => ({ key: `attachment-${it.id}`, media: it })),
+        ...referenced_media.map((file) => ({ key: `file-${file.id}`, media: fileToAttachment({ file }) })),
     ];
 
-    if (!images.length) return null;
+    if (!media.length) return null;
 
-    const gallery = session_gallery ?? imagePreviewGallery({ items: images.map((it) => it.image) });
+    const gallery = session_gallery ?? imagePreviewGallery({ items: media.map((it) => it.media) });
 
     return (
         <Row itemsStart className="max-w-full gap-2!">
-            {images.map((it) => (
-                <MessageAttachment key={it.key} {...it.image} gallery={gallery} />
+            {media.map((it) => (
+                <MessageAttachment key={it.key} {...it.media} gallery={gallery} />
             ))}
         </Row>
     );

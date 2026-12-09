@@ -29,6 +29,17 @@ test("shows a user's attached image as a thumbnail opening its preview", () => {
     expect(html).toContain('title="made.png"');
 });
 
+test("shows a user's attached video as an inline player, not a chip", () => {
+    const html = render({
+        attachments: [{ id: 60, name: "clip.mp4", media_type: "video", url: "/media/60" }],
+    });
+
+    expect(html).toContain("<video");
+    expect(html).toContain('src="/media/60"');
+    expect(html).toContain('title="clip.mp4"');
+    expect(html).toContain("controls");
+});
+
 test("renders nothing without attachments", () => {
     expect(render({ attachments: [] })).toBe("");
     expect(render({})).toBe("");

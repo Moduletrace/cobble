@@ -11,8 +11,8 @@ const items = [
     { name: "logo.svg", url: "/media/5" },
 ];
 
-test("a gallery keeps only the images, in the folder's order", () => {
-    expect(imagePreviewGallery({ items }).map((item) => item.url)).toEqual(["/media/2", "/media/3", "/media/5"]);
+test("a gallery keeps only images and videos, in the folder's order", () => {
+    expect(imagePreviewGallery({ items }).map((item) => item.url)).toEqual(["/media/2", "/media/3", "/media/4", "/media/5"]);
 });
 
 test("a file is found in its gallery by its URL", () => {

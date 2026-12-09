@@ -32,7 +32,7 @@ export default function sessionImageGallery({
         const attachments = message.attachments || [];
 
         for (const attachment of attachments) {
-            if (attachment.media_type == "image") push(attachment);
+            if (attachment.media_type == "image" || attachment.media_type == "video") push(attachment);
         }
 
         for (const id of liveFileRefIds({ text: message.text || "" })) {
