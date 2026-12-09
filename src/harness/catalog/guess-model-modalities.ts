@@ -34,6 +34,16 @@ const Embedding = /embed/i;
  */
 const ImageIn =
     /vision|(?:^|[-_/])vl(?=$|[-_:.])|gpt-4o|gpt-4\.1|gpt-[5-9]|claude|gemini|llava|pixtral|gemma-?[34]|grok-[2-9]|llama-?4|mistral-(small|medium)/i;
+/**
+ * Chat families that also take video: checked against OpenRouter's
+ * catalog, where every model below declares video input (the custom
+ * providers kept only text/image for these, so they never showed in
+ * the Video reading picker). Guessing video for a model whose
+ * provider rejects the shape is safe: generateText defers that video
+ * to the reading cascade instead of failing the reply.
+ */
+const VideoInChat =
+    /gemini|grok-[4-9]|(?:^|[-_/])vl(?=$|[-_:.])|omni|muse|gemma-4|qwen[34](?:\.[\d]|-\d|$)|qwen4-|kimi-k3|glm-4\.6v|glm-5|mimo-v2/i;
 
 /**
  * What a model takes and makes, guessed from its id, for providers whose
@@ -82,7 +92,11 @@ export default function guessModelModalities({ slug }: Params): Guess {
     }
 
     return {
-        input_modalities: ImageIn.test(slug) ? ["text", "image"] : ["text"],
+        input_modalities: VideoInChat.test(slug)
+            ? ["text", "image", "video"]
+            : ImageIn.test(slug)
+              ? ["text", "image"]
+              : ["text"],
         output_modalities: ["text"],
         supports_tools: true,
     };

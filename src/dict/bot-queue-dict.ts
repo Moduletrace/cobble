@@ -52,6 +52,7 @@ export type BotJobKind = (typeof BotJobKinds)[number]["value"];
 export const BotJobUpdateKinds = [
     { title: "Tool", value: "tool" },
     { title: "Note", value: "note" },
+    { title: "Progress", value: "progress" },
 ] as const;
 
 export type BotJobUpdateKind = (typeof BotJobUpdateKinds)[number]["value"];

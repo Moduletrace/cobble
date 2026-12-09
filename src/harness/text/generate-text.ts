@@ -63,6 +63,13 @@ export type GenerateTextParams = {
      * natively (or rejected them). Defaults to the reading cascade.
      */
     read_video?: typeof readVideo;
+    /**
+     * Said while a long part of the call runs (a video sent to the
+     * model, one being read instead, media being read): uploading a
+     * video and having it watched can take minutes with nothing else
+     * to show. Best effort.
+     */
+    on_progress?: (text: string) => Promise<void> | void;
 };
 
 export type GenerateTextResult = HarnessChatResult & {
@@ -100,6 +107,7 @@ export default async function generateText({
     bot_id,
     workspace_id,
     read_video,
+    on_progress,
 }: GenerateTextParams): Promise<GenerateTextResult> {
     const resolved =
         candidates ||
@@ -148,6 +156,7 @@ export default async function generateText({
                         bot_id,
                         workspace_id,
                         read_video,
+                        on_progress,
                     }),
                     tools,
                     max_tokens,
@@ -158,6 +167,14 @@ export default async function generateText({
             let answer;
 
             try {
+                if (hasNativeVideo({ candidate, messages })) {
+                    await Promise.resolve(
+                        on_progress?.(
+                            `Sending the video to ${candidate.model.slug}, which takes a while for a long one…`,
+                        ),
+                    ).catch(() => {});
+                }
+
                 answer = await chat({ read_videos: false });
             } catch (error) {
                 /**
@@ -181,6 +198,12 @@ export default async function generateText({
                 if (error instanceof HarnessError) {
                     await recordHarnessFailure({ harness: "text", candidate, error });
                 }
+
+                await Promise.resolve(
+                    on_progress?.(
+                        `That provider can't take the video, so it is being read another way for ${candidate.model.slug}…`,
+                    ),
+                ).catch(() => {});
 
                 answer = await chat({ read_videos: true });
             }

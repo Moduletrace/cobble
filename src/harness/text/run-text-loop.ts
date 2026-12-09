@@ -121,6 +121,13 @@ type Params = {
      */
     onStep?: (step: TextLoopStep) => Promise<void> | void;
     /**
+     * Said while the call in flight does something long (a video being
+     * sent to a model, media being read for it, the reading cascade):
+     * a turn's step only lands once the turn answers, which can be
+     * minutes later. Best effort.
+     */
+    on_progress?: (text: string) => Promise<void> | void;
+    /**
      * Where the run's detailed trace goes (`bot_job_traces`, the
      * conversation's debug view): every turn with what the model reasoned,
      * every tool call with its arguments and answer, and what the loop
@@ -446,6 +453,7 @@ export default async function runTextLoop({
     stop_signal,
     prefer_key: planned_key,
     onStep,
+    on_progress,
     trace,
     incoming,
     incoming_notes,
@@ -1048,6 +1056,7 @@ export default async function runTextLoop({
                 bot_id,
                 workspace_id,
                 limits: call_limits,
+                on_progress,
             });
         } catch (error) {
             /**

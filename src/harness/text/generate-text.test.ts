@@ -84,8 +84,16 @@ describe("generateText", () => {
         seen = [];
         native_video_fails = true;
         reads = 0;
+        const progress_lines: string[] = [];
 
-        const result = await generateText({ messages, candidates: [candidate], read_video });
+        const result = await generateText({
+            messages,
+            candidates: [candidate],
+            read_video,
+            on_progress: async (text) => {
+                progress_lines.push(text);
+            },
+        });
 
         expect(result.candidate).toBe(candidate);
         expect(result.text).toBe("Seen it.");
@@ -93,6 +101,8 @@ describe("generateText", () => {
         expect(seen[0]?.parts).toContain("video");
         expect(seen[1]?.parts).not.toContain("video");
         expect(reads).toBe(1);
+        expect(progress_lines.some((line) => line.includes("Sending the video to"))).toBe(true);
+        expect(progress_lines.some((line) => line.includes("can't take the video"))).toBe(true);
     });
 
     test("a video-shaped rejection with no video in the messages does not retry", async () => {

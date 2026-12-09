@@ -149,6 +149,7 @@ export default async function runBotTask({
     signal,
     stop_signal,
     report,
+    progress,
     trace,
 }: Params): Promise<BotJobOutcome> {
     const workspace_id = job.workspace_id || null;
@@ -876,6 +877,7 @@ export default async function runBotTask({
             stop_signal,
             onStep: (step) =>
                 report({ ...step, text: step.text ? redact_text(step.text) : step.text }),
+            on_progress: (text) => progress(redact_text(text)),
             /**
              * The trace also holds a computer's own secrets: what the bot
              * captured mid-run (`capture_secret`) never reaches the

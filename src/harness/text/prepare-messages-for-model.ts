@@ -61,6 +61,12 @@ type Params = {
     read_image?: typeof readImage;
     read_video?: typeof readVideo;
     transcribe?: typeof transcribeAudio;
+    /**
+     * Said before a media reading starts (an image read, a video read
+     * or watched, audio transcribed): a reading can take a while, and
+     * the run otherwise shows nothing until the turn answers.
+     */
+    on_progress?: (text: string) => Promise<void> | void;
 };
 
 /**
@@ -87,6 +93,7 @@ export default async function prepareMessagesForModel({
     read_image = readImage,
     read_video = readVideo,
     transcribe = transcribeAudio,
+    on_progress,
 }: Params): Promise<HarnessMessage[]> {
     const sees = sees_images && model.input_modalities.includes("image");
     const hears = model.input_modalities.includes("audio");
@@ -112,6 +119,8 @@ export default async function prepareMessagesForModel({
                     readings,
                     share: !part.redact,
                     signal,
+                    on_progress,
+                    progress_text: `Reading an image${part.name ? `, ${part.name}` : ""}…`,
                     read: async () => {
                         const reading = await read_image({
                             url: part.url,
@@ -138,8 +147,10 @@ export default async function prepareMessagesForModel({
                     readings,
                     share: true,
                     signal,
+                    on_progress,
+                    progress_text: `Reading a video${part.name ? `, ${part.name}` : ""}…`,
                     read: () =>
-                        read_video({ url: part.url, name: part.name, signal, bot_id, workspace_id }),
+                        read_video({ url: part.url, name: part.name, signal, bot_id, workspace_id, on_progress }),
                 }),
             };
         }
@@ -155,6 +166,8 @@ export default async function prepareMessagesForModel({
                     readings,
                     share: true,
                     signal,
+                    on_progress,
+                    progress_text: `Transcribing audio${part.name ? `, ${part.name}` : ""}…`,
                     read: () =>
                         transcribe({
                             audio: {
@@ -210,12 +223,16 @@ async function readOnce({
     readings,
     share,
     signal,
+    on_progress,
+    progress_text,
     read,
 }: {
     key: string;
     label: string;
     cache: Map<string, string>;
     readings: ReadingCache;
+    on_progress?: (text: string) => Promise<void> | void;
+    progress_text?: string;
     /**
      * Whether the reading may be kept across runs. Not for an image read
      * so a secret can be cut out of it: that reading belongs to this run.
@@ -236,6 +253,10 @@ async function readOnce({
     if (cached !== undefined) {
         cache.set(key, cached);
         return cached;
+    }
+
+    if (on_progress && progress_text) {
+        await Promise.resolve(on_progress(progress_text)).catch(() => {});
     }
 
     try {

@@ -40,6 +40,7 @@ import { registerJobAbort, unregisterJobAbort } from "./job-abort-registry";
 import type { BotTraceData } from "@/src/types";
 import type { BotJobUpdateData } from "@/src/types";
 import type { BotJobContext, BotJobRunner } from "./types";
+import type { BotJobUpdateKind } from "@/src/dict/bot-queue-dict";
 
 /**
  * One job per computer at a time, across all running jobs.
@@ -177,13 +178,18 @@ export default async function processBotJob({
         return held;
     };
 
-    const report: BotJobContext["report"] = async (step) => {
-        const described = describeJobStep(step);
-
-        if (!described || controller.signal.aborted) return;
+    /**
+     * Saves one line of what the run is doing and pushes it live: the
+     * thinking row reads it under its label, a reload reads it back from
+     * the job's progress. A report (the step a finished turn took) and a
+     * progress note (something long still in flight) are the same write,
+     * fed differently.
+     */
+    const savedStep = async ({ kind, text, metadata }: { kind: BotJobUpdateKind; text: string; metadata: Record<string, unknown> }) => {
+        if (controller.signal.aborted) return;
 
         try {
-            if (!(await update({ progress: described.text }))) return;
+            if (!(await update({ progress: text }))) return;
 
             /**
              * The run has done real work: a later wait for the models to
@@ -193,7 +199,7 @@ export default async function processBotJob({
              */
             worked = true;
 
-            const row = await insertBotJobUpdate({ job_id, bot_id, ...described });
+            const row = await insertBotJobUpdate({ job_id, bot_id, kind, text, metadata });
 
             await pushToSessionUser({
                 session_id: job.session_id,
@@ -209,6 +215,18 @@ export default async function processBotJob({
         } catch (error) {
             await logError({ title: `Bot job #${job_id} step not saved`, error }).catch(() => {});
         }
+    };
+
+    const report: BotJobContext["report"] = async (step) => {
+        const described = describeJobStep(step);
+
+        if (!described) return;
+
+        await savedStep(described);
+    };
+
+    const progress: BotJobContext["progress"] = async (text) => {
+        await savedStep({ kind: "progress", text, metadata: {} });
     };
 
     /**
@@ -307,6 +325,7 @@ export default async function processBotJob({
                         stop_signal: stop_controller.signal,
                         update,
                         report,
+                        progress,
                         trace,
                     }),
             });

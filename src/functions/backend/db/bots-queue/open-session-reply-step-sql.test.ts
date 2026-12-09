@@ -4,9 +4,10 @@ import openSessionReplyStepSql from "./open-session-reply-step-sql";
 
 /**
  * A conversation that reloads mid-reply reads the step the run is on from
- * the server. It must be the open reply job's newest tool step, never a
- * task's (a task brings its own), never a finished job's, never a closing
- * note (its text is the answer) and never another session's.
+ * the server. It must be the open reply job's newest tool or progress
+ * step, never a task's (a task brings its own), never a finished job's,
+ * never a closing note (its text is the answer) and never another
+ * session's.
  */
 function setup() {
     const db = new Database(":memory:");
@@ -53,6 +54,19 @@ describe("openSessionReplyStepSql", () => {
         expect(step?.bot_id).toBe(7);
         expect(step?.task_id).toBeNull();
         expect(step?.session_id).toBe(1);
+    });
+
+    test("reads a progress step newer than the tool step", () => {
+        const db = setup();
+        db.run(`INSERT INTO bots_queue_updates (id, bots_queue_id, bot_id, kind, text, metadata, created_at) VALUES
+            (105, 10, 7, 'progress', 'Sending the video to a model…', NULL, 1005)`);
+
+        const { sql, values } = openSessionReplyStepSql({ session_id: 1 });
+        const step = db.query(sql).get(...values) as { id: number; kind: string; text: string } | null;
+
+        expect(step?.id).toBe(105);
+        expect(step?.kind).toBe("progress");
+        expect(step?.text).toBe("Sending the video to a model…");
     });
 
     test("a session with no reply running has no step", () => {

@@ -37,6 +37,12 @@ type Params = {
      */
     read_frames?: typeof readVideoFrames;
     transcribe?: typeof transcribeAudio;
+    /**
+     * What the cascade is doing now, said while it waits (a model taking
+     * the video, frames being sampled), so a long read doesn't look
+     * stuck. Best effort.
+     */
+    on_progress?: (text: string) => Promise<void> | void;
 };
 
 /**
@@ -65,6 +71,10 @@ export default async function readVideo(params: Params) {
 
     let last_error: unknown = null;
 
+    if (tiers.length) {
+        await params.on_progress?.("Sending the video to a model that can watch it…");
+    }
+
     for (const tier of tiers) {
         try {
             return await watchWith({
@@ -80,6 +90,8 @@ export default async function readVideo(params: Params) {
             last_error = error;
         }
     }
+
+    await params.on_progress?.("No model can watch it: reading the video from sampled frames…");
 
     const frames = await (params.read_frames || readVideoFrames)({
         url,

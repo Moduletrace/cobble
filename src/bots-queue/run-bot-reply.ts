@@ -144,6 +144,7 @@ export default async function runBotReply({
     signal,
     stop_signal,
     report,
+    progress,
     trace,
 }: Params): Promise<BotJobOutcome> {
     /**
@@ -826,6 +827,7 @@ export default async function runBotReply({
             signal,
             stop_signal,
             onStep: report,
+            on_progress: progress,
             trace,
             incoming,
             /**

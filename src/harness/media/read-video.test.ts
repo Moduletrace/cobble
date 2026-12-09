@@ -83,12 +83,22 @@ describe("readVideo", () => {
         fail = [];
         modalitied = { video_reading: ["text", "video"], vision: ["text", "image", "video"] };
         frames_reads = 0;
+        const progress_lines: string[] = [];
 
-        const text = await readVideo({ url, read_frames: no_frames });
+        const text = await readVideo({
+            url,
+            read_frames: no_frames,
+            on_progress: async (line) => {
+                progress_lines.push(line);
+            },
+        });
 
         expect(text).toBe("Watched by video_reading-model.");
         expect(harnesses).toEqual(["video_reading", "vision"]);
         expect(frames_reads).toBe(0);
+        expect(progress_lines.some((line) => line.includes("Sending the video to a model"))).toBe(
+            true,
+        );
     });
 
     test("a model that can't take video is skipped, and a failing tier falls through to frames", async () => {
@@ -97,16 +107,22 @@ describe("readVideo", () => {
         modalitied = { video_reading: ["text", "image"], vision: ["text", "image", "video"] };
         frames_reads = 0;
 
+        const progress_lines: string[] = [];
+
         const text = await readVideo({
             url,
             read_frames: async () => {
                 frames_reads++;
                 return "From sampled frames.";
             },
+            on_progress: async (line) => {
+                progress_lines.push(line);
+            },
         });
 
         expect(text).toBe("From sampled frames.");
         expect(frames_reads).toBe(1);
+        expect(progress_lines.some((line) => line.includes("sampled frames"))).toBe(true);
     });
 
     test("when nothing can watch and frames fail, the last error is thrown", async () => {

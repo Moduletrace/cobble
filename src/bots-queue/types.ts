@@ -41,6 +41,14 @@ export type BotJobContext = {
      */
     report: (step: TextLoopStep) => Promise<void>;
     /**
+     * Records a line the run itself reports while a long wait runs (media
+     * being read, a video being sent to a model): a `progress` step in
+     * `bots_queue_updates`, saved as the job's progress and pushed live,
+     * so the thinking row says what is happening instead of nothing.
+     * Best effort, like `report`.
+     */
+    progress: (text: string) => Promise<void>;
+    /**
      * Keeps what the run did in detail (`bot_job_traces`): every turn with
      * its reasoning, every tool call with its arguments and answer, and
      * what the loop itself did. The conversation's debug view reads it.

@@ -816,7 +816,7 @@ export type BUN_SQLITE_COBBLE_BOTS_QUEUE_UPDATES = {
     /** 
      * tool (the bot called tools) or note (it wrote something without calling one)
      */
-    kind?: "tool" | "note" | "";
+    kind?: "tool" | "note" | "progress" | "";
     /** 
      * The update in one line, e.g. "Using sandbox_execute_bash"
      */

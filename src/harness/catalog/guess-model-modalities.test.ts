@@ -58,14 +58,39 @@ describe("guessModelModalities", () => {
             guessModelModalities({ slug: "claude-sonnet-5-5" }).input_modalities,
         ).toEqual(["text", "image"]);
         expect(
-            guessModelModalities({ slug: "models/gemini-3.5-flash" })
-                .input_modalities,
-        ).toEqual(["text", "image"]);
-        expect(
-            guessModelModalities({ slug: "qwen2.5-vl:7b" }).input_modalities,
-        ).toEqual(["text", "image"]);
-        expect(
             guessModelModalities({ slug: "deepseek-r1:14b" }).input_modalities,
         ).toEqual(["text"]);
+    });
+
+    test("knows which chat families take video on providers that only list ids", () => {
+        for (const slug of [
+            "models/gemini-2.5-flash",
+            "models/gemini-3.5-flash",
+            "grok-4.3",
+            "qwen2.5-vl:7b",
+            "qwen3-vl-plus",
+            "qwen3.5-27b",
+            "qwen3-omni-flash",
+            "qwen4-max",
+            "meta/muse-ember-1.1",
+            "gemma-4-31b-it",
+            "kimi-k3",
+            "glm-5.3",
+            "glm-4.6v",
+            "mimo-v2.5-pro",
+        ]) {
+            expect(guessModelModalities({ slug }).input_modalities, slug).toEqual([
+                "text",
+                "image",
+                "video",
+            ]);
+        }
+
+        expect(guessModelModalities({ slug: "deepseek-chat" }).input_modalities).toEqual([
+            "text",
+        ]);
+        expect(guessModelModalities({ slug: "qwen3-coder" }).input_modalities).toEqual([
+            "text",
+        ]);
     });
 });
