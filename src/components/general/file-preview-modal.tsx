@@ -75,7 +75,11 @@ export default function FilePreviewModal({
         // stepped to, never as an image here.
         urls: stepping
             ? [gallery?.[index + 1], gallery?.[index - 1]].map((item) =>
-                  item && filePreviewKind({ name: item.name, media_type: item.media_type }) == "image"
+                  item &&
+                  filePreviewKind({
+                      name: item.name,
+                      media_type: item.media_type,
+                  }) == "image"
                       ? item.url
                       : "",
               )

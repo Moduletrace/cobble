@@ -27,17 +27,38 @@ export default function FilePreviewBody({ kind, name, url, size }: Props) {
     }
 
     if (kind == "pdf") {
-        return <iframe src={url} title={name} className="block grow w-full border-0 bg-paper" />;
+        return (
+            <iframe
+                src={url}
+                title={name}
+                className="block grow w-full border-0 bg-paper"
+            />
+        );
     }
 
     if (kind == "html") {
-        return <iframe src={url} title={name} sandbox="" referrerPolicy="no-referrer" className="block grow w-full border-0 bg-paper" />;
+        return (
+            <iframe
+                src={url}
+                title={name}
+                sandbox=""
+                referrerPolicy="no-referrer"
+                className="block grow w-full border-0 bg-paper"
+            />
+        );
     }
 
     if (kind == "audio") {
         return (
             <Stack className="grow w-full items-center justify-center p-6">
-                <audio src={url} controls preload="metadata" className="w-full max-w-xl" />
+                <audio
+                    src={url}
+                    controls
+                    preload="metadata"
+                    className="w-full max-w-xl"
+                    autoPlay
+                    loop
+                />
             </Stack>
         );
     }
@@ -45,13 +66,22 @@ export default function FilePreviewBody({ kind, name, url, size }: Props) {
     if (kind == "video") {
         return (
             <Stack className="grow min-h-0 w-full items-center justify-center p-4 bg-sunken">
-                <video src={url} controls preload="metadata" className="max-w-full max-h-full" />
+                <video
+                    src={url}
+                    controls
+                    preload="metadata"
+                    className="max-w-full max-h-full"
+                    autoPlay
+                    loop
+                />
             </Stack>
         );
     }
 
     if (kind == "none") {
-        return <FilePreviewNotice message="This kind of file can't be previewed here. Download it to open it." />;
+        return (
+            <FilePreviewNotice message="This kind of file can't be previewed here. Download it to open it." />
+        );
     }
 
     return <FilePreviewText kind={kind} url={url} size={size} />;

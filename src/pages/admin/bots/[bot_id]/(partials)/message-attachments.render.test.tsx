@@ -29,7 +29,7 @@ test("shows a user's attached image as a thumbnail opening its preview", () => {
     expect(html).toContain('title="made.png"');
 });
 
-test("shows a user's attached video as an inline player, not a chip", () => {
+test("shows a user's attached video as a muted autoplay tile opening its preview, not a chip", () => {
     const html = render({
         attachments: [{ id: 60, name: "clip.mp4", media_type: "video", url: "/media/60" }],
     });
@@ -37,7 +37,9 @@ test("shows a user's attached video as an inline player, not a chip", () => {
     expect(html).toContain("<video");
     expect(html).toContain('src="/media/60"');
     expect(html).toContain('title="clip.mp4"');
-    expect(html).toContain("controls");
+    expect(html).toContain('href="/media/60"');
+    expect(html).toContain("autoPlay");
+    expect(html).not.toContain("controls");
 });
 
 test("renders nothing without attachments", () => {
@@ -59,7 +61,7 @@ test("several files show no number captions", () => {
     expect(html).not.toContain("attachment 1 of");
 });
 
-test("an image and a video share the same tile classes", () => {
+test("an image and a video share the same tile height, the video wider", () => {
     const html = render({
         attachments: [
             { id: 60, name: "clip.mp4", media_type: "video", url: "/media/60" },
@@ -67,7 +69,8 @@ test("an image and a video share the same tile classes", () => {
         ],
     });
 
-    expect(html.match(/h-32 w-32/g)?.length).toBe(2);
+    expect(html.match(/h-32 w-32/g)?.length).toBe(1);
+    expect(html.match(/h-32 w-48/g)?.length).toBe(1);
 });
 
 test("with the conversation's gallery provided it still shows its thumbnails", () => {

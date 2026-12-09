@@ -48,11 +48,6 @@ export default function ComposerAttachmentChip({
             ) : (
                 <AttachmentIcon media_type={attachment?.media_type} />
             )}
-            {/* {number_label ? (
-                <Span className="min-w-0 truncate rounded-default bg-sunken px-1.5 py-px text-[11px] leading-[14px] text-ink-secondary">
-                    {number_label}
-                </Span>
-            ) : null} */}
             <Span className="min-w-0 max-w-44 truncate">{name}</Span>
             <Button
                 title={`Remove ${name}`}
