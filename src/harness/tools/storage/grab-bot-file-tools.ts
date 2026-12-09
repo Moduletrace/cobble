@@ -8,7 +8,11 @@ import generateImageTool from "./generate-image-tool";
 import generateVideoTool from "./generate-video-tool";
 import grabStorageTools from "./grab-storage-tools";
 import makePdfTool from "./make-pdf-tool";
+import readImageTool from "./read-image-tool";
+import readVideoTool from "./read-video-tool";
+import speakTextTool from "./speak-text-tool";
 import storageToolContext from "./storage-tool-context";
+import transcribeAudioTool from "./transcribe-audio-tool";
 
 type Params = {
     bot: Pick<BUN_SQLITE_COBBLE_BOTS, "id" | "kind">;
@@ -35,7 +39,10 @@ type Params = {
  * chat reply, a task and a scheduled run all work with the same files.
  * Making videos (`generate_video`) comes only while a video model is set
  * up for the bot there (`canMakeVideos`): no model is free, so most
- * installs have none, and the tool would only fail.
+ * installs have none, and the tool would only fail. Speaking text
+ * (`speak_text`) comes only while a speech model is set up for the same
+ * reason. Reading media (`read_image`, `read_video`, `transcribe_audio`)
+ * always comes: the text model or a fallback reading model does the work.
  */
 export default async function grabBotFileTools({
     bot,
@@ -55,13 +62,18 @@ export default async function grabBotFileTools({
     });
 
     const videos = await canMakeVideos({ bot_id: bot.id, workspace_id });
+    const speech = await canSpeak({ bot_id: bot.id, workspace_id });
 
     return [
         ...grabStorageTools(context),
         generateImageTool(context),
         ...(videos ? [generateVideoTool(context)] : []),
+        ...(speech ? [speakTextTool(context)] : []),
         transformImageTool(context),
         makePdfTool(context),
+        readImageTool(context),
+        readVideoTool(context),
+        transcribeAudioTool(context),
     ];
 }
 
@@ -85,4 +97,22 @@ async function canMakeVideos({
     }
 
     return false;
+}
+
+/**
+ * Whether speech is on and has a model for the bot there. A speech model
+ * is never an automatic pick, so speech is off until one is picked.
+ */
+async function canSpeak({
+    bot_id,
+    workspace_id,
+}: {
+    bot_id?: number | string;
+    workspace_id?: number | string | null;
+}) {
+    const candidates = await resolveHarnessCandidates({ harness: "speech", bot_id, workspace_id }).catch(
+        () => [],
+    );
+
+    return candidates.length > 0;
 }

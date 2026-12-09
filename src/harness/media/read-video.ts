@@ -24,6 +24,12 @@ type Params = {
      */
     url: string;
     name?: string;
+    /**
+     * What to look for, added to the standard reading prompt: the watch
+     * tiers get it as a prompt line, the frames tier as the note telling
+     * the reading model what the user is after.
+     */
+    focus?: string;
     signal?: AbortSignal;
     /**
      * Reads media and frames with this bot's models when it has its own.
@@ -56,7 +62,7 @@ type Params = {
  * abort stops the cascade.
  */
 export default async function readVideo(params: Params) {
-    const { url, signal, bot_id, workspace_id } = params;
+    const { url, focus, signal, bot_id, workspace_id } = params;
     /**
      * A tier candidate watches natively only where its provider accepts
      * the video part; the rest fall through to the sampled frames.
@@ -87,6 +93,7 @@ export default async function readVideo(params: Params) {
                 harness: tier.harness,
                 candidates: tier.candidates,
                 url,
+                focus,
                 signal,
                 bot_id,
                 workspace_id,
@@ -102,6 +109,7 @@ export default async function readVideo(params: Params) {
     const frames = await (params.read_frames || readVideoFrames)({
         url,
         name: params.name,
+        focus,
         signal,
         bot_id,
         workspace_id,
@@ -125,6 +133,7 @@ async function watchWith({
     harness,
     candidates,
     url,
+    focus,
     signal,
     bot_id,
     workspace_id,
@@ -132,6 +141,7 @@ async function watchWith({
     harness: "video_reading" | "vision";
     candidates: HarnessCandidate[];
     url: string;
+    focus?: string;
     signal?: AbortSignal;
     bot_id?: number | string;
     workspace_id?: number | string | null;
@@ -169,7 +179,12 @@ async function watchWith({
                     {
                         role: "user",
                         content: [
-                            { type: "text", text: ReadVideoPrompt },
+                            {
+                                type: "text",
+                                text: focus
+                                    ? `${ReadVideoPrompt}\n\nPay special attention to: ${focus}`
+                                    : ReadVideoPrompt,
+                            },
                             { type: "video", url },
                         ],
                     },
@@ -202,6 +217,7 @@ async function watchWith({
 export async function readVideoFrames({
     url,
     name,
+    focus,
     signal,
     bot_id,
     workspace_id,
@@ -209,6 +225,7 @@ export async function readVideoFrames({
 }: {
     url: string;
     name?: string;
+    focus?: string;
     signal?: AbortSignal;
     bot_id?: number | string;
     workspace_id?: number | string | null;
@@ -246,6 +263,7 @@ export async function readVideoFrames({
                 const data = await readFile(join(dir, file));
                 const reading = await readImage({
                     url: `data:image/jpeg;base64,${data.toString("base64")}`,
+                    focus,
                     signal,
                     bot_id,
                     workspace_id,

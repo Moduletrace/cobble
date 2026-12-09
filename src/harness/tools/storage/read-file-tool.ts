@@ -38,7 +38,7 @@ const TextExtensions = [
 export default function readFileTool(context: StorageToolContext): HarnessTool<Args> {
     return {
         name: "read_file",
-        description: `Read a file you saved, by its ref id or its path. Text comes back in a window of about ${Math.round(AppData.BotFileReadMaxChars / 1000)}k characters; use "offset" for the next part. Images come back for you to look at, audio is transcribed, and PDFs and Word documents are turned into text.`,
+        description: `Read a file you saved, by its ref id or its path. Text comes back in a window of about ${Math.round(AppData.BotFileReadMaxChars / 1000)}k characters; use "offset" for the next part. Images come back for you to look at, audio is transcribed, and PDFs and Word documents are turned into text. For a video, or words about one part of an image, use read_video or read_image.`,
         schema: z.object({
             file_id: z.number().int().positive().optional(),
             path: z.string().max(AppData.BotFilePathMaxChars).optional(),

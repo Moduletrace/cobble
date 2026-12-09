@@ -26,6 +26,7 @@ export const WritingToolNames: readonly string[] = [
     "transform_image",
     "generate_image",
     "generate_video",
+    "speak_text",
     "create_task",
     "update_task",
     "delete_task",

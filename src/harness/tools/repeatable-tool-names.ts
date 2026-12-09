@@ -14,6 +14,9 @@ import { ReadKnowledgebaseDocumentToolName, SearchKnowledgebaseToolName } from "
  */
 export const RepeatableToolNames: readonly string[] = [
     "read_file",
+    "read_image",
+    "read_video",
+    "transcribe_audio",
     "list_files",
     "computer_read_file",
     SearchKnowledgebaseToolName,

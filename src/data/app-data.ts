@@ -953,6 +953,22 @@ export const AppData = {
      */
     VideoDownloadMarginMs: 2 * 60 * 1000,
     /**
+     * `read_video` by URL (`src/harness/media/fetch-video-url.ts`): the
+     * largest video a URL may hand back, whether streamed straight or
+     * pulled down through yt-dlp, and how long the whole fetch may take.
+     * A video read through the cascade wants little more than the frames
+     * path needs, so a longer, larger download would spend the tool's
+     * time and the volume's room on a read that gives little back.
+     */
+    VideoUrlMaxBytes: 100 * 1024 * 1024,
+    VideoUrlFetchMs: 3 * 60 * 1000,
+    /**
+     * `read_video`'s own deadline, longer than the general tool timeout
+     * (`HarnessToolTimeoutMs`): a download, yt-dlp included, and the
+     * watching that follows it both wait here.
+     */
+    ReadVideoToolTimeoutMs: 15 * 60 * 1000,
+    /**
      * `transform_image`: the largest source file and source (in pixels) it
      * opens, the longest side a result may have, the steps one call takes,
      * and the longest side of the preview the bot looks at afterwards.

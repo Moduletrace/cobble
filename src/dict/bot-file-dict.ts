@@ -38,6 +38,10 @@ export const BotFilePurposes = [
         value: "video",
     },
     {
+        title: "Audio",
+        value: "audio",
+    },
+    {
         title: "PDF",
         value: "pdf",
     },

@@ -3700,9 +3700,9 @@ export type BUN_SQLITE_COBBLE_BOT_FILES = {
      */
     size?: number | "";
     /** 
-     * What it is for: an upload, something the bot wrote, a generated image, video or PDF
+     * What it is for: an upload, something the bot wrote, a generated image, video, audio or PDF
      */
-    purpose?: "upload" | "writing" | "image" | "video" | "pdf" | "artifact" | "";
+    purpose?: "upload" | "writing" | "image" | "video" | "audio" | "pdf" | "artifact" | "";
     /** 
      * How it got here: the user attached it to a message, the bot wrote it, or a tool made it
      */

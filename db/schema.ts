@@ -6082,7 +6082,7 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 },
                 {
                     fieldName: "purpose",
-                    fieldDescription: `What it is for: an upload, something the bot wrote, a generated image, video or PDF`,
+                    fieldDescription: `What it is for: an upload, something the bot wrote, a generated image, video, audio or PDF`,
                     dataType: "TEXT",
                     options: BotFilePurposes.map((p) => p.value),
                     defaultValue: "writing",
