@@ -86,7 +86,7 @@ export default function exportFileTool({ computer, dirs, scopes }: Params): Harn
 
             if (too_big) return too_big;
 
-            const written = await uploadComputerFile({ computer, path, content: stored.stream(), size: stored.size, run_as: dirs.run_as, signal });
+            const written = await uploadComputerFile({ computer, path, content: () => stored.stream(), size: stored.size, run_as: dirs.run_as, signal });
 
             return [
                 `Copied ${name} (${formatBytes({ bytes: written.size })}) from your files to ${path}.`,

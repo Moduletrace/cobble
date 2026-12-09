@@ -45,8 +45,8 @@ mock.module("@/src/functions/backend/computers/stat-computer-file", () => ({
     default: async () => stat,
 }));
 mock.module("@/src/functions/backend/computers/upload-computer-file", () => ({
-    default: async ({ path, content, size }: { path: string; content: ReadableStream; size: number }) => {
-        const bytes = Buffer.from(await new Response(content).arrayBuffer());
+    default: async ({ path, content, size }: { path: string; content: () => ReadableStream; size: number }) => {
+        const bytes = Buffer.from(await new Response(content()).arrayBuffer());
 
         writes.push({ path, content: bytes });
 

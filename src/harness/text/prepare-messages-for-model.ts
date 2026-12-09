@@ -113,10 +113,37 @@ export default async function prepareMessagesForModel({
         model.input_modalities.includes("video") &&
         videoPartAccepted({ provider });
     let replaced = false;
+    /**
+     * Media sent since the last assistant message is this turn's to read.
+     * Older media was read in the turn it arrived in (and the assistant
+     * already answered from that reading): reading it again on every
+     * later turn re-shows the cascade - and after a restart, when the
+     * shared readings cache is empty, re-runs it in full - for media the
+     * user is no longer asking about. It is replaced with a note instead.
+     */
+    const last_assistant = messages.reduce(
+        (last, message, index) => (message.role == "assistant" ? index : last),
+        -1,
+    );
+
+    const earlierNote = ({ part }: { part: HarnessContentPart }) => {
+        const name = "name" in part && part.name ? ` "${part.name}"` : "";
+
+        if (part.type == "video") return `[Video${name}: sent earlier in this conversation and covered then.]`;
+        if (part.type == "audio") return `[Audio${name}: sent earlier in this conversation and covered then.]`;
+
+        return `[Image${name}: sent earlier in this conversation and covered then.]`;
+    };
 
     const fitPart = async (
         part: HarnessContentPart,
+        { fresh }: { fresh: boolean },
     ): Promise<HarnessContentPart> => {
+        if ((part.type == "image" && !sees || part.type == "video" && !watches || part.type == "audio" && !hears) && !fresh) {
+            replaced = true;
+            return { type: "text", text: earlierNote({ part }) };
+        }
+
         if (part.type == "image" && !sees) {
             replaced = true;
             return {
@@ -201,12 +228,12 @@ export default async function prepareMessagesForModel({
 
     const fitted: HarnessMessage[] = [];
 
-    for (const message of messages) {
+    for (const [index, message] of messages.entries()) {
         if (message.role == "user" && typeof message.content != "string") {
             const content: HarnessContentPart[] = [];
 
             for (const part of message.content) {
-                content.push(await fitPart(part));
+                content.push(await fitPart(part, { fresh: index > last_assistant }));
             }
 
             fitted.push({ ...message, content });

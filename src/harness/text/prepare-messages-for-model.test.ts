@@ -433,6 +433,45 @@ describe("prepareMessagesForModel", () => {
         });
     });
 
+    test("media from an earlier turn is noted, not read again", async () => {
+        let image_reads = 0;
+        let video_reads = 0;
+        const fitted = await prepareMessagesForModel({
+            messages: [
+                {
+                    role: "user",
+                    content: [
+                        { type: "image", url: "data:image/png;base64,HHHH", name: "old.png" },
+                        { type: "video", url: "data:video/mp4;base64,HHHH", name: "old.mp4" },
+                    ],
+                },
+                { role: "assistant", content: "Covered." },
+                { role: "user", content: "A follow-up with no media." },
+            ],
+            model: { input_modalities: ["text"] },
+            cache: new Map(),
+            signal,
+            read_image: async () => {
+                image_reads++;
+                return "old image";
+            },
+            read_video: async () => {
+                video_reads++;
+                return "old video";
+            },
+        });
+
+        expect(image_reads).toBe(0);
+        expect(video_reads).toBe(0);
+        expect(fitted[0]).toMatchObject({
+            content: [
+                { type: "text", text: '[Image "old.png": sent earlier in this conversation and covered then.]' },
+                { type: "text", text: '[Video "old.mp4": sent earlier in this conversation and covered then.]' },
+            ],
+        });
+        expect(fitted[2]).toEqual({ role: "user", content: "A follow-up with no media." });
+    });
+
     test("reads images for a model that sees when the setting is off", async () => {
         const fitted = await prepareMessagesForModel({
             messages: [

@@ -1420,6 +1420,12 @@ export const AppData = {
      */
     BotAttachmentMaxMb: 20,
     /**
+     * The largest file the old buffered write route (`/api/files/write`, 64 MB
+     * JSON body carrying base64) can take: files above this need the streamed
+     * route, which only agents on the current image have.
+     */
+    ComputerBufferedWriteMaxBytes: 44 * 1024 * 1024,
+    /**
      * The most MB a saved attachment limit may allow. Attachments travel
      * as base64 in a request body (~4/3 of the file), so the upload routes
      * and the server itself allow `BotAttachmentMaxMbMax * 4 / 3` of body:
