@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AppData } from "@/src/data/app-data";
 import type { ComputerApi } from "@/src/functions/backend/computers/computer-fetch";
 import statComputerFile from "@/src/functions/backend/computers/stat-computer-file";
-import writeComputerFile from "@/src/functions/backend/computers/write-computer-file";
+import uploadComputerFile from "@/src/functions/backend/computers/upload-computer-file";
 import grabBotFile from "@/src/functions/backend/db/bot-files/grab-bot-file";
 import { resolveComputerPath, type ComputerRunDirs } from "@/src/utils/computer-work-dirs";
 import formatBytes from "@/src/utils/format-bytes";
@@ -37,15 +37,14 @@ type Args = {
  * thirty turns probing the container, then the user's own accounts, for a
  * copy of a file the app was holding all along.
  *
- * The bytes go over the agent's write endpoint, which takes them base64
- * encoded (`writeComputerFile`), so a binary source arrives whole.
+ * The bytes stream straight to the computer (`uploadComputerFile`),
+ * so a source of any size arrives whole and nothing is held in memory;
+ * the workspace quota, checked below, is the only size guard.
  */
 export default function exportFileTool({ computer, dirs, scopes }: Params): HarnessTool<Args> {
-    const max = formatBytes({ bytes: AppData.BotFileExportMaxBytes });
-
     return {
         name: "export_file",
-        description: `Copy one of your own files onto this computer, so you can work on it here. Give the file's ref id and where it goes in your folder (${dirs.cwd}); missing folders are created. Use it for a source the user gave you when it isn't on the computer any more (a rebuild takes everything outside your folders), instead of looking for it elsewhere or fetching it again through the browser. Up to ${max}.`,
+        description: `Copy one of your own files onto this computer, so you can work on it here. Give the file's ref id and where it goes in your folder (${dirs.cwd}); missing folders are created. Use it for a source the user gave you when it isn't on the computer any more (a rebuild takes everything outside your folders), instead of looking for it elsewhere or fetching it again through the browser.`,
         schema: z.object({
             file_id: z.number().int().positive().describe(`The file's id from its [file:ID] ref, or from list_files`),
             path: z
@@ -70,16 +69,6 @@ export default function exportFileTool({ computer, dirs, scopes }: Params): Harn
 
             const name = file.name || file.path || "file";
 
-            /**
-             * The size is checked before the read, so a file over the cap is
-             * refused without loading it into memory.
-             */
-            if (stored.size > AppData.BotFileExportMaxBytes) {
-                return `That file is ${formatBytes({ bytes: stored.size })}: export_file takes up to ${max}. For an image, transform_image can make a smaller copy to export instead.`;
-            }
-
-            const bytes = Buffer.from(await stored.arrayBuffer());
-
             const path = resolveComputerPath({ path: args.path, dirs });
             const existing = await statComputerFile({ computer, path, run_as: dirs.run_as, signal }).catch(() => null);
             const existing_bytes = existing?.exists && existing.type == "file" ? existing.size : 0;
@@ -91,13 +80,13 @@ export default function exportFileTool({ computer, dirs, scopes }: Params): Harn
             const too_big = await computerWorkspaceRoomError({
                 computer,
                 dirs,
-                incoming_bytes: Math.max(0, bytes.length - existing_bytes),
+                incoming_bytes: Math.max(0, stored.size - existing_bytes),
                 signal,
             });
 
             if (too_big) return too_big;
 
-            const written = await writeComputerFile({ computer, path, content: bytes, run_as: dirs.run_as, signal });
+            const written = await uploadComputerFile({ computer, path, content: stored.stream(), size: stored.size, run_as: dirs.run_as, signal });
 
             return [
                 `Copied ${name} (${formatBytes({ bytes: written.size })}) from your files to ${path}.`,

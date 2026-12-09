@@ -1,5 +1,6 @@
 import { chown, mkdir, rename, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { AgentConfig } from "./config";
 import readJsonBody from "./read-json-body";
@@ -33,7 +34,7 @@ export default async function handleFileWrite({ req, res }: { req: IncomingMessa
 
     if (run_user) {
         try {
-            await writeFileAs({ run_user, file, bytes, mode });
+            await writeFileAs({ run_user, file, source: Readable.from([bytes]), mode });
         } catch (error: any) {
             return sendJson({ res, status: 403, body: { error: String(error?.message || error) } });
         }

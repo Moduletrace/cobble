@@ -10,8 +10,8 @@ import computerRunDirs from "@/src/utils/computer-work-dirs";
 
 /**
  * `export_file` is the way back for a source a rebuild took off the
- * computer: it copies one of the bot's own files there, base64 and whole,
- * charged against the workspace only for what it adds.
+ * computer: it streams one of the bot's own files there whole, charged
+ * against the workspace only for what it adds.
  */
 let file: { id: number; name: string; path: string; media: { media_write_path: string } | null } | null = null;
 let stat: ComputerFileStat = { exists: false };
@@ -44,11 +44,13 @@ mock.module("@/src/functions/backend/computers/grab-computer-usage", () => ({
 mock.module("@/src/functions/backend/computers/stat-computer-file", () => ({
     default: async () => stat,
 }));
-mock.module("@/src/functions/backend/computers/write-computer-file", () => ({
-    default: async ({ path, content }: { path: string; content: Buffer }) => {
-        writes.push({ path, content });
+mock.module("@/src/functions/backend/computers/upload-computer-file", () => ({
+    default: async ({ path, content, size }: { path: string; content: ReadableStream; size: number }) => {
+        const bytes = Buffer.from(await new Response(content).arrayBuffer());
 
-        return { ok: true, size: content.length };
+        writes.push({ path, content: bytes });
+
+        return { ok: true, size };
     },
 }));
 
@@ -134,15 +136,19 @@ describe("exportFileTool", () => {
         expect(writes.length).toBe(0);
     });
 
-    test("a file over the cap is refused, naming a way through", async () => {
-        writeFileSync(stored, Buffer.alloc(AppData.BotFileExportMaxBytes + 1));
+    test("a file over the old 20 MB cap streams across whole", async () => {
+        writeFileSync(stored, Buffer.alloc(21 * MB));
         file = { id: 313, name: "summit.png", path: "uploads/summit.png", media: { media_write_path: "media/stored.png" } };
+        stat = { exists: false };
+        saved_mb = "0";
+        usage = null;
         writes.length = 0;
 
         const result = await exportTo();
 
-        expect(result).toContain("transform_image");
-        expect(writes.length).toBe(0);
+        expect(result).toContain("Copied summit.png");
+        expect(writes.length).toBe(1);
+        expect(writes[0]!.content.length).toBe(21 * MB);
     });
 
     test("a copy that would fill the workspace is refused", async () => {

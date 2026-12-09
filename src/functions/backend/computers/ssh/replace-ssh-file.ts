@@ -6,7 +6,7 @@
  * `posix-rename@openssh.com` extension replaces atomically; without it the
  * target is removed first, leaving a moment with no file.
  */
-type SftpLike = {
+export type SftpLike = {
     ext_openssh_rename?: (from: string, to: string, callback: (error?: Error | null) => void) => void;
     unlink: (path: string, callback: (error?: Error | null) => void) => void;
     rename: (from: string, to: string, callback: (error?: Error | null) => void) => void;

@@ -5,6 +5,7 @@ import handleExec from "./handle-exec";
 import handleFileDownload from "./handle-file-download";
 import handleFileStat from "./handle-file-stat";
 import handleFileWrite from "./handle-file-write";
+import handleFileWriteStream from "./handle-file-write-stream";
 import handleUsage from "./handle-usage";
 import isAuthorized from "./is-authorized";
 import isPortAnswering from "./is-port-answering";
@@ -141,6 +142,7 @@ async function route({ req, res, parking }: { req: IncomingMessage; res: ServerR
     if (pathname == "/api/files/stat" && req.method == "GET") return handleFileStat({ req, res });
     if (pathname == "/api/files/download" && req.method == "GET") return handleFileDownload({ req, res });
     if (pathname == "/api/files/write" && req.method == "POST") return handleFileWrite({ req, res });
+    if (pathname == "/api/files/write-stream" && req.method == "POST") return handleFileWriteStream({ req, res });
     if (pathname == "/api/usage" && req.method == "GET") return handleUsage({ req, res });
 
     sendJson({ res, status: 404, body: { error: "Not Found" } });

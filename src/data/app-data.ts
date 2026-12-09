@@ -128,7 +128,7 @@ export const AppData = {
      * `computer/` (the release workflow builds that tag), and bump
      * `ComputerWorkspaceLayout` too when existing computers must move to it.
      */
-    ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.5",
+    ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.6",
     ComputerContainerPrefix: `${SiteData["SiteSlug"]}-computer`,
     /**
      * Only a computer's workspace (`ComputerWorkspaceDir` in its
@@ -1600,13 +1600,6 @@ export const AppData = {
      * call, so a folder of raw evidence can't fill the data volume.
      */
     BotFileImportMaxBytes: 20 * 1024 * 1024,
-    /**
-     * The most a bot copies from its own files onto a computer in one call
-     * (`export_file`), the other direction of `BotFileImportMaxBytes`. The
-     * bytes go base64 encoded in one request, so this stays well under the
-     * agent's own body limit.
-     */
-    BotFileExportMaxBytes: 20 * 1024 * 1024,
     /**
      * The most file paths one brief is checked for at the start of a task
      * run (`namedFiles`), the reconciliation that says where a source the
