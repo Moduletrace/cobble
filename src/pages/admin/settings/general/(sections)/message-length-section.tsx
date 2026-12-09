@@ -5,8 +5,9 @@ import SettingsGroup from "../../(partials)/settings-group";
 import MessageLengthForm from "../(partials)/message-length-form";
 
 /**
- * The longest chat message a user may send. Only the super admin sees it,
- * since it changes every conversation.
+ * The longest chat message a user may send, and the biggest file it (or
+ * a task) may carry. Only the super admin sees it, since it changes every
+ * conversation and task.
  */
 export default function MessageLengthSection() {
     const { pageProps } = useContext(AppContext);
@@ -16,10 +17,10 @@ export default function MessageLengthSection() {
     return (
         <SettingsGroup
             title="Messages"
-            description="How long a message users may send to a bot. The whole message goes into the bot's reply and stays in the session's history, so a very long one costs tokens on every reply after it. Longer text can always go in as an attached file."
+            description="How long a message users may send to a bot, and how big a file it (or a task) may carry. The whole message goes into the bot's reply and stays in the session's history, so a very long one costs tokens on every reply after it. Longer text can always go in as an attached file."
             id="messages"
         >
-            <MessageLengthForm length={pageProps?.message_length} />
+            <MessageLengthForm length={pageProps?.message_length} attachment={pageProps?.attachment_size} />
         </SettingsGroup>
     );
 }

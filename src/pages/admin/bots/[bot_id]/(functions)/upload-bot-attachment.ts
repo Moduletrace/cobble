@@ -7,6 +7,11 @@ import type { BotMessageAttachment } from "@/src/types";
 
 type Params = {
     file: File;
+    /**
+     * The install's own limit in bytes (from the conversation's page
+     * props); the code's default when left out.
+     */
+    max_bytes?: number | null;
 };
 
 /**
@@ -15,11 +20,14 @@ type Params = {
  */
 export default async function uploadBotAttachment({
     file,
+    max_bytes,
 }: Params): Promise<APIResponseObject<BotMessageAttachment>> {
-    if (file.size > AppData.BotAttachmentMaxBytes) {
+    const limit = max_bytes && max_bytes > 0 ? max_bytes : AppData.BotAttachmentMaxBytes;
+
+    if (file.size > limit) {
         return {
             success: false,
-            msg: `Too big: files can be up to ${Math.round(AppData.BotAttachmentMaxBytes / 1024 / 1024)} MB.`,
+            msg: `Too big: files can be up to ${Math.round(limit / 1024 / 1024)} MB.`,
         };
     }
 

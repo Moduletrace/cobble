@@ -18,6 +18,8 @@ import flattenSentParams from "../usage/flatten-sent-params";
 import type { HarnessCallLimits } from "../usage/types";
 import prepareMessagesForModel from "./prepare-messages-for-model";
 import stripThinkTags from "./strip-think-tags";
+import recordHarnessFailure from "../usage/record-harness-failure";
+import type readVideo from "../media/read-video";
 
 export type GenerateTextParams = {
     messages: HarnessMessage[];
@@ -56,6 +58,11 @@ export type GenerateTextParams = {
      * The workspace the call is in: its models apply to the bots with none of their own.
      */
     workspace_id?: number | string | null;
+    /**
+     * Test seam: how videos are read for a model that can't take them
+     * natively (or rejected them). Defaults to the reading cascade.
+     */
+    read_video?: typeof readVideo;
 };
 
 export type GenerateTextResult = HarnessChatResult & {
@@ -92,6 +99,7 @@ export default async function generateText({
     media_cache = new Map(),
     bot_id,
     workspace_id,
+    read_video,
 }: GenerateTextParams): Promise<GenerateTextResult> {
     const resolved =
         candidates ||
@@ -125,24 +133,57 @@ export default async function generateText({
             }),
         run: async (candidate) => {
             const sent_params = params || saved_params?.paramsFor(candidate.model);
-            const answer = await grabHarnessAdapter({
-                kind: candidate.provider.kind,
-            }).chat({
-                candidate,
-                messages: await prepareMessagesForModel({
-                    messages,
-                    model: candidate.model,
-                    sees_images,
-                    cache: media_cache,
+            const chat = async ({ read_videos }: { read_videos: boolean }) =>
+                grabHarnessAdapter({
+                    kind: candidate.provider.kind,
+                }).chat({
+                    candidate,
+                    messages: await prepareMessagesForModel({
+                        messages,
+                        model: candidate.model,
+                        sees_images,
+                        read_videos,
+                        cache: media_cache,
+                        signal,
+                        bot_id,
+                        workspace_id,
+                        read_video,
+                    }),
+                    tools,
+                    max_tokens,
+                    params: sent_params,
                     signal,
-                    bot_id,
-                    workspace_id,
-                }),
-                tools,
-                max_tokens,
-                params: sent_params,
-                signal,
-            });
+                });
+
+            let answer;
+
+            try {
+                answer = await chat({ read_videos: false });
+            } catch (error) {
+                /**
+                 * The catalog said this model takes video, but its provider
+                 * refused the video part (OpenRouter routes by modality:
+                 * a provider that doesn't serve this model with video
+                 * input drops out, and the call 404s before inference).
+                 * Keep the model - defer only the video to the reading
+                 * cascade, like images are read for a model that can't
+                 * see them - instead of benching the candidate and
+                 * switching the whole reply to a fallback model.
+                 */
+                if (!isVideoRejection(error) || !hasNativeVideo({ candidate, messages })) throw error;
+
+                /**
+                 * The rejected call is still a failed call: recorded here
+                 * because catching it would otherwise hide it from the
+                 * message's details. The candidate is not benched - the
+                 * model works fine without the video in it.
+                 */
+                if (error instanceof HarnessError) {
+                    await recordHarnessFailure({ harness: "text", candidate, error });
+                }
+
+                answer = await chat({ read_videos: true });
+            }
 
             const stripped = answer.text
                 ? stripThinkTags({ text: answer.text })
@@ -176,4 +217,52 @@ export default async function generateText({
     });
 
     return { ...result, candidate };
+}
+
+/**
+ * Whether the candidate was actually sent a native video part: its
+ * catalog row takes video and the messages carry one. Without this the
+ * retry would re-read a transcript that has no video to defer.
+ */
+function hasNativeVideo({
+    candidate,
+    messages,
+}: {
+    candidate: HarnessCandidate;
+    messages: HarnessMessage[];
+}) {
+    if (!candidate.model.input_modalities.includes("video")) return false;
+
+    return messages.some(
+        (message) =>
+            message.role == "user" &&
+            typeof message.content != "string" &&
+            message.content.some((part) => part.type == "video"),
+    );
+}
+
+/**
+ * A refusal that is about the video part, not the model: a modality
+ * routing 404, or a request the provider rejected for how the video
+ * was sent. A dead key, a rate limit or an outage is not this - those
+ * still bench the candidate and fall back.
+ */
+function isVideoRejection(error: unknown) {
+    if (!(error instanceof HarnessError)) return false;
+    if (error.retryable || error.provider_wide || error.fatal) return false;
+
+    const message = error.message.toLowerCase();
+
+    if (error.status == 400 || error.status == 404 || error.status == 422) {
+        return (
+            message.includes("video") ||
+            message.includes("no allowed providers are available for the selected model") ||
+            message.includes("modality") ||
+            message.includes("unsupported") ||
+            message.includes("invalid") ||
+            message.includes("no endpoints found")
+        );
+    }
+
+    return false;
 }

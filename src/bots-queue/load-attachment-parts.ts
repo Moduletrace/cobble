@@ -18,10 +18,11 @@ type Params = {
 
 /**
  * The files of the latest few messages that have any
- * (`liveAttachmentMessages`), as model input by message id: images and
- * audio as themselves (a model that can't take them gets them read
- * first), documents as their text, videos as a note. Older files are only
- * named (`botMessagesToHarness`).
+ * (`liveAttachmentMessages`), as model input by message id: images,
+ * audio and video as themselves (a model that can't take them gets the
+ * first two read first, and a video it can't take described in text),
+ * documents as their text. Older files are only named
+ * (`botMessagesToHarness`).
  */
 export default async function loadAttachmentParts({ messages }: Params) {
     const media = await grabMessagesMedia({ message_ids: liveAttachmentMessages({ messages }) });
@@ -73,10 +74,6 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
         ];
     }
 
-    if (file.media_type == "video") {
-        return [{ type: "text", text: `[Attached video ${label}: videos can't be read yet.]` }];
-    }
-
     const absolute = mediaFilePath({ write_path: file.media_write_path });
     const disk = absolute ? Bun.file(absolute) : null;
 
@@ -90,6 +87,17 @@ async function fileToParts({ file }: { file: MessageMediaRow }): Promise<Harness
         return [
             { type: "text", text: `[Attached image ${label}]` },
             { type: "image", url: `data:image/${file.mime_type || "jpeg"};base64,${base64}`, name },
+        ];
+    }
+
+    if (file.media_type == "video") {
+        return [
+            { type: "text", text: `[Attached video ${label}]` },
+            {
+                type: "video",
+                url: `data:video/${file.mime_type == "mov" ? "quicktime" : file.mime_type || "mp4"};base64,${base64}`,
+                name,
+            },
         ];
     }
 

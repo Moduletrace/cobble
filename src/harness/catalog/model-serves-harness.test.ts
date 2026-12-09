@@ -101,4 +101,27 @@ describe("modelServesHarness", () => {
             }),
         ).toBe(true);
     });
+
+    test("video reading takes video input and writes text, never makes video", () => {
+        const maker = {
+            ...chat,
+            input_modalities: ["text", "video"],
+            output_modalities: ["video"],
+            supports_tools: false,
+        };
+
+        expect(modelServesHarness({ model: maker, harness: "video_reading" })).toBe(false);
+        expect(
+            modelServesHarness({
+                model: { ...maker, output_modalities: ["text"] },
+                harness: "video_reading",
+            }),
+        ).toBe(true);
+        expect(
+            modelServesHarness({
+                model: { ...maker, output_modalities: ["text"], input_modalities: ["text", "image"] },
+                harness: "video_reading",
+            }),
+        ).toBe(false);
+    });
 });

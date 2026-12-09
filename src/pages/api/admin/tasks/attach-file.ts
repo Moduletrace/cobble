@@ -3,7 +3,7 @@ import assertUserReachesTask from "@/src/functions/backend/db/tasks/assert-user-
 import attachTaskFile from "@/src/functions/backend/db/tasks/attach-task-file";
 import grabTask from "@/src/functions/backend/db/tasks/grab-task";
 import uploadAndRecordMedia from "@/src/functions/backend/db/users/media/upload-and-record-media";
-import { AppData } from "@/src/data/app-data";
+import { grabBotAttachmentMaxBytes } from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
 import { TaskFileRequestSchema, UploadTaskFileRequestSchema } from "@/src/schemas/task-schema";
 import type { TaskDetail } from "@/src/types";
 import AppError from "@/src/utils/app-error";
@@ -12,7 +12,17 @@ import bufferFromBase64 from "@/src/utils/buffer-from-base-64";
 import parseWithSchema from "@/src/utils/parse-with-schema";
 import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import safeErrorMessage from "@/src/utils/safe-error-message";
-import type { APIResponseObject, BunextAPIRouteHandler } from "@moduletrace/bunext/types";
+import { AppData } from "@/src/data/app-data";
+import type { APIResponseObject, BunextAPIRouteHandler, BunextServerRouteConfig } from "@moduletrace/bunext/types";
+
+/**
+ * The file travels as base64 (~4/3 overhead), and bunext's 10 MB route
+ * default would 413 it before this handler ever reads the app setting.
+ * Sized for the setting's ceiling (`BotAttachmentMaxMbMax`).
+ */
+export const config: BunextServerRouteConfig = {
+    max_request_body_mb: AppData.BotAttachmentMaxRequestBodyMb,
+};
 
 /**
  * Links a file to a task: one of the user's own uploads (`media_id`), or a
@@ -53,9 +63,11 @@ export const handler: BunextAPIRouteHandler<APIResponseObject<TaskDetail>> = asy
                 throw new AppError(`${name} is empty.`);
             }
 
-            if (buffer.length > AppData.BotAttachmentMaxBytes) {
+            const attachment_max_bytes = await grabBotAttachmentMaxBytes();
+
+            if (buffer.length > attachment_max_bytes) {
                 throw new AppError(
-                    `${name} is too big. Files can be up to ${Math.round(AppData.BotAttachmentMaxBytes / 1024 / 1024)} MB.`,
+                    `${name} is too big. Files can be up to ${Math.round(attachment_max_bytes / 1024 / 1024)} MB.`,
                 );
             }
 

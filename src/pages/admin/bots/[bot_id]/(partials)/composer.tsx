@@ -92,6 +92,11 @@ type Props = {
      */
     max_chars?: number | null;
     /**
+     * The biggest file one message may carry, in bytes; checked here
+     * before an upload, and again by the server.
+     */
+    max_attachment_bytes?: number | null;
+    /**
      * The user's own earlier messages in the thread, oldest first: the Up
      * and Down arrows walk them.
      */
@@ -149,6 +154,7 @@ export default function Composer({
     voice,
     has_browsers,
     max_chars,
+    max_attachment_bytes,
     previous_messages,
     session_id,
     reply_to,
@@ -163,7 +169,7 @@ export default function Composer({
     const draft = useComposerDraft({ bot_id: bot.id, workspace_id });
     const { text, setText } = draft;
     const [error, setError] = useState<string>();
-    const files = useComposerAttachments({ bot_id: bot.id, workspace_id });
+    const files = useComposerAttachments({ bot_id: bot.id, workspace_id, max_bytes: max_attachment_bytes });
     const online = useOnlineStatus();
     const bots = useContext(CrewBotsContext);
     const workspaces = useContext(CrewWorkspacesContext);

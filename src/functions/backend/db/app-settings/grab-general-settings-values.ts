@@ -14,6 +14,7 @@ import grabBotTraceRetentionOverview from "./grab-bot-trace-keep-days";
 import grabInstallName from "./grab-install-name";
 import grabLogRetentionOverview from "./grab-logs-keep-days";
 import grabMessageLengthOverview from "./grab-bot-message-max-chars";
+import grabAttachmentSizeOverview from "./grab-bot-attachment-max-bytes";
 import grabRunLimitsOverview from "./grab-run-limits";
 import grabSessionLengthOverview from "./grab-bot-session-max-messages";
 import grabSkillLimitsOverview from "./grab-skill-limits";
@@ -30,7 +31,7 @@ type RawValues = Record<string, number | string | null>;
  * started shows its new number).
  */
 export default async function grabGeneralSettingsValues(): Promise<GeneralSettingsSectionValues[]> {
-    const [run_limits, skill_limits, hook_calls, run_traces, logs, asks, sessions, messages, storage, computer_workspace, appendix, install_name, connectors] =
+    const [run_limits, skill_limits, hook_calls, run_traces, logs, asks, sessions, messages, storage, computer_workspace, appendix, install_name, connectors, attachments] =
         await Promise.all([
             grabRunLimitsOverview().catch(() => null),
             grabSkillLimitsOverview().catch(() => null),
@@ -45,6 +46,7 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
             grabSystemPromptAppendOverview().catch(() => null),
             grabInstallName().catch(() => ""),
             grabConnectorSettingsOverview().catch(() => null),
+            grabAttachmentSizeOverview().catch(() => null),
         ]);
 
     const raw: Record<string, RawValues> = {
@@ -60,7 +62,7 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
             actions_per_run: connectors?.actions_per_run ?? null,
         },
         sessions: { max_messages: sessions?.max_messages ?? null },
-        messages: { max_chars: messages?.max_chars ?? null },
+        messages: { max_chars: messages?.max_chars ?? null, max_mb: attachments?.max_mb ?? null },
         "skill-limits": {
             body_max_chars: skill_limits?.body_max_chars ?? null,
             body_shown_chars: skill_limits?.body_shown_chars ?? null,

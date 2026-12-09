@@ -2,7 +2,7 @@ import userAuth from "@/src/functions/backend/auth/user-auth";
 import { logError } from "@/src/functions/backend/logger";
 import mediaToAttachment from "@/src/functions/backend/db/bots/media-to-attachment";
 import uploadAndRecordMedia from "@/src/functions/backend/db/users/media/upload-and-record-media";
-import { AppData } from "@/src/data/app-data";
+import { grabBotAttachmentMaxBytes } from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
 import { UploadBotAttachmentRequestSchema } from "@/src/schemas/bot-schema";
 import type { BotMessageAttachment } from "@/src/types";
 import AppError from "@/src/utils/app-error";
@@ -11,10 +11,21 @@ import bufferFromBase64 from "@/src/utils/buffer-from-base-64";
 import parseWithSchema from "@/src/utils/parse-with-schema";
 import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import safeErrorMessage from "@/src/utils/safe-error-message";
+import { AppData } from "@/src/data/app-data";
 import type {
     APIResponseObject,
     BunextAPIRouteHandler,
+    BunextServerRouteConfig,
 } from "@moduletrace/bunext/types";
+
+/**
+ * The file travels as base64 (~4/3 overhead), and bunext's 10 MB route
+ * default would 413 it before this handler ever reads the app setting.
+ * Sized for the setting's ceiling (`BotAttachmentMaxMbMax`).
+ */
+export const config: BunextServerRouteConfig = {
+    max_request_body_mb: AppData.BotAttachmentMaxRequestBodyMb,
+};
 
 /**
  * Stores one file for a chat message, private to the session user, before
@@ -52,9 +63,11 @@ export const handler: BunextAPIRouteHandler<
             throw new AppError(`${name} is empty.`);
         }
 
-        if (buffer.length > AppData.BotAttachmentMaxBytes) {
+        const attachment_max_bytes = await grabBotAttachmentMaxBytes();
+
+        if (buffer.length > attachment_max_bytes) {
             throw new AppError(
-                `${name} is too big. Files can be up to ${Math.round(AppData.BotAttachmentMaxBytes / 1024 / 1024)} MB.`,
+                `${name} is too big. Files can be up to ${Math.round(attachment_max_bytes / 1024 / 1024)} MB.`,
             );
         }
 

@@ -20,6 +20,7 @@ type Params = {
  * - image_edit: makes images from reference images (takes and makes them)
  * - video: makes videos
  * - video_edit: changes videos (takes and makes them)
+ * - video_reading: watches videos, writes text (never a video maker)
  * - embedding: turns text into vectors (never a chat model)
  */
 export default function modelServesHarness({ model, harness }: Params) {
@@ -52,6 +53,9 @@ export default function modelServesHarness({ model, harness }: Params) {
 
         case "video_edit":
             return input.has("video") && output.has("video");
+
+        case "video_reading":
+            return input.has("video") && output.has("text") && !output.has("video");
 
         case "embedding":
             return output.has("embeddings");

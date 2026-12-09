@@ -35,6 +35,7 @@ import syncAppNetworks from "./functions/backend/docker/sync-app-networks";
 import { ensureVapidKeys } from "./push/vapid";
 import isSameOriginUpgrade from "./utils/is-same-origin-upgrade";
 import { setRequestPeerIP } from "./utils/request-peer-ip";
+import { AppData } from "./data/app-data";
 
 declare global {}
 
@@ -236,6 +237,13 @@ const server = Bun.serve({
      * stopped line goes out.
      */
     idleTimeout: development ? 80 : 30,
+    /**
+     * Bun's own ~128 MB default sits in front of every route, uploads
+     * included. The base64 upload routes allow up to
+     * `AppData.BotAttachmentMaxRequestBodyMb`; a body past this cap 413s
+     * at Bun before bunext or the handler sees it.
+     */
+    maxRequestBodySize: AppData.BotAttachmentMaxRequestBodyMb * 1024 * 1024,
 });
 
 bunext.bunextLog.info(

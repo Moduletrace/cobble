@@ -10,6 +10,7 @@ import grabConversationFiles from "../bot-files/grab-conversation-files";
 import grabBotComputers from "../computers/grab-bot-computers";
 import userHasBrowsers from "../browsers/user-has-browsers";
 import { grabBotMessageMaxChars } from "../app-settings/grab-bot-message-max-chars";
+import { grabBotAttachmentMaxBytes } from "../app-settings/grab-bot-attachment-max-bytes";
 import resolveHarnessCandidates from "@/src/harness/resolve/resolve-harness-candidates";
 import grabUserWorkspaces from "../workspaces/grab-user-workspaces";
 import grabUserConversation from "./grab-user-conversation";
@@ -31,7 +32,7 @@ type Params = {
  * computers, tools, MCP servers and files there, and whether its mic and
  * read-aloud have a model to run on, and whether the user has a browser
  * of their own (the composer's Browser button), and the longest message
- * the composer may send. The history (its session,
+ * the composer may send with the biggest file it may carry. The history (its session,
  * messages and active task) is left to the client (`grabConversationHistory`,
  * `api/admin/bots/conversation-history`), so a page the back button
  * restores never shows an old thread. The full model settings are left to
@@ -79,7 +80,7 @@ export default async function grabConversationProps({
     /** Loading its history marks the open session read. */
     bot.unread = 0;
 
-    const [bot_text_model, bot_computers, bot_extensions, bot_files, transcription, speech, has_browsers, message_max_chars] = await Promise.all([
+    const [bot_text_model, bot_computers, bot_extensions, bot_files, transcription, speech, has_browsers, message_max_chars, attachment_max_bytes] = await Promise.all([
         grabTextModel({ bot_id: bot.id, workspace_id: scope }),
         grabBotComputers({ bot_id: bot.id, workspace_id: scope }),
         grabBotExtensionsOverview({ user_id, bot_id: bot.id, workspace_id: scope }),
@@ -88,6 +89,7 @@ export default async function grabConversationProps({
         hasHarnessModel({ harness: "speech", bot_id: bot.id, workspace_id: scope }),
         userHasBrowsers({ user_id }).catch(() => false),
         grabBotMessageMaxChars(),
+        grabBotAttachmentMaxBytes(),
     ]);
 
     return {
@@ -102,6 +104,7 @@ export default async function grabConversationProps({
         bot_voice: { transcription, speech },
         has_browsers,
         message_max_chars,
+        attachment_max_bytes,
         answer_ask,
     };
 }

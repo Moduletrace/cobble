@@ -936,6 +936,16 @@ export const AppData = {
      */
     VideoOutputMaxBytes: 200 * 1024 * 1024,
     /**
+     * The last resort for reading a video the text model can't take:
+     * sampled frames and the extracted soundtrack, up to that many
+     * frames on a video's longest side, read by the media reading and
+     * transcription harnesses. The frames are stills, so a video whose
+     * action happens between them is described from its soundtrack and
+     * the frames that caught it.
+     */
+    VideoReadingFrameCount: 6,
+    VideoReadingFrameMaxSide: 1024,
+    /**
      * Room left inside `HarnessToolTimeoutMs` for the video downloads after
      * the job is ready (M9): the wait deadline is the tool's timeout minus
      * this, so submitting, waiting and downloading all fit in one tool call
@@ -1400,9 +1410,29 @@ export const AppData = {
     BotTaskPlanTextMaxChars: 400,
     /**
      * Chat attachments: per file, per message, and how much of a
-     * document's text a reply reads.
+     * document's text a reply reads. The bytes per file are the install's
+     * to set (`bot_attachment_max_mb`, Settings > General, Messages),
+     * read through `grabBotAttachmentMaxBytes`.
      */
     BotAttachmentMaxBytes: 20 * 1024 * 1024,
+    /**
+     * The same limit in MB, as Settings > General saves it.
+     */
+    BotAttachmentMaxMb: 20,
+    /**
+     * The most MB a saved attachment limit may allow. Attachments travel
+     * as base64 in a request body (~4/3 of the file), so the upload routes
+     * and the server itself allow `BotAttachmentMaxMbMax * 4 / 3` of body:
+     * 200 MB of file needs a ~267 MB body. Do not raise this past what
+     * `maxRequestBodySize` in `src/server.ts` can carry.
+     */
+    BotAttachmentMaxMbMax: 200,
+    /**
+     * The request-body cap (in MB) for the base64 upload routes: bunext
+     * reads it off the route's `config`, Bun off `maxRequestBodySize`,
+     * and both sit before the app setting is ever read.
+     */
+    BotAttachmentMaxRequestBodyMb: Math.ceil((200 * 4) / 3) + 8,
     BotAttachmentMaxFiles: 6,
     BotAttachmentMaxTextChars: 40_000,
     /**

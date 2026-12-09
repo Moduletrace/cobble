@@ -11,5 +11,6 @@ export const UsageHarnessTitles: Record<string, string> = {
     image_edit: "Image editing",
     video: "Video generation",
     video_edit: "Video editing",
+    video_reading: "Video reading",
     embedding: "Embeddings",
 };

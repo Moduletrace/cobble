@@ -20,6 +20,11 @@ export type PendingAttachment = {
 type Params = {
     bot_id?: number | "" | null;
     workspace_id?: number | null;
+    /**
+     * The install's own file limit in bytes (from the conversation's page
+     * props); the code's default when left out.
+     */
+    max_bytes?: number | null;
 };
 
 /**
@@ -28,7 +33,7 @@ type Params = {
  * kept in `localStorage` per bot and workspace until sent, like the text
  * (`useComposerDraft`), and come back after a reload.
  */
-export default function useComposerAttachments({ bot_id, workspace_id }: Params) {
+export default function useComposerAttachments({ bot_id, workspace_id, max_bytes }: Params) {
     const storage_key = composerDraftKey({ bot_id, workspace_id, part: "files" });
     const [pending, setPending] = useState<PendingAttachment[]>([]);
     const [loaded_key, setLoadedKey] = useState<string>();
@@ -86,7 +91,7 @@ export default function useComposerAttachments({ bot_id, workspace_id }: Params)
         setPending((prev) => [...prev, ...added.map(({ item }) => item)]);
 
         for (const { file, item } of added) {
-            uploadBotAttachment({ file })
+            uploadBotAttachment({ file, max_bytes })
                 .then((res) =>
                     res.success && res.singleRes
                         ? update({ key: item.key, status: "ready", attachment: res.singleRes })

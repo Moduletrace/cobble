@@ -130,6 +130,12 @@ export const BotSessionMaxMessagesSettingKey = "bot_session_max_messages";
 export const BotMessageMaxCharsSettingKey = "bot_message_max_chars";
 
 /**
+ * The `app_settings` key holding the largest file a chat message or task
+ * may carry, in MB. Unset means `AppData.BotAttachmentMaxMb`.
+ */
+export const BotAttachmentMaxMbSettingKey = "bot_attachment_max_mb";
+
+/**
  * A bot's face is its status. There are no badges or spinners.
  */
 export const BotFaces = [

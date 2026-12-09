@@ -312,6 +312,104 @@ describe("prepareMessagesForModel", () => {
         });
     });
 
+    test("keeps a video for a model that takes video and reads it for one that doesn't", async () => {
+        const video = { type: "video" as const, url: "data:video/mp4;base64,DDDD", name: "clip.mp4" };
+        const watching = await prepareMessagesForModel({
+            messages: [{ role: "user", content: [video] }],
+            model: { input_modalities: ["text", "video"] },
+            cache: new Map(),
+            signal,
+        });
+
+        expect(watching[0]).toEqual({ role: "user", content: [video] });
+
+        let reads = 0;
+        const missing = await prepareMessagesForModel({
+            messages: [{ role: "user", content: [video] }],
+            model: { input_modalities: ["text", "image"] },
+            cache: new Map(),
+            signal,
+            read_video: async () => {
+                reads++;
+                return "A cat crosses the yard.";
+            },
+        });
+
+        expect(missing[0]).toMatchObject({
+            content: [
+                {
+                    type: "text",
+                    text: '[Video "clip.mp4", read for this model: A cat crosses the yard.]',
+                },
+            ],
+        });
+
+        /**
+         * The same video in a later run is read from the shared cache, not
+         * watched again.
+         */
+        await prepareMessagesForModel({
+            messages: [{ role: "user", content: [video] }],
+            model: { input_modalities: ["text", "image"] },
+            cache: new Map(),
+            signal,
+            read_video: async () => {
+                reads++;
+                return "A dog.";
+            },
+        });
+
+        expect(reads).toBe(1);
+    });
+
+    test("reads a video for a video-capable model when read_videos forces it", async () => {
+        const video = { type: "video" as const, url: "data:video/mp4;base64,GGGG", name: "clip.mp4" };
+        const fitted = await prepareMessagesForModel({
+            messages: [{ role: "user", content: [video] }],
+            model: { input_modalities: ["text", "video"] },
+            read_videos: true,
+            cache: new Map(),
+            signal,
+            read_video: async () => "A cat crosses the yard.",
+        });
+
+        expect(fitted[0]).toEqual({
+            role: "user",
+            content: [
+                {
+                    type: "text",
+                    text: '[Video "clip.mp4", read for this model: A cat crosses the yard.]',
+                },
+            ],
+        });
+    });
+
+    test("says when a video can't be read instead of failing", async () => {
+        const fitted = await prepareMessagesForModel({
+            messages: [
+                {
+                    role: "user",
+                    content: [{ type: "video", url: "data:video/mp4;base64,EEEE", name: "clip.mp4" }],
+                },
+            ],
+            model: { input_modalities: ["text"] },
+            cache: new Map(),
+            signal,
+            read_video: async () => {
+                throw new Error("No model that takes video is set up.");
+            },
+        });
+
+        expect(fitted[0]).toMatchObject({
+            content: [
+                {
+                    type: "text",
+                    text: '[Video "clip.mp4", read for this model: couldn\'t be read. No model that takes video is set up.]',
+                },
+            ],
+        });
+    });
+
     test("reads images for a model that sees when the setting is off", async () => {
         const fitted = await prepareMessagesForModel({
             messages: [

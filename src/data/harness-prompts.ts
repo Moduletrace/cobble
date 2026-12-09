@@ -17,6 +17,17 @@ export const ReadImagePrompt = `Describe this image for someone who can't see it
 - Don't guess at what you can't see. Plain text only, no preamble.`;
 
 /**
+ * What a model that takes video is asked when it watches one for a text
+ * model that can't: the scene, the speech and every piece of on-screen
+ * text, in the order they happen.
+ */
+export const ReadVideoPrompt = `Watch this video for someone who can't see it and has to act on it.
+- Describe what happens, scene by scene in the order it happens.
+- Write down every word spoken, and all on-screen text exactly, keeping its layout where it matters.
+- Name anything notable or unusual, and how the video ends.
+- Don't guess at what you can't see or hear. Plain text only, no preamble.`;
+
+/**
  * Added to the text model's prompt when a message part was read by another
  * harness, so it knows it is working from a description.
  */

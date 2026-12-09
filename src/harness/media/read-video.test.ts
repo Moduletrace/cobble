@@ -1,0 +1,120 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+
+/**
+ * The cascade after the text model: the video reading setting's
+ * video-capable models first, then the media reading setting's, then
+ * sampled frames. Candidates and the provider are mocked; which tiers
+ * get tried, and in what order, is the test.
+ */
+let harnesses: string[] = [];
+let fail: string[] = [];
+let modalitied: Record<string, string[]> = {
+    video_reading: ["text", "video"],
+    vision: ["text", "image", "video"],
+};
+let frames_reads = 0;
+
+const candidateFor = (harness: string) => ({
+    key: `1:${harness}-model`,
+    provider: {
+        id: 1,
+        kind: "custom" as const,
+        name: "Test",
+        base_url: "https://models.test/v1",
+        api_key: "key",
+    },
+    model: {
+        slug: `${harness}-model`,
+        input_modalities: modalitied[harness] || ["text"],
+        output_modalities: ["text"],
+        supports_tools: false,
+    },
+    source: "pinned" as const,
+});
+
+mock.module("@/src/harness/resolve/resolve-harness-candidates", () => ({
+    default: async ({ harness }: { harness: string }) => {
+        harnesses.push(harness);
+        return [candidateFor(harness)];
+    },
+}));
+mock.module("@/src/harness/resolve/grab-model-rest-ms", () => ({
+    default: async () => 1000,
+}));
+mock.module("@/src/harness/providers/grab-harness-adapter", () => ({
+    default: () => ({
+        chat: async ({ candidate }: { candidate: { model: { slug: string } } }) => {
+            if (fail.includes(candidate.model.slug)) {
+                throw new Error(`${candidate.model.slug} can't watch`);
+            }
+
+            return { text: `Watched by ${candidate.model.slug}.` };
+        },
+    }),
+}));
+mock.module("@/src/functions/backend/db/harness/grab-harness-setting", () => ({
+    default: async ({ harness }: { harness: string }) => ({
+        harness,
+        fallback: true,
+        enabled: true,
+        options: {},
+        source: "default",
+    }),
+}));
+mock.module("@/src/harness/usage/record-harness-usage", () => ({
+    default: async () => {},
+}));
+
+const readVideo = (await import("./read-video")).default;
+
+const url = "data:video/mp4;base64,AAAA";
+const no_frames = async () => {
+    frames_reads++;
+    return null;
+};
+
+afterAll(() => {
+    mock.restore();
+});
+
+describe("readVideo", () => {
+    test("the dedicated video reading setting watches first", async () => {
+        harnesses = [];
+        fail = [];
+        modalitied = { video_reading: ["text", "video"], vision: ["text", "image", "video"] };
+        frames_reads = 0;
+
+        const text = await readVideo({ url, read_frames: no_frames });
+
+        expect(text).toBe("Watched by video_reading-model.");
+        expect(harnesses).toEqual(["video_reading", "vision"]);
+        expect(frames_reads).toBe(0);
+    });
+
+    test("a model that can't take video is skipped, and a failing tier falls through to frames", async () => {
+        harnesses = [];
+        fail = ["vision-model"];
+        modalitied = { video_reading: ["text", "image"], vision: ["text", "image", "video"] };
+        frames_reads = 0;
+
+        const text = await readVideo({
+            url,
+            read_frames: async () => {
+                frames_reads++;
+                return "From sampled frames.";
+            },
+        });
+
+        expect(text).toBe("From sampled frames.");
+        expect(frames_reads).toBe(1);
+    });
+
+    test("when nothing can watch and frames fail, the last error is thrown", async () => {
+        fail = ["video_reading-model", "vision-model"];
+        modalitied = { video_reading: ["text", "video"], vision: ["text", "video"] };
+
+        await expect(readVideo({ url, read_frames: no_frames })).rejects.toThrow(
+            "vision-model can't watch",
+        );
+    });
+});

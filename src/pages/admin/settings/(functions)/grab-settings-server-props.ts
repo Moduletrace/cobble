@@ -14,6 +14,7 @@ import grabLogRetentionOverview from "@/src/functions/backend/db/app-settings/gr
 import grabAskRetention from "@/src/functions/backend/db/app-settings/grab-ask-retention";
 import grabSessionLengthOverview from "@/src/functions/backend/db/app-settings/grab-bot-session-max-messages";
 import grabMessageLengthOverview from "@/src/functions/backend/db/app-settings/grab-bot-message-max-chars";
+import grabAttachmentSizeOverview from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
 import grabStorageQuotaOverview from "@/src/functions/backend/db/app-settings/grab-storage-quota-overview";
 import grabComputerWorkspaceQuotaOverview from "@/src/functions/backend/db/app-settings/grab-computer-workspace-quota-overview";
 import { grabSystemPromptAppendOverview } from "@/src/functions/backend/db/app-settings/grab-system-prompt-append";
@@ -65,6 +66,7 @@ export default async function grabSettingsServerProps({ req }: Params) {
             ask_retention: await grabAskRetention().catch(() => null),
             session_length: await grabSessionLengthOverview().catch(() => null),
             message_length: await grabMessageLengthOverview().catch(() => null),
+            attachment_size: await grabAttachmentSizeOverview().catch(() => null),
             running_version: runningVersion({ env: process.env }),
         },
     };

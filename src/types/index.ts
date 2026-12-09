@@ -1965,6 +1965,16 @@ export type MessageLengthOverview = {
 };
 
 /**
+ * The biggest file one chat message (or task) may carry (Settings >
+ * General, `grab-bot-attachment-max-bytes.ts`).
+ */
+export type AttachmentSizeOverview = {
+    max_mb: number;
+    default_mb: number;
+    max: number;
+};
+
+/**
  * How long ended crew requests are kept, and how many one place keeps
  * (Settings > General, `grab-ask-retention.ts`).
  */
@@ -3268,6 +3278,11 @@ export type PagePropsType = {
      */
     message_length?: MessageLengthOverview | null;
     /**
+     * The biggest file one chat message (or task) may carry, in MB, with
+     * the code's default (the General settings page).
+     */
+    attachment_size?: AttachmentSizeOverview | null;
+    /**
      * The build the page was rendered from (the `cobble-build` meta tag),
      * null in development. A send from an older build is refused so the
      * page reloads into the running one.
@@ -3345,6 +3360,11 @@ export type PagePropsType = {
      * characters (`grabBotMessageMaxChars`).
      */
     message_max_chars?: number | null;
+    /**
+     * The biggest file one chat message may carry, in bytes; checked by
+     * the composer before an upload, and again by the server.
+     */
+    attachment_max_bytes?: number | null;
     /**
      * The crew request the bot is answering here right now, so the thread
      * says what it's working on while the answer runs in a hidden session.

@@ -5,12 +5,14 @@ import type { HarnessWireParams } from "@/src/dict/harness-parameter-dict";
 
 /**
  * Part of a user message. Images are an https or `data:` URL; audio is
- * base64 with its format (`mp3`, `wav`, `webm`, `m4a`, ...).
+ * base64 with its format (`mp3`, `wav`, `webm`, `m4a`, ...); video is a
+ * `data:` URL in its media type (`video/mp4`, ...).
  */
 export type HarnessContentPart =
     | { type: "text"; text: string }
     | ({ type: "image"; name?: string } & HarnessToolImage)
-    | { type: "audio"; data: string; format: string; name?: string };
+    | { type: "audio"; data: string; format: string; name?: string }
+    | { type: "video"; url: string; name?: string };
 
 /**
  * An image a tool returned (a screenshot), or one attached by the user. A
@@ -224,6 +226,7 @@ export type HarnessUsageKind =
     | "image_edit"
     | "video"
     | "video_edit"
+    | "video_reading"
     | "embedding";
 
 export type HarnessChatParams = {

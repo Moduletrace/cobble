@@ -91,7 +91,7 @@ export type HarnessCallLimits = {
 };
 
 export type HarnessUsageCall = {
-    harness: "text" | "vision" | "transcription" | "speech" | "image" | "image_edit" | "video" | "video_edit" | "embedding";
+    harness: "text" | "vision" | "transcription" | "speech" | "image" | "image_edit" | "video" | "video_edit" | "video_reading" | "embedding";
     provider_id?: number;
     provider_name?: string;
     model_id?: number;

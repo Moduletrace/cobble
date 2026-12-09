@@ -65,5 +65,8 @@ function toWirePart({ part }: { part: HarnessContentPart }) {
                 type: "input_audio",
                 input_audio: { data: part.data, format: part.format },
             };
+
+        case "video":
+            return { type: "video_url", video_url: { url: part.url } };
     }
 }

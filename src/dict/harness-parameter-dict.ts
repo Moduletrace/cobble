@@ -145,15 +145,15 @@ export type HarnessWireParams = Record<
  * The harnesses whose models are chat models, so the only ones the
  * generation settings apply to.
  */
-export const HarnessParameterHarnesses = ["text", "vision"] as const;
+export const HarnessParameterHarnesses = ["text", "vision", "video_reading"] as const;
 
 export const HarnessParameterKeys = HarnessParameters.map((parameter) => parameter.key);
 
 /**
  * What each chat harness uses when nobody set anything, so a fresh install
  * is ready to go: bots are literal and repeatable (`Cobble`'s job is doing
- * the work it was asked for, not improvising), while media reading is a
- * lookup, so it stays at 0.
+ * the work it was asked for, not improvising), while media reading and
+ * video reading are lookups, so they stay at 0.
  */
 export const HarnessParameterDefaults: Partial<
     Record<
@@ -163,6 +163,7 @@ export const HarnessParameterDefaults: Partial<
 > = {
     text: { temperature: 0.3 },
     vision: { temperature: 0 },
+    video_reading: { temperature: 0 },
 };
 
 /**

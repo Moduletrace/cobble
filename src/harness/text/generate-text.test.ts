@@ -1,0 +1,117 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import HarnessError from "../harness-error";
+import type { HarnessCandidate, HarnessMessage } from "../types";
+
+let seen: { slug: string; parts: string[] }[] = [];
+let native_video_fails = true;
+let force_fail = false;
+let reads = 0;
+
+const candidate: HarnessCandidate = {
+    key: "1:meta/muse-ember-1.1:free",
+    provider: { id: 1, kind: "openrouter", base_url: "https://openrouter.ai/api/v1" },
+    model: {
+        slug: "meta/muse-ember-1.1:free",
+        input_modalities: ["text", "image", "video", "file", "audio"],
+        output_modalities: ["text"],
+        supports_tools: true,
+    },
+    source: "pinned",
+};
+
+mock.module("../providers/grab-harness-adapter", () => ({
+    default: () => ({
+        chat: async ({ candidate: c, messages }: { candidate: HarnessCandidate; messages: HarnessMessage[] }) => {
+            const parts: string[] = [];
+
+            for (const message of messages) {
+                if (!message.content || typeof message.content == "string") continue;
+                for (const part of message.content) parts.push(part.type);
+            }
+
+            seen.push({ slug: c.model.slug, parts });
+
+            if (force_fail || (native_video_fails && parts.includes("video"))) {
+                throw new HarnessError({
+                    message:
+                        "OpenRouter: No allowed providers are available for the selected model. Providers serving meta/muse-ember-1.1-20261208:free: meta, but your account's allowed-providers setting permits only: xai, google-vertex",
+                    status: 404,
+                    candidate_key: c.key,
+                });
+            }
+
+            return { text: "Seen it.", tool_calls: [], usage: { prompt_tokens: 1, completion_tokens: 1 } };
+        },
+    }),
+}));
+mock.module("@/src/functions/backend/db/harness/grab-harness-setting", () => ({
+    default: async () => ({ options: {} }),
+}));
+mock.module("./grab-chat-params", () => ({
+    default: async () => ({ source: "default", paramsFor: () => ({}) }),
+}));
+mock.module("../usage/record-harness-usage", () => ({
+    default: async () => {},
+}));
+mock.module("../resolve/grab-model-rest-ms", () => ({
+    default: async () => 1000,
+}));
+
+const generateText = (await import("./generate-text")).default;
+
+afterAll(() => {
+    mock.restore();
+});
+
+const read_video = async () => {
+    reads++;
+    return "A cat crosses the yard.";
+};
+
+const messages: HarnessMessage[] = [
+    { role: "system", content: "You are a bot." },
+    {
+        role: "user",
+        content: [
+            { type: "text", text: "What's in this video?" },
+            { type: "video", url: "data:video/mp4;base64,AAAA", name: "clip.mp4" },
+        ],
+    },
+];
+
+describe("generateText", () => {
+    test("a native video rejection retries the same candidate with the video read, not a fallback model", async () => {
+        seen = [];
+        native_video_fails = true;
+        reads = 0;
+
+        const result = await generateText({ messages, candidates: [candidate], read_video });
+
+        expect(result.candidate).toBe(candidate);
+        expect(result.text).toBe("Seen it.");
+        expect(seen.length).toBe(2);
+        expect(seen[0]?.parts).toContain("video");
+        expect(seen[1]?.parts).not.toContain("video");
+        expect(reads).toBe(1);
+    });
+
+    test("a video-shaped rejection with no video in the messages does not retry", async () => {
+        seen = [];
+        native_video_fails = true;
+        force_fail = true;
+        reads = 0;
+
+        const no_video: HarnessMessage[] = [
+            { role: "system", content: "You are a bot." },
+            { role: "user", content: "What's in this video?" },
+        ];
+
+        await expect(
+            generateText({ messages: no_video, candidates: [candidate], read_video }),
+        ).rejects.toThrow("No allowed providers");
+        expect(seen.length).toBe(1);
+        expect(reads).toBe(0);
+
+        force_fail = false;
+    });
+});

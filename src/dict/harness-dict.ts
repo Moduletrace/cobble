@@ -26,6 +26,14 @@ export const Harnesses = [
         install_wide: false,
     },
     {
+        title: "Video reading",
+        value: "video_reading",
+        automatic: false,
+        description: `Watches videos for the text model when neither it nor the media reading model takes video input itself. Until a model is picked here, the media reading model's video-capable models (if any) watch, and after that sampled frames plus the soundtrack are read.`,
+        required: false,
+        install_wide: false,
+    },
+    {
         title: "Transcription",
         value: "transcription",
         automatic: false,
@@ -101,6 +109,7 @@ export function isInstallWideHarness({ harness }: { harness: HarnessKind }) {
 export const HarnessFallbacks: Partial<Record<HarnessKind, HarnessKind>> = {
     image_edit: "image",
     video_edit: "video",
+    video_reading: "vision",
 };
 
 /**

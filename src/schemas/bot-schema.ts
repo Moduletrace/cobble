@@ -40,6 +40,14 @@ export const SaveMessageLengthRequestSchema = z.object({
     max_chars: z.coerce.number().int().min(0).max(AppData.BotMessageMaxCharsMax),
 });
 
+/**
+ * The biggest file one chat message (or task) may carry, in MB (Settings >
+ * General). Zero puts the code's default back.
+ */
+export const SaveAttachmentSizeRequestSchema = z.object({
+    max_mb: z.coerce.number().int().min(0).max(AppData.BotAttachmentMaxMbMax),
+});
+
 export const SendBotMessageRequestSchema = z.object({
     bot_id: z.coerce.number().int().positive("Pick a bot to message"),
     workspace_id: WorkspaceIdField,

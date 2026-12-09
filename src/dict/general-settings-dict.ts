@@ -155,11 +155,14 @@ export const GeneralSettingsSections: GeneralSettingsSection[] = [
     {
         key: "messages",
         title: "Messages",
-        description: "How long a message users may send to a bot, and the longest one the bot may answer.",
+        description: "How long a message users may send to a bot, how big a file it may carry, and the longest one the bot may answer.",
         readable_by: "everyone",
         editable_by: "super_admin",
         citable: true,
-        fields: [{ key: "max_chars", title: "Longest message", kind: "characters" }],
+        fields: [
+            { key: "max_chars", title: "Longest message", kind: "characters" },
+            { key: "max_mb", title: "Largest attachment", kind: "mb" },
+        ],
     },
     {
         key: "connectors",

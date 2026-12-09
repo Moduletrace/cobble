@@ -6,6 +6,8 @@ import audioReadingKey from "../media/audio-reading-key";
 import imageReadingKey from "../media/image-reading-key";
 import MediaReadings from "../media/media-readings";
 import readImage from "../media/read-image";
+import readVideo from "../media/read-video";
+import videoReadingKey from "../media/video-reading-key";
 import type {
     HarnessContentPart,
     HarnessMessage,
@@ -29,6 +31,13 @@ type Params = {
      */
     sees_images?: boolean;
     /**
+     * Force every video through the reading cascade, even when the model
+     * takes video: set when the same candidate already rejected a native
+     * video (its provider can't serve this model with video input), so
+     * the retry keeps the model and defers only the video.
+     */
+    read_videos?: boolean;
+    /**
      * Readings by media key, kept across candidates and steps so nothing is
      * read twice.
      */
@@ -50,32 +59,38 @@ type Params = {
      */
     workspace_id?: number | string | null;
     read_image?: typeof readImage;
+    read_video?: typeof readVideo;
     transcribe?: typeof transcribeAudio;
 };
 
 /**
  * Fits messages to a model's inputs: images it can't see (attached or
- * returned by tools) are read by the media reading harness and audio it
- * can't hear is transcribed, each replaced with a `[bracketed]` reading.
- * When the text setting turns on the model's own media reading, a model
- * that takes images gets them as they are, and the media reading harness
- * is only the fallback. A part that can't be read says so instead
- * of failing the call.
+ * returned by tools) are read by the media reading harness, audio it
+ * can't hear is transcribed and video it can't take is watched by a
+ * video reading model (or, failing that, sampled frames plus the
+ * soundtrack), each replaced with a `[bracketed]` reading. When the
+ * text setting turns on the model's own media reading, a model that
+ * takes images gets them as they are, and the media reading harness is
+ * only the fallback. A part that can't be read says so instead of
+ * failing the call.
  */
 export default async function prepareMessagesForModel({
     messages,
     model,
     sees_images = false,
+    read_videos = false,
     cache,
     readings = MediaReadings,
     signal,
     bot_id,
     workspace_id,
     read_image = readImage,
+    read_video = readVideo,
     transcribe = transcribeAudio,
 }: Params): Promise<HarnessMessage[]> {
     const sees = sees_images && model.input_modalities.includes("image");
     const hears = model.input_modalities.includes("audio");
+    const watches = !read_videos && model.input_modalities.includes("video");
     let replaced = false;
 
     const fitPart = async (
@@ -108,6 +123,23 @@ export default async function prepareMessagesForModel({
 
                         return part.redact ? part.redact(reading) : reading;
                     },
+                }),
+            };
+        }
+
+        if (part.type == "video" && !watches) {
+            replaced = true;
+            return {
+                type: "text",
+                text: await readOnce({
+                    key: videoReadingKey({ url: part.url }),
+                    label: `Video${part.name ? ` "${part.name}"` : ""}, read for this model`,
+                    cache,
+                    readings,
+                    share: true,
+                    signal,
+                    read: () =>
+                        read_video({ url: part.url, name: part.name, signal, bot_id, workspace_id }),
                 }),
             };
         }
