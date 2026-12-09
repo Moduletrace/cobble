@@ -67,7 +67,7 @@ test("an image and a video share the same tile classes", () => {
         ],
     });
 
-    expect(html.match(/h-48 w-64/g)?.length).toBe(2);
+    expect(html.match(/h-32 w-32/g)?.length).toBe(2);
 });
 
 test("with the conversation's gallery provided it still shows its thumbnails", () => {
