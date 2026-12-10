@@ -38,7 +38,7 @@ export default function deferredToolsNote({ tools }: { tools: HarnessTool[] }) {
         ),
     ];
 
-    return `Tools you can load: these are available to you but not loaded yet, to keep each step small. Call ${LoadToolsToolName} with what you need (one call can load several), then call them: exact names, a family's name for all of it, or "<prefix>*". Don't load what you won't use.\n${lines.join("\n")}`;
+    return `Tools you can load: these are listed by name only. Their definitions aren't sent with this turn, so load them first with ${LoadToolsToolName} (one call can load several names, or a whole family like "browser"), then call them on the next turn: exact names, a family's name for all of it, or "<prefix>*". Don't load what you won't use.\n${lines.join("\n")}`;
 }
 
 function shortDescription({ text }: { text: string }) {
