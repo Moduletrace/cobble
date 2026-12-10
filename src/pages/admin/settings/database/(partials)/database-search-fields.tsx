@@ -18,7 +18,13 @@ type Props = {
  * it matches. Enter (or the clear button, which runs it empty) is what asks
  * for it, so typing doesn't fire a query a keystroke.
  */
-export default function DatabaseSearchFields({ search, mode, loading, onSubmit, onChangeMode }: Props) {
+export default function DatabaseSearchFields({
+    search,
+    mode,
+    loading,
+    onSubmit,
+    onChangeMode,
+}: Props) {
     const [value, set_value] = useState(search);
 
     // The search the browser is showing can change without this input: the
@@ -33,7 +39,8 @@ export default function DatabaseSearchFields({ search, mode, loading, onSubmit, 
                 disabled={loading}
                 onChange={(event) => set_value(event.target.value)}
                 onKeyDown={(event) => {
-                    if (event.key == "Enter") onSubmit(event.currentTarget.value);
+                    if (event.key == "Enter")
+                        onSubmit(event.currentTarget.value);
                 }}
                 clearInputProps={{
                     onClick: () => {
@@ -42,6 +49,7 @@ export default function DatabaseSearchFields({ search, mode, loading, onSubmit, 
                     },
                 }}
                 wrapperWrapperProps={{ className: "w-full grow" }}
+                autoFocus
             />
             <Select
                 title="How the search matches"

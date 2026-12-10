@@ -3,11 +3,20 @@ import type { HarnessProviderConfig } from "../../types";
 
 /**
  * What the provider's `/models` answers. `null` makes the body unreadable.
+ * `dashscope_payload` answers the native list on a DashScope host;
+ * `dashscope_fails` makes that call throw, as Token Plan's 404 would.
  */
 let payload: unknown = null;
+let dashscope_payload: unknown = null;
+let dashscope_fails = false;
 
 mock.module("./provider-request", () => ({
-    default: async () => ({ json: async () => payload }),
+    default: async ({ path }: { path: string }) =>
+        path.startsWith("/api/v1/models")
+            ? dashscope_fails
+                ? Promise.reject(new Error("404"))
+                : { json: async () => dashscope_payload }
+            : { json: async () => payload },
 }));
 
 const { default: listModels } = await import("./list-models");
@@ -20,6 +29,8 @@ const signal = new AbortController().signal;
 
 beforeEach(() => {
     payload = null;
+    dashscope_payload = null;
+    dashscope_fails = false;
 });
 
 describe("listModels empty and unreadable lists (M1)", () => {
@@ -56,5 +67,71 @@ describe("listModels empty and unreadable lists (M1)", () => {
         await expect(
             listModels({ provider: { ...provider, kind: "openrouter" }, signal }),
         ).rejects.toThrow("empty model list");
+    });
+});
+
+describe("listModels DashScope enrichment", () => {
+    const dashscope_provider: HarnessProviderConfig = {
+        kind: "custom",
+        base_url:
+            "https://ws-example.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+        name: "Alibaba Cloud",
+    };
+
+    const happywan = {
+        model: "happywan",
+        name: "HappyWan",
+        capabilities: ["VG"],
+        features: ["video-edit"],
+        inference_metadata: {
+            request_modality: ["Text", "Image", "Audio", "Video"],
+            response_modality: ["Video"],
+        },
+    };
+
+    test("declared modalities replace the slug guess", async () => {
+        payload = { data: [{ id: "happywan" }] };
+        dashscope_payload = { output: { models: [happywan] } };
+
+        const models = await listModels({ provider: dashscope_provider, signal });
+
+        expect(models).toHaveLength(1);
+        expect(models[0]?.input_modalities).toEqual([
+            "text",
+            "image",
+            "audio",
+            "video",
+        ]);
+        expect(models[0]?.output_modalities).toEqual(["video"]);
+        expect(models[0]?.supports_tools).toEqual(false);
+    });
+
+    test("a model missing from the native list keeps its slug guess", async () => {
+        payload = { data: [{ id: "happywan" }, { id: "wan2.7-image-pro" }] };
+        dashscope_payload = { output: { models: [happywan] } };
+
+        const models = await listModels({ provider: dashscope_provider, signal });
+        const image = models.find((model) => model.slug == "wan2.7-image-pro");
+
+        expect(image?.output_modalities).toEqual(["image"]);
+    });
+
+    test("a native list that fails (Token Plan 404) keeps the slug guess", async () => {
+        payload = { data: [{ id: "happywan" }] };
+        dashscope_fails = true;
+
+        const models = await listModels({ provider: dashscope_provider, signal });
+
+        expect(models[0]?.output_modalities).toEqual(["video"]);
+    });
+
+    test("a host that is not DashScope never fetched the native list", async () => {
+        payload = { data: [{ id: "alpha" }] };
+        dashscope_payload = { output: { models: [happywan] } };
+
+        const models = await listModels({ provider, signal });
+
+        expect(models[0]?.slug).toEqual("alpha");
+        expect(models[0]?.output_modalities).toEqual(["text"]);
     });
 });

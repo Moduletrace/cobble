@@ -27,6 +27,19 @@ describe("guessModelModalities", () => {
         expect(outputs("wan2.7-image-pro")).toEqual(["image"]);
         expect(outputs("wan3.0-video")).toEqual(["video"]);
         expect(outputs("wan2.1-t2v-14b")).toEqual(["video"]);
+        expect(outputs("happywan")).toEqual(["video"]);
+        expect(outputs("happywan-prime")).toEqual(["video"]);
+        expect(outputs("alibaba/happywan")).toEqual(["video"]);
+        expect(outputs("happyhorse-1.0")).toEqual(["video"]);
+        expect(outputs("happyhorse-1.1")).toEqual(["video"]);
+        expect(guessModelModalities({ slug: "happywan" }).input_modalities).toEqual([
+            "text",
+            "image",
+            "video",
+        ]);
+        expect(
+            guessModelModalities({ slug: "happyhorse-1.0" }).input_modalities,
+        ).toEqual(["text", "image"]);
         expect(guessModelModalities({ slug: "sora-2" }).input_modalities).toEqual([
             "text",
             "image",

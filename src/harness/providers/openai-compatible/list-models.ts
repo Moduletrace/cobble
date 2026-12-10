@@ -6,7 +6,9 @@ import openRouterModelToCatalog, {
     type OpenRouterModel,
 } from "../openrouter/openrouter-model-to-catalog";
 import cloudflareAiRoot from "./cloudflare-ai-hosts";
+import { isDashScopeHost } from "./dashscope-hosts";
 import listCloudflareModels from "./list-cloudflare-models";
+import listDashscopeModels from "./list-dashscope-models";
 import providerRequest from "./provider-request";
 
 /**
@@ -85,17 +87,45 @@ const listModels: HarnessAdapter["listModels"] = async ({
             );
     }
 
-    return items
+    /**
+     * DashScope hosts also serve a native model list saying what each
+     * model takes and makes (and whether it calls tools), which the
+     * compatible `/models` ids alone can't. It only enriches: the ids
+     * stay the source of truth for what this key can call, a model
+     * missing from the native list keeps its slug guess, and a host
+     * that doesn't serve it (Token Plan) changes nothing.
+     */
+    const dashscope = isDashScopeHost({ base_url: provider.base_url })
+        ? await listDashscopeModels({ provider, free: preset.local, signal })
+        : null;
+
+    const compatibleSlugs = items
         .map((item) => (typeof item == "string" ? item : item?.id))
-        .filter((slug): slug is string => typeof slug == "string" && !!slug)
-        .map(
-            (slug): HarnessCatalogModel => ({
+        .filter((slug): slug is string => typeof slug == "string" && !!slug);
+
+    /**
+     * DashScope's native list is the source of truth for what each model
+     * takes and makes; the compatible `/models` only lists ids. A model
+     * the host serves natively but the compatible route doesn't list still
+     * gets synced (Token Plan's compatible routes list few models while its
+     * native catalog is much bigger), so add the native-only slugs too.
+     */
+    const allSlugs = [
+        ...compatibleSlugs,
+        ...(dashscope
+            ? [...dashscope.keys()].filter((slug) => !compatibleSlugs.includes(slug))
+            : []),
+    ];
+
+    return allSlugs.map(
+        (slug): HarnessCatalogModel =>
+            dashscope?.get(slug) || {
                 slug,
                 name: slug,
                 free: preset.local,
                 ...guessModelModalities({ slug }),
-            }),
-        );
+            },
+    );
 };
 
 export default listModels;

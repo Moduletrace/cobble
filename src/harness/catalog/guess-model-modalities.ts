@@ -23,11 +23,11 @@ const ImageOut = /dall-e|gpt-image|imagen|flux|stable-diffusion|sdxl|image-gen|q
  * (`wan2.7-image`) is left for the image check; a version number alone
  * is not enough, since that is how those image ids are spelled.
  */
-const VideoOut = /sora|(?:^|[-_/])veo(?=$|[-_:.\d])|kling|seedance|hailuo|(?:^|[-_/])wan(?![\d.-]*image)|runway|aleph|video/i;
+const VideoOut = /sora|(?:^|[-_/])veo(?=$|[-_:.\d])|kling|seedance|hailuo|happy(?:wan|horse)|(?:^|[-_/])wan(?![\d.-]*image)|runway|aleph|video/i;
 /**
  * Video models that take a video to change.
  */
-const VideoIn = /video-?edit|aleph|seedance-?2|wan-?3|(?:^|[-_/])v2v(?=$|[-_:.])/i;
+const VideoIn = /video-?edit|aleph|seedance-?2|happywan|wan-?3|(?:^|[-_/])v2v(?=$|[-_:.])/i;
 const Embedding = /embed/i;
 /**
  * Chat families that read images.
