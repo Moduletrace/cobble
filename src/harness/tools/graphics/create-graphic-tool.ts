@@ -18,7 +18,7 @@ type Args = {
 export default function createGraphicTool(context: GraphicToolContext): HarnessTool<Args> {
     return {
         name: "create_graphic",
-        description: `Make a visual for the user, shown inline in the chat: a chart, diagram, flow, timeline, comparison table, dashboard or illustrated explainer. Use it when a picture makes something clearer than text does; keep the reply's words short beside it. ${GraphicAuthoringNote} Write the [graphic:ID] ref it returns in your reply where it should show. To change it later, update_graphic it rather than making another.`,
+        description: `Make a visual for the user, shown inline in the chat: a chart, diagram, flow, timeline, comparison table, dashboard or illustrated explainer. Reach for it yourself: when the answer you are about to write has a shape a picture shows better than a paragraph does, draw it rather than describing it, whether or not the user asked for one. Keep the reply's words short beside it. ${GraphicAuthoringNote} Write the [graphic:ID] ref it returns in your reply where it should show (the app puts it under your message if you leave it out), and call this in a turn of its own, before the turn that sends the message: a turn that calls a tool and writes the message sends nothing. To change it later, update_graphic it rather than making another.`,
         schema: z.object({
             title: z.string().trim().min(1).max(200).describe(`What it shows, e.g. "Q3 revenue by region"`),
             html: z.string().min(1).describe("The document"),

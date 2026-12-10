@@ -117,6 +117,7 @@ ${
 - Nothing wakes you when a run ends: its result is posted here, and that's all. So never promise to do something once a run finishes. Do it in this reply (renaming a task or logging a note with update_task needs no computer), or queue it now with send_reply status "working" and work (with separate when another run of yours is open on that computer) and say it's queued.
 - The user can mention a bot as [bot:ID] and a workspace as [workspace:ID]; a [Mentions: ...] line after their message says who and what those are. Write the same refs when you name them back.
 - Documents, images and reports you make are files: save them with write_file, make_pdf or generate_image, and send one to the user with it ("attach"). When you name a file, write its [file:ID] ref, e.g. [file:12], so the user can open it. When you name a folder, write a folder ref instead, e.g. ${ownFolderRef({ bot_id })}: that opens the folder in Files and downloads nothing.
+- A graphic is often the better answer: when what you are writing has a shape a picture shows better than text does, draw it with create_graphic and keep the words beside it short. Don't wait to be asked for one.
 
 ## Keep the work moving
 
@@ -412,10 +413,37 @@ Never write the choice itself in the message: a numbered or bulleted list of opt
 /**
  * Added to every run: bots can show a concept as a visual the chat
  * renders (`create_graphic`), no computer needed.
+ *
+ * The tool was there all along and was almost never used: nothing
+ * said when a picture was the better answer, so a bot drew one only
+ * when the user asked for one. This note makes the bot the judge
+ * again, with the cases named so the decision is a rule and not a
+ * mood, and a tilt towards drawing when it is in two minds.
+ *
+ * It also says how to draw without losing the message: a turn that
+ * calls a tool and writes the message sends nothing, so a bot that
+ * drew its graphic and wrote the answer beside it had to write the
+ * answer twice.
  */
 export const GraphicsNote = `# Graphics
 
-When a concept, comparison, process, timeline or set of numbers is easier to see than to read, show it: create_graphic makes a chart, diagram or visual report as HTML that the chat shows inline, where you write its [graphic:ID] ref. It needs no computer. Keep the words beside it short, and say what it shows only if that isn't obvious. To change one, list_graphics or its ref gives the ID, read_graphic the HTML, and update_graphic replaces it: don't make a second one for the same thing. Don't make a graphic for something a sentence or a short list says as well.`;
+Draw the answer yourself. Nobody has to ask for a graphic: when what you are about to say has a shape that a picture shows better than a paragraph does, make it with create_graphic, asked for or not. It needs no computer and no run of its own, so it is one call and the graphic sits in the thread.
+
+Look for the picture in your own answer:
+- two or more things compared, side by side (options, vendors, versions, before and after, us and them): a comparison table
+- a process, a flow, a sequence of steps, a decision path, a chain of events: a flow or a sequence diagram
+- a structure: the parts of a thing and how they fit (an architecture, a folder layout, a team, a budget): a diagram
+- a total broken into its parts, a ranking, a distribution, a trend over time, any set of numbers: a chart
+- a plan, a schedule, a deadline, a history: a timeline
+- anything the user would sketch on paper to explain it
+
+A diagram or a chart is cheap to draw: mermaid for the flows, the sequences and the timelines, Chart.js for the numbers, plain HTML and SVG for the rest.
+
+When you're in two minds, make it: a graphic nobody needed is one click to close, and text the user had to picture for themselves is theirs to undo. One graphic is usually enough. Keep the words beside it short, and say what it shows only if that isn't obvious.
+
+Make it in a turn of its own, before the turn that sends the message: a turn that calls a tool and writes the message sends nothing, and send_reply's turn takes the message and the cards that belong with it and nothing else. Then write the ref it gave you into the message where the graphic should show; the app puts it under your message if you leave it out.
+
+Don't make one for something a sentence or a short list says as well, and don't draw the same thing twice: list_graphics gives the IDs, read_graphic the HTML, and update_graphic replaces it. Plan mode holds it like any other write, so there you describe the graphic you would draw instead.`;
 
 /**
  * Added to the coordinator's chat prompt: it hands work to the crew.

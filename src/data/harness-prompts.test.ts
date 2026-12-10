@@ -26,6 +26,7 @@ import {
     PlanActiveNote,
     PlanPausedNote,
     RetryFailureNote,
+    GraphicsNote,
 } from "./harness-prompts";
 import computerRunDirs from "@/src/utils/computer-work-dirs";
 
@@ -398,6 +399,49 @@ describe("plan notes", () => {
 
     test("a paused plan is the user's to resume", () => {
         expect(PlanPausedNote({ plan: { ...plan, status: "paused" } })).toContain("paused by the user");
+    });
+});
+
+
+/**
+ * A graphic was almost never drawn: the tool was there, and nothing
+ * said when a picture was the better answer, so a bot made one only
+ * when the user asked. The note now hands the bot the cases and the
+ * tilt, and says how to draw without losing the message written with
+ * it.
+ */
+describe("GraphicsNote", () => {
+    test("tells the bot to draw the answer itself, without being asked", () => {
+        expect(GraphicsNote).toContain("Nobody has to ask for a graphic");
+        expect(GraphicsNote).toContain("make it with create_graphic, asked for or not");
+        expect(GraphicsNote).toContain("When you're in two minds, make it");
+        expect(GraphicsNote).not.toContain("\u2014");
+    });
+
+    test("names the cases where a picture beats a paragraph", () => {
+        expect(GraphicsNote).toContain("two or more things compared, side by side");
+        expect(GraphicsNote).toContain("a process, a flow, a sequence of steps");
+        expect(GraphicsNote).toContain("a total broken into its parts");
+        expect(GraphicsNote).toContain("a plan, a schedule, a deadline, a history");
+    });
+
+    test("says how to draw without losing the message written with it", () => {
+        expect(GraphicsNote).toContain("a turn that calls a tool and writes the message sends nothing");
+        expect(GraphicsNote).toContain("the app puts it under your message if you leave it out");
+    });
+
+    test("keeps the guardrail and the housekeeping", () => {
+        expect(GraphicsNote).toContain("Don't make one for something a sentence or a short list says as well");
+        expect(GraphicsNote).toContain("don't draw the same thing twice");
+        expect(GraphicsNote).toContain("update_graphic replaces it");
+    });
+
+    test("a chat reply is told to consider a graphic while answering", () => {
+        const note = chatReplyNote({ bot_id: 3 });
+
+        expect(note).toContain("A graphic is often the better answer");
+        expect(note).toContain("Don't wait to be asked for one");
+        expect(note).not.toContain("\u2014");
     });
 });
 
