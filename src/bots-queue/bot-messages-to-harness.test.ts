@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { BotStoppedMessage } from "@/src/dict/bot-queue-dict";
 import botMessagesToHarness from "./bot-messages-to-harness";
 
 const message = (author: "user" | "bot", text: string) => ({ author, text });
@@ -352,6 +353,35 @@ describe("botMessagesToHarness with reactions", () => {
         ).toEqual([
             { role: "user", content: "hi" },
             { role: "assistant", content: "hello" },
+        ]);
+    });
+
+    test("skips the app's fallback stopped notice so retries still end on the user", () => {
+        expect(
+            botMessagesToHarness({
+                messages: [
+                    message("user", "Hello"),
+                    message("bot", BotStoppedMessage),
+                ],
+            }),
+        ).toEqual([{ role: "user", content: "Hello" }]);
+    });
+
+    test("keeps model-written stopped summaries and task stopped notices", () => {
+        expect(
+            botMessagesToHarness({
+                messages: [
+                    message("user", "Check the logs"),
+                    message("bot", "Stopped. I checked the first file."),
+                    message("user", "Run the audit"),
+                    message("bot", `${BotStoppedMessage} I was on **The audit**.`),
+                ],
+            }),
+        ).toEqual([
+            { role: "user", content: "Check the logs" },
+            { role: "assistant", content: "Stopped. I checked the first file." },
+            { role: "user", content: "Run the audit" },
+            { role: "assistant", content: `${BotStoppedMessage} I was on **The audit**.` },
         ]);
     });
 });

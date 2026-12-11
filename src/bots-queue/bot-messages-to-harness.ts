@@ -1,5 +1,6 @@
 import isCrewMessage from "@/src/utils/is-crew-message";
 import { BotMessageReactions } from "@/src/dict/bot-dict";
+import { BotStoppedMessage } from "@/src/dict/bot-queue-dict";
 import describeToolUses from "@/src/harness/text/describe-tool-uses";
 import type { HarnessContentPart, HarnessMessage, HarnessToolUse } from "@/src/harness/types";
 import type { BotMessageReaction, BotMessageWithAttachments } from "@/src/types";
@@ -59,6 +60,7 @@ export default function botMessagesToHarness({ messages, parts, refs }: Params):
 
     for (const message of messages) {
         if (message.failed_job_id) continue;
+        if (isAppStoppedNotice({ message })) continue;
 
         const role = message.author == "user" ? "user" : "assistant";
         const content = messageParts({ message, role, parts, refs });
@@ -264,6 +266,25 @@ function replyContext({
     const quote = message.reply_to.text.trim().slice(0, 500) || "(a file)";
 
     return `[Replying to ${message.reply_to.author == "user" ? "the user's own earlier message" : "your earlier message"}: "${quote}"]${text ? `\n\n${text}` : ""}`;
+}
+
+/**
+ * The app's fallback line when a stopped run had nothing of its own to
+ * report (`stopBotJobs`): like a failure notice, it is the app's record
+ * rather than the model's words, so replaying it as an assistant turn
+ * would both invent a reply and leave retries ending on a model turn.
+ */
+function isAppStoppedNotice({
+    message,
+}: {
+    message: Pick<Params["messages"][number], "author" | "text" | "tool_log" | "task_ids">;
+}) {
+    return (
+        message.author == "bot" &&
+        !message.tool_log &&
+        !message.task_ids &&
+        (message.text?.trim() || "") == BotStoppedMessage
+    );
 }
 
 /**

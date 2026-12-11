@@ -6,6 +6,7 @@ import readReasoning from "./read-reasoning";
 type WireToolCall = {
     id?: string;
     function?: { name?: string; arguments?: string | object };
+    extra_content?: Record<string, unknown>;
 };
 
 type Params = {
@@ -74,14 +75,29 @@ export default function readChatResponse({
         (choice.message.tool_calls || []) as WireToolCall[]
     )
         .filter((call) => call.function?.name)
-        .map((call, index) => ({
-            id: call.id || `call_${index}`,
-            name: call.function!.name!,
-            arguments:
-                typeof call.function!.arguments == "string"
-                    ? call.function!.arguments
-                    : JSON.stringify(call.function!.arguments || {}),
-        }));
+        .map((call, index) => {
+            const extra_content =
+                call.extra_content &&
+                typeof call.extra_content == "object" &&
+                !Array.isArray(call.extra_content)
+                    ? call.extra_content
+                    : undefined;
+
+            return {
+                id: call.id || `call_${index}`,
+                name: call.function!.name!,
+                arguments:
+                    typeof call.function!.arguments == "string"
+                        ? call.function!.arguments
+                        : JSON.stringify(call.function!.arguments || {}),
+                ...(extra_content ? { extra_content } : {}),
+            };
+        });
+
+    const reasoning_details =
+        Array.isArray(choice.message.reasoning_details) && choice.message.reasoning_details.length
+            ? choice.message.reasoning_details
+            : undefined;
 
     return {
         text: text || null,
@@ -94,6 +110,7 @@ export default function readChatResponse({
          * what a model writes inline instead).
          */
         reasoning: readReasoning({ message: choice.message }),
+        ...(reasoning_details ? { reasoning_details } : {}),
         usage: json.usage
             ? {
                   prompt_tokens: json.usage.prompt_tokens,

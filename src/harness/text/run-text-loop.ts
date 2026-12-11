@@ -532,6 +532,15 @@ export default async function runTextLoop({
     const run_system = defer ? `${system}\n\n${deferredToolsNote({ tools: deferrable })}` : system;
     const media_cache = new Map<string, string>();
     const transcript: HarnessMessage[] = [...messages];
+
+    /**
+     * Providers such as Google Gemini reject requests ending on a model turn
+     * (`INVALID_ARGUMENT`), so ensure every run enters the loop ending on a
+     * user turn.
+     */
+    if (!transcript.length || transcript[transcript.length - 1]?.role == "assistant") {
+        pushUserTurn({ transcript, content: "Continue." });
+    }
     const usage: Required<Omit<HarnessUsage, "cached_tokens">> = {
         prompt_tokens: 0,
         completion_tokens: 0,
@@ -1175,6 +1184,7 @@ export default async function runTextLoop({
             role: "assistant",
             content: answer.text,
             ...(tool_calls.length ? { tool_calls } : {}),
+            ...(answer.reasoning_details?.length ? { reasoning_details: answer.reasoning_details } : {}),
         });
 
         await onStep?.({

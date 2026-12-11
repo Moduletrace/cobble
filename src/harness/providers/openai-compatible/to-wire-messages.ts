@@ -1,13 +1,24 @@
+import type { HarnessProviderKind } from "@/src/dict/harness-provider-dict";
 import type { HarnessContentPart, HarnessMessage } from "../../types";
 
 type Params = {
     messages: HarnessMessage[];
+    /**
+     * Provider kind (`google`, `openrouter`, ...): provider-specific
+     * extensions such as Google's `extra_content.google.thought_signature`
+     * and OpenRouter's `reasoning_details` are only echoed to providers that
+     * expect them, so cross-provider fallbacks never trip strict schemas.
+     */
+    kind?: HarnessProviderKind;
 };
 
 /**
  * Harness messages in the OpenAI chat completions format.
  */
-export default function toWireMessages({ messages }: Params) {
+export default function toWireMessages({ messages, kind }: Params) {
+    const keep_extra_content = !kind || kind == "google" || kind == "openrouter" || kind == "custom";
+    const keep_reasoning_details = !kind || kind == "openrouter" || kind == "custom";
+
     return messages.map((message) => {
         switch (message.role) {
             case "system":
@@ -28,6 +39,9 @@ export default function toWireMessages({ messages }: Params) {
                 return {
                     role: "assistant",
                     content: message.content,
+                    ...(keep_reasoning_details && message.reasoning_details?.length
+                        ? { reasoning_details: message.reasoning_details }
+                        : {}),
                     ...(message.tool_calls?.length
                         ? {
                               tool_calls: message.tool_calls.map((call) => ({
@@ -37,6 +51,9 @@ export default function toWireMessages({ messages }: Params) {
                                       name: call.name,
                                       arguments: call.arguments,
                                   },
+                                  ...(keep_extra_content && call.extra_content
+                                      ? { extra_content: call.extra_content }
+                                      : {}),
                               })),
                           }
                         : {}),

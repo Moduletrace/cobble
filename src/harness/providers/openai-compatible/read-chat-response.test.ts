@@ -93,4 +93,45 @@ describe("readChatResponse", () => {
             expect(error.retryable).toBe(false);
         }
     });
+
+    test("preserves tool-call extra_content and message reasoning_details", () => {
+        const extra_content = { google: { thought_signature: "sig_123" } };
+        const reasoning_details = [{ type: "reasoning.encrypted", data: "enc_abc" }];
+
+        expect(
+            read({
+                choices: [
+                    {
+                        finish_reason: "tool_calls",
+                        message: {
+                            content: null,
+                            reasoning_details,
+                            tool_calls: [
+                                {
+                                    id: "c1",
+                                    type: "function",
+                                    function: { name: "browser_tabs", arguments: "{}" },
+                                    extra_content,
+                                },
+                            ],
+                        },
+                    },
+                ],
+            }),
+        ).toEqual({
+            text: null,
+            reasoning: null,
+            reasoning_details,
+            tool_calls: [
+                {
+                    id: "c1",
+                    name: "browser_tabs",
+                    arguments: "{}",
+                    extra_content,
+                },
+            ],
+            finish_reason: "tool_calls",
+            usage: undefined,
+        });
+    });
 });

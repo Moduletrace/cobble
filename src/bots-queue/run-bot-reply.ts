@@ -68,6 +68,7 @@ import openBotSkills from "@/src/harness/tools/skills/open-bot-skills";
 import openBotKnowledgebases from "@/src/harness/tools/knowledgebases/open-bot-knowledgebases";
 import grabKnowledgebaseContext from "@/src/harness/tools/knowledgebases/grab-knowledgebase-context";
 import messagesToTurns from "./messages-to-turns";
+import ensureReplyUserTurn from "./ensure-reply-user-turn";
 import unsentAnswerMessage from "./unsent-answer-message";
 import grabOpenSessionRuns from "@/src/functions/backend/db/bots-queue/grab-open-session-runs";
 import composeBrowsersNote from "./compose-browsers-note";
@@ -815,7 +816,11 @@ export default async function runBotReply({
             ]
                 .filter(Boolean)
                 .join("\n\n"),
-            messages: await messagesToTurns({ messages: history, user_id }),
+            messages: ensureReplyUserTurn({
+                turns: await messagesToTurns({ messages: history, user_id }),
+                is_retry,
+                on_plan_step,
+            }),
             tools: plan_mode
                 ? gatePlanModeTools({ tools: groupTools({ tools: reply_tools }) })
                 : groupTools({ tools: reply_tools }),

@@ -56,6 +56,12 @@ export type HarnessToolCall = {
      * JSON text, exactly as the model wrote it.
      */
     arguments: string;
+    /**
+     * Provider-specific tool-call metadata (such as Google Gemini's
+     * `extra_content.google.thought_signature` on OpenAI-compatible
+     * responses) that must be echoed back on later turns.
+     */
+    extra_content?: Record<string, unknown>;
 };
 
 /**
@@ -74,6 +80,11 @@ export type HarnessMessage =
           role: "assistant";
           content: string | null;
           tool_calls?: HarnessToolCall[];
+          /**
+           * Provider-specific reasoning blocks (such as OpenRouter's
+           * `reasoning_details`) that must be echoed back on later turns.
+           */
+          reasoning_details?: unknown[];
       }
     | { role: "tool"; tool_call_id: string; content: string };
 
@@ -254,6 +265,12 @@ export type HarnessChatResult = {
      * bot's answer, history or prompt.
      */
     reasoning?: string | null;
+    /**
+     * Provider-specific reasoning blocks (such as OpenRouter's
+     * `reasoning_details` for Gemini thinking models) echoed back on later
+     * tool turns in the same run.
+     */
+    reasoning_details?: unknown[];
 };
 
 export type HarnessAudioInput = {

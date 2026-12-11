@@ -3027,4 +3027,54 @@ describe("runTextLoop stop", () => {
         ]);
         expect(result.text).toContain("Stopped.");
     });
+
+    test("appends a user turn when messages end on an assistant turn", async () => {
+        const { generate, seen } = scripted([{ text: "Updated answer." }]);
+
+        const result = await runTextLoop({
+            system: "s",
+            messages: [
+                { role: "user", content: "Hello" },
+                { role: "assistant", content: "Earlier reply." },
+            ],
+            generate,
+            resolveCandidates,
+        });
+
+        expect(result.text).toBe("Updated answer.");
+        expect(seen[0]!.messages).toEqual([
+            { role: "system", content: "s" },
+            { role: "user", content: "Hello" },
+            { role: "assistant", content: "Earlier reply." },
+            { role: "user", content: "Continue." },
+        ]);
+    });
+
+    test("preserves tool-call extra_content and reasoning_details across tool turns", async () => {
+        const extra_content = { google: { thought_signature: "sig_123" } };
+        const reasoning_details = [{ type: "reasoning.encrypted", data: "enc_abc" }];
+        const { generate, seen } = scripted([
+            {
+                reasoning_details,
+                tool_calls: [{ id: "c1", name: "remember", arguments: `{"note":"x"}`, extra_content }],
+            },
+            { text: "Done." },
+        ]);
+
+        const result = await runTextLoop({
+            system: "s",
+            messages: [{ role: "user", content: "Check tabs." }],
+            tools: [remember],
+            generate,
+            resolveCandidates,
+        });
+
+        expect(result.text).toBe("Done.");
+        expect(seen[1]!.messages[2]).toEqual({
+            role: "assistant",
+            content: null,
+            reasoning_details,
+            tool_calls: [{ id: "c1", name: "remember", arguments: `{"note":"x"}`, extra_content }],
+        });
+    });
 });

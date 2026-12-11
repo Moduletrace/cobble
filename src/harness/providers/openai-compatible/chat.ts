@@ -27,7 +27,7 @@ const chat: HarnessAdapter["chat"] = async ({
             // the tools or the token ceiling (R12).
             ...toWireChatParams({ params, kind: provider.kind }),
             model: model.slug,
-            messages: toWireMessages({ messages }),
+            messages: toWireMessages({ messages, kind: provider.kind }),
             ...(tools?.length
                 ? {
                       tools: tools.map((tool) => ({
