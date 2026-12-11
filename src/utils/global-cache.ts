@@ -20,7 +20,8 @@ type Slot<Value> = {
 export type GlobalCacheName =
     | "cobble.grabAllEnvs.cache"
     | "cobble.grabAppSettings.cache"
-    | "cobble.harnessCooldowns";
+    | "cobble.harnessCooldowns"
+    | "cobble.harnessVideoRefusals";
 
 export default function globalCache<Value>({
     name,

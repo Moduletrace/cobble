@@ -891,6 +891,15 @@ export const AppData = {
      */
     HarnessMediaReadingsCached: 100,
     /**
+     * How long a provider's refusal of a native video is remembered: the
+     * video is read for the model instead of sent again, until the
+     * provider is given another chance. Its routing is what refused, and
+     * that routing can be fixed (an hour is long enough for a session to
+     * stop repeating the same refusal, short enough for a fix to be
+     * picked up the same day).
+     */
+    HarnessVideoRefusalMs: 60 * 60 * 1000,
+    /**
      * Longest side, in pixels, of an image before a vision read: a 1920
      * screenshot is read as a 1024 one, which is a third of the image
      * tokens and two to three times as quick, and still shows the text a

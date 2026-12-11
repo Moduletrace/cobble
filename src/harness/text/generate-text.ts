@@ -19,8 +19,10 @@ import type { HarnessCallLimits } from "../usage/types";
 import prepareMessagesForModel from "./prepare-messages-for-model";
 import stripThinkTags from "./strip-think-tags";
 import recordHarnessFailure from "../usage/record-harness-failure";
+import isVideoRejection from "../media/is-video-rejection";
 import type readVideo from "../media/read-video";
 import videoPartAccepted from "../media/video-part-accepted";
+import videoRefusals from "../media/video-refusals";
 
 export type GenerateTextParams = {
     messages: HarnessMessage[];
@@ -168,19 +170,27 @@ export default async function generateText({
 
             let answer;
 
+            /**
+             * The provider refused a native video for this candidate
+             * before: the transcript resends the upload on every turn, so
+             * the call would fail the same way each time. The video is read
+             * instead, and nothing is said about it.
+             */
+            const refused = videoRefusals.get({ key: candidate.key });
+
             try {
                 /**
                  * Only a video in the latest user message is announced: the
                  * transcript resends an old upload on every turn, and saying
                  * it is being sent again reads as new work.
                  */
-                if (hasNewVideo({ candidate, messages })) {
+                if (!refused && hasNewVideo({ candidate, messages })) {
                     await Promise.resolve(
                         on_progress?.("Sending the video to the provider..."),
                     ).catch(() => {});
                 }
 
-                answer = await chat({ read_videos: false });
+                answer = await chat({ read_videos: refused });
             } catch (error) {
                 /**
                  * The catalog said this model takes video, but its provider
@@ -192,7 +202,7 @@ export default async function generateText({
                  * see them - instead of benching the candidate and
                  * switching the whole reply to a fallback model.
                  */
-                if (!isVideoRejection(error) || !hasNativeVideo({ candidate, messages })) throw error;
+                if (refused || !isVideoRejection(error) || !hasNativeVideo({ candidate, messages })) throw error;
 
                 /**
                  * The rejected call is still a failed call: recorded here
@@ -204,9 +214,24 @@ export default async function generateText({
                     await recordHarnessFailure({ harness: "text", candidate, error });
                 }
 
-                await Promise.resolve(
-                    on_progress?.("That provider can't take the video, so it is being read another way..."),
-                ).catch(() => {});
+                /**
+                 * Announced for the video the user just sent, and for that
+                 * one only: the transcript resends an old upload on every
+                 * turn, so the same refusal happened again on a message
+                 * that had nothing to do with the video, and saying it
+                 * there reads as new work.
+                 */
+                if (hasNewVideo({ candidate, messages })) {
+                    await Promise.resolve(
+                        on_progress?.("That provider can't take the video, so it is being read another way..."),
+                    ).catch(() => {});
+                }
+
+                /**
+                 * Remembered, so the next turn reads the video instead of
+                 * paying for the same refused call again.
+                 */
+                videoRefusals.set({ key: candidate.key });
 
                 answer = await chat({ read_videos: true });
             }
@@ -269,8 +294,9 @@ function hasNativeVideo({
 }
 
 /**
- * Whether the latest user message carries a video (freshly sent this turn,
- * as opposed to an older upload the transcript resends every turn).
+ * Whether a user message since the last assistant turn carries a video
+ * (freshly sent this turn, as opposed to an older upload the transcript
+ * resends on follow-up turns or later steps of a tool loop).
  */
 function hasNewVideo({
     candidate,
@@ -281,37 +307,16 @@ function hasNewVideo({
 }) {
     if (!hasNativeVideo({ candidate, messages })) return false;
 
-    const latest = [...messages].reverse().find((message) => message.role == "user");
-
-    return (
-        !!latest &&
-        typeof latest.content != "string" &&
-        latest.content.some((part) => part.type == "video")
+    const last_assistant = messages.reduce(
+        (last, message, index) => (message.role == "assistant" ? index : last),
+        -1,
     );
-}
 
-/**
- * A refusal that is about the video part, not the model: a modality
- * routing 404, or a request the provider rejected for how the video
- * was sent. A dead key, a rate limit or an outage is not this - those
- * still bench the candidate and fall back.
- */
-function isVideoRejection(error: unknown) {
-    if (!(error instanceof HarnessError)) return false;
-    if (error.retryable || error.provider_wide || error.fatal) return false;
-
-    const message = error.message.toLowerCase();
-
-    if (error.status == 400 || error.status == 404 || error.status == 422) {
-        return (
-            message.includes("video") ||
-            message.includes("no allowed providers are available for the selected model") ||
-            message.includes("modality") ||
-            message.includes("unsupported") ||
-            message.includes("invalid") ||
-            message.includes("no endpoints found")
-        );
-    }
-
-    return false;
+    return messages.some(
+        (message, index) =>
+            index > last_assistant &&
+            message.role == "user" &&
+            typeof message.content != "string" &&
+            message.content.some((part) => part.type == "video"),
+    );
 }

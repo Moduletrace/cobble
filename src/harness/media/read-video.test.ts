@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import HarnessError from "../harness-error";
+import videoRefusals from "./video-refusals";
 
 /**
  * The cascade after the text model: the video reading setting's
@@ -8,6 +10,8 @@ import { afterAll, describe, expect, mock, test } from "bun:test";
  */
 let harnesses: string[] = [];
 let fail: string[] = [];
+let reject_video: string[] = [];
+let tried: string[] = [];
 let modalitied: Record<string, string[]> = {
     video_reading: ["text", "video"],
     vision: ["text", "image", "video"],
@@ -52,7 +56,18 @@ mock.module("@/src/harness/resolve/grab-model-rest-ms", () => ({
 }));
 mock.module("@/src/harness/providers/grab-harness-adapter", () => ({
     default: () => ({
-        chat: async ({ candidate }: { candidate: { model: { slug: string } } }) => {
+        chat: async ({ candidate }: { candidate: { key?: string; model: { slug: string } } }) => {
+            tried.push(candidate.model.slug);
+
+            if (reject_video.includes(candidate.model.slug)) {
+                throw new HarnessError({
+                    message:
+                        "OpenRouter: No allowed providers are available for the selected model.",
+                    status: 404,
+                    candidate_key: candidate.key,
+                });
+            }
+
             if (fail.includes(candidate.model.slug)) {
                 throw new Error(`${candidate.model.slug} can't watch`);
             }
@@ -81,6 +96,12 @@ const no_frames = async () => {
     frames_reads++;
     return null;
 };
+
+beforeEach(() => {
+    videoRefusals.clear();
+    reject_video = [];
+    tried = [];
+});
 
 afterAll(() => {
     mock.restore();
@@ -162,5 +183,61 @@ describe("readVideo", () => {
         await expect(readVideo({ url, read_frames: no_frames })).rejects.toThrow(
             "vision-model can't watch",
         );
+    });
+
+    test("a candidate whose provider already refused native video is skipped to frames", async () => {
+        harnesses = [];
+        fail = [];
+        modalitied = { video_reading: ["text", "video"], vision: ["text", "video"] };
+        frames_reads = 0;
+
+        videoRefusals.set({ key: "1:video_reading-model" });
+        videoRefusals.set({ key: "1:vision-model" });
+
+        const text = await readVideo({
+            url,
+            read_frames: async () => {
+                frames_reads++;
+                return "From sampled frames.";
+            },
+        });
+
+        expect(text).toBe("From sampled frames.");
+        expect(frames_reads).toBe(1);
+        expect(tried).toEqual([]);
+    });
+
+    test("a video rejection during reading is remembered for the next call", async () => {
+        harnesses = [];
+        fail = [];
+        reject_video = ["video_reading-model", "vision-model"];
+        modalitied = { video_reading: ["text", "video"], vision: ["text", "video"] };
+        frames_reads = 0;
+
+        const first = await readVideo({
+            url,
+            read_frames: async () => {
+                frames_reads++;
+                return "From sampled frames.";
+            },
+        });
+
+        expect(first).toBe("From sampled frames.");
+        expect(tried).toEqual(["video_reading-model", "vision-model"]);
+
+        tried = [];
+        frames_reads = 0;
+
+        const second = await readVideo({
+            url,
+            read_frames: async () => {
+                frames_reads++;
+                return "From sampled frames.";
+            },
+        });
+
+        expect(second).toBe("From sampled frames.");
+        expect(tried).toEqual([]);
+        expect(frames_reads).toBe(1);
     });
 });

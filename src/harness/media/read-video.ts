@@ -15,8 +15,10 @@ import grabChatParams from "../text/grab-chat-params";
 import flattenSentParams from "../usage/flatten-sent-params";
 import buildUsageCall from "../usage/build-usage-call";
 import recordHarnessUsage from "../usage/record-harness-usage";
+import isVideoRejection from "./is-video-rejection";
 import readImage from "./read-image";
 import videoPartAccepted from "./video-part-accepted";
+import videoRefusals from "./video-refusals";
 
 type Params = {
     /**
@@ -65,11 +67,13 @@ export default async function readVideo(params: Params) {
     const { url, focus, signal, bot_id, workspace_id } = params;
     /**
      * A tier candidate watches natively only where its provider accepts
-     * the video part; the rest fall through to the sampled frames.
+     * the video part and hasn't already refused one; the rest fall
+     * through to the sampled frames.
      */
     const takes_video = (candidate: HarnessCandidate) =>
         candidate.model.input_modalities.includes("video") &&
-        videoPartAccepted({ provider: candidate.provider });
+        videoPartAccepted({ provider: candidate.provider }) &&
+        !videoRefusals.get({ key: candidate.key });
 
     const tiers: { harness: "video_reading" | "vision"; candidates: HarnessCandidate[] }[] = [];
 
@@ -171,27 +175,37 @@ async function watchWith({
             }),
         run: async (candidate) => {
             const sent_params = saved_params.paramsFor(candidate.model);
-            const answer = await grabHarnessAdapter({
-                kind: candidate.provider.kind,
-            }).chat({
-                candidate,
-                messages: [
-                    {
-                        role: "user",
-                        content: [
-                            {
-                                type: "text",
-                                text: focus
-                                    ? `${ReadVideoPrompt}\n\nPay special attention to: ${focus}`
-                                    : ReadVideoPrompt,
-                            },
-                            { type: "video", url },
-                        ],
-                    },
-                ],
-                params: sent_params,
-                signal: signal || new AbortController().signal,
-            });
+            let answer;
+
+            try {
+                answer = await grabHarnessAdapter({
+                    kind: candidate.provider.kind,
+                }).chat({
+                    candidate,
+                    messages: [
+                        {
+                            role: "user",
+                            content: [
+                                {
+                                    type: "text",
+                                    text: focus
+                                        ? `${ReadVideoPrompt}\n\nPay special attention to: ${focus}`
+                                        : ReadVideoPrompt,
+                                },
+                                { type: "video", url },
+                            ],
+                        },
+                    ],
+                    params: sent_params,
+                    signal: signal || new AbortController().signal,
+                });
+            } catch (error) {
+                if (isVideoRejection(error)) {
+                    videoRefusals.set({ key: candidate.key });
+                }
+
+                throw error;
+            }
 
             if (!answer.text?.trim()) {
                 throw new HarnessError({
