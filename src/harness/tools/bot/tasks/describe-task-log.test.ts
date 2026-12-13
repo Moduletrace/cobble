@@ -50,3 +50,26 @@ describe("describeTaskLog", () => {
         expect(text).toContain("- #32 [done] The appendix, SEO Expert");
     });
 });
+
+describe("describeTaskLog's place", () => {
+    test("names the workspace by its ref and name", () => {
+        const text = describeTaskLog({ task, notes: [], bot_id: 21, workspace_name: "Moduletrace LTD", run_workspace_id: 3 });
+
+        expect(text).toContain('#27 [doing] Aspen Dental (in [workspace:3] (the workspace "Moduletrace LTD"), yours)');
+        expect(text).not.toContain("You are not in a workspace here");
+    });
+
+    test("read from outside its workspace, says the work belongs there", () => {
+        const text = describeTaskLog({ task, notes: [], bot_id: 21 });
+
+        expect(text).toContain("(in [workspace:3], yours)");
+        expect(text).toContain("You are not in a workspace here");
+    });
+
+    test("a task on a bot's own list says so", () => {
+        const text = describeTaskLog({ task: { ...task, workspace_id: undefined }, notes: [], bot_id: 21 });
+
+        expect(text).toContain("(your own list)");
+        expect(text).not.toContain("You are not in a workspace here");
+    });
+});

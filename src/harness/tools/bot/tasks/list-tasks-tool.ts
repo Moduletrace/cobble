@@ -32,7 +32,8 @@ type Params = {
 
 type Args = {
     task_id?: number;
-    scope?: "mine" | "workspace" | "all";
+    scope?: "mine" | "own" | "workspace" | "all";
+    workspace_id?: number;
     status?: TaskStatus;
     open_only?: boolean;
 };
@@ -47,7 +48,7 @@ type Args = {
 export default function listTasksTool({ bot_id, user_id, is_coordinator, admin_workspace_ids, workspace_id, onTask }: Params): HarnessTool<Args> {
     return {
         name: "list_tasks",
-        description: `List tasks: yours (your own list and the ones you have in workspaces), the ones in ${workspace_id ? "this workspace" : "a workspace"}, or ${is_coordinator ? "every task in the install" : "every task you can reach (yours, the workspace-wide ones in your workspaces, and as a workspace's admin every task there)"}.${workspace_id ? " You are working in a workspace, so only its tasks are in reach: never another workspace's, nor your own list outside it." : ""} Each line is its id, status, title, whose it is, its files and its latest note with who wrote it. Open ones come first (blocked, then doing, then to do, then paused). Use it to plan work, and to check what's still pending when the user says hello or asks what's next. A workspace-wide task is worked on by every bot in its workspace: before you work on one, read it with task_id to see its brief and its whole log (which bot did what, and when), so you pick up where the others left off instead of redoing their part.`,
+        description: `List tasks: yours (your own list and the ones you have in workspaces), the ones in ${workspace_id ? "this workspace" : "a workspace"}, or ${is_coordinator ? "every task in the install" : "every task you can reach (yours, the workspace-wide ones in your workspaces, and as a workspace's admin every task there)"}.${workspace_id ? " You are working in a workspace, so only its tasks are in reach: never another workspace's, nor your own list outside it." : " You are not in a workspace, so the list mixes your own list with tasks that live in workspaces: each line says which. A workspace's task belongs to that workspace (its context, instructions and files), so name its workspace when you mention it and never present it as your own list."} Each line is its id, status, title, where it lives and whose it is, its files and its latest note with who wrote it. Open ones come first (blocked, then doing, then to do, then paused). Use it to plan work, and to check what's still pending when the user says hello or asks what's next. A workspace-wide task is worked on by every bot in its workspace: before you work on one, read it with task_id to see its brief and its whole log (which bot did what, and when), so you pick up where the others left off instead of redoing their part.`,
         schema: z.object({
             task_id: z
                 .number()
@@ -55,9 +56,22 @@ export default function listTasksTool({ bot_id, user_id, is_coordinator, admin_w
                 .optional()
                 .describe(`Read one task instead: its brief and its whole log, each note with the bot (or user) that wrote it and when.`),
             scope: z
-                .enum(["mine", "workspace", "all"])
+                .enum(["mine", "own", "workspace", "all"])
                 .optional()
-                .describe(`"mine" for the tasks you have (your own list and in workspaces; not the workspace-wide ones), "workspace" for ${workspace_id ? "this workspace's" : "a workspace's (none open)"}, "all" for everything you reach. Defaults to "all".`),
+                .describe(
+                    workspace_id
+                        ? `"mine" for the tasks you have in this workspace (not the workspace-wide ones), "workspace" or "all" for every task of this workspace you reach. Defaults to "all".`
+                        : `"mine" for the tasks you have (your own list and in workspaces; not the workspace-wide ones), "own" for your own list alone (outside every workspace), "workspace" for the tasks that live in workspaces (narrow to one with workspace_id), "all" for everything you reach. Defaults to "all".`,
+                ),
+            workspace_id: z
+                .number()
+                .int()
+                .optional()
+                .describe(
+                    workspace_id
+                        ? `Ignored: you are in a workspace, so only its tasks are listed.`
+                        : `Only this workspace's tasks (from a [workspace:ID] ref), within what you reach.`,
+                ),
             status: z.enum(TaskStatusValues).optional(),
             open_only: z
                 .boolean()
@@ -77,8 +91,11 @@ export default function listTasksTool({ bot_id, user_id, is_coordinator, admin_w
                 ]);
 
                 const parent = task.parent_task_id ? await grabTaskRow({ task_id: task.parent_task_id }) : null;
+                const names = await grabWorkspaceNames({ workspace_ids: task.workspace_id ? [Number(task.workspace_id)] : [] });
 
                 return describeTaskLog({
+                    workspace_name: task.workspace_id ? names.get(Number(task.workspace_id)) : null,
+                    run_workspace_id: workspace_id,
                     task: parent ? { ...task, parent_title: parent.title } : task,
                     notes,
                     files,
@@ -88,13 +105,21 @@ export default function listTasksTool({ bot_id, user_id, is_coordinator, admin_w
             }
 
             const scope = args.scope || "all";
-            const only_workspace_id = workspace_id ? Number(workspace_id) : undefined;
+            /**
+             * In a workspace the run reaches only it; outside one, a
+             * workspace the bot names narrows the list (still inside its
+             * reach, which `grabTasks` applies first).
+             */
+            const only_workspace_id = workspace_id ? Number(workspace_id) : args.workspace_id || undefined;
 
             const tasks = await grabTasks({
                 bot_id,
                 is_coordinator,
                 admin_workspace_ids,
-                only_bot_id: scope == "mine" ? Number(bot_id) : undefined,
+                workspace_id,
+                only_bot_id: scope == "mine" || scope == "own" ? Number(bot_id) : undefined,
+                own_list: !workspace_id && scope == "own",
+                in_workspaces: !workspace_id && scope == "workspace",
                 only_workspace_id,
                 statuses: args.status ? [args.status] : undefined,
                 open_only: args.open_only || false,
@@ -113,16 +138,20 @@ export default function listTasksTool({ bot_id, user_id, is_coordinator, admin_w
 
             return tasks
                 .map((task) => {
-                    const who = task.bot_id ? task.bot_name || `bot ${task.bot_id}` : "workspace-wide, every bot there";
+                    const mine = Number(task.bot_id || 0) == Number(bot_id);
+                    const who = task.bot_id ? (mine ? "yours" : task.bot_name || `bot ${task.bot_id}`) : "workspace-wide, every bot there";
+                    const name = names.get(Number(task.workspace_id));
                     const where = task.workspace_id
-                        ? `in ${names.get(Number(task.workspace_id)) || `workspace ${task.workspace_id}`}, ${who}`
-                        : `on ${who}'s list`;
+                        ? `in [workspace:${task.workspace_id}]${name ? ` (the workspace "${name}")` : ""}, ${who}`
+                        : mine
+                          ? "on your own list"
+                          : `on ${who}'s own list`;
                     const bits = [
                         `#${task.id}`,
                         `[${task.status}]`,
                         task.title,
                         `(${where})`,
-                        Number(task.subtask_count || 0)
+                        task.parent_task_id
                             ? `a subtask of #${task.parent_task_id}`
                             : task.workspace_id && !task.bot_id && Number(task.subtask_open_count || 0)
                               ? `split into ${task.subtask_count} subtasks, ${task.subtask_open_count} still open`

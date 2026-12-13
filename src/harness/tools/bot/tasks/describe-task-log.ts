@@ -1,4 +1,5 @@
 import type { BUN_SQLITE_COBBLE_TASKS } from "@/db/types/db";
+import { WorkspaceTaskOutsideRule } from "@/src/data/harness-prompts";
 import type { TaskFile, TaskNote, TaskWithNames } from "@/src/types";
 
 type Params = {
@@ -27,6 +28,15 @@ type Params = {
      * The run's own bot, named "you" in the log.
      */
     bot_id: number | string;
+    /**
+     * The name of the task's workspace, when it has one.
+     */
+    workspace_name?: string | null;
+    /**
+     * The workspace the run is in: a task in a workspace read from outside
+     * it is told to be that workspace's work.
+     */
+    run_workspace_id?: number | string | null;
 };
 
 /**
@@ -35,7 +45,7 @@ type Params = {
  * on a workspace-wide task sees what the others already did, and its files
  * (a bot file by its `[file:ID]` ref, a user's upload by name).
  */
-export default function describeTaskLog({ task, notes, files = [], parts = [], bot_id }: Params) {
+export default function describeTaskLog({ task, notes, files = [], parts = [], bot_id, workspace_name, run_workspace_id }: Params) {
     const who = task.bot_id
         ? task.bot_id == Number(bot_id)
             ? "yours"
@@ -79,7 +89,8 @@ export default function describeTaskLog({ task, notes, files = [], parts = [], b
         : "";
 
     return [
-        `#${task.id} [${task.status}] ${task.title} (${task.workspace_id ? `in workspace ${task.workspace_id}, ` : ""}${who})`,
+        `#${task.id} [${task.status}] ${task.title} (${task.workspace_id ? `in [workspace:${task.workspace_id}]${workspace_name ? ` (the workspace "${workspace_name}")` : ""}, ${who}` : who == "yours" ? "your own list" : `${who} own list`})`,
+        task.workspace_id && !run_workspace_id ? WorkspaceTaskOutsideRule : "",
         task.parent_task_id
             ? `A subtask of task #${task.parent_task_id}${task.parent_title ? ` "${task.parent_title}"` : ""}: one piece of that work. The parent stays open until someone verifies all its subtasks, so don't mark it done from here.`
             : "",

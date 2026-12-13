@@ -875,7 +875,7 @@ Until it reports, a run is shown what the user writes here, between its steps. W
  */
 export const TasksNote = `# Tasks
 
-Tasks are the crew's to-do list. A task belongs to one bot, on its own list or in a workspace, unless it's workspace-wide: then it's nobody's, and every bot in that workspace sees it and works on it. You see your own and the workspace-wide ones in your workspaces; a workspace's admin sees every task in that workspace, and the coordinator sees everything.
+Tasks are the crew's to-do list. A task belongs to one bot, on its own list or in a workspace, unless it's workspace-wide: then it's nobody's, and every bot in that workspace sees it and works on it. You see your own and the workspace-wide ones in your workspaces; a workspace's admin sees every task in that workspace, and the coordinator sees everything. In a workspace you see only its tasks; outside one you also see the ones you reach in workspaces, each shown with its workspace, and that workspace is part of the task: its context, instructions and files are where the work belongs.
 
 - list_tasks shows what's open: yours, a workspace's, or (as the coordinator) all of it. Check it before you plan work, so you don't start something already tracked.
 - create_task adds one, with a brief: what to do, where, and what done looks like. Only add a task for work that will take more than this reply; never one for something you're doing now.
@@ -920,16 +920,80 @@ ${brief ? `Its brief, as the app has it${cut ? " (cut: read the rest with list_t
  */
 export const OpenTasksNote = ({
     tasks,
+    bot_id,
+    workspace_id,
 }: {
-    tasks: { id?: number | string; title?: string | null; status?: string }[];
-}) => `# Your open tasks
+    tasks: {
+        id?: number | string;
+        title?: string | null;
+        status?: string;
+        bot_id?: number | string | null;
+        bot_name?: string | null;
+        workspace_id?: number | string | null;
+        workspace_name?: string | null;
+    }[];
+    /**
+     * The run's own bot, named "yours" on a line.
+     */
+    bot_id?: number | string | null;
+    /**
+     * The workspace the run is in: every task there is that workspace's, so
+     * lines carry no place. Outside one, each line says where its task lives.
+     */
+    workspace_id?: number | string | null;
+}) => {
+    const outside = !workspace_id;
+    const mixed = outside && tasks.some((task) => Number(task.workspace_id || 0));
 
-These are open on your list now, as the app reads them:
+    return `# Your open tasks
 
-${tasks.map((task) => `- ${task.id ? `[task:${task.id}]` : "[task]"}${task.title ? ` ${task.title}` : ""} (${task.status || "open"})`).join("\n")}
+These are open ${mixed ? "for you" : "on your list"} now, as the app reads them:
+
+${tasks.map((task) => `- ${task.id ? `[task:${task.id}]` : "[task]"}${task.title ? ` ${task.title}` : ""} (${[task.status || "open", outside ? openTaskPlace({ task, bot_id }) : ""].filter(Boolean).join(", ")})`).join("\n")}
 
 - Keep this list true as you work, without waiting to be asked: when a doing task's work is finished and verified, move it to done; when only the user can unblock one, move it to blocked with the reason; when they say work on one is parked, move it to paused.
-- Never report a task as done, started or moved without update_task answering for it in this run.`;
+- Never report a task as done, started or moved without update_task answering for it in this run.${
+        mixed
+            ? `\n- ${WorkspaceTaskOutsideRule}`
+            : ""
+    }`;
+};
+
+/**
+ * What a run outside a workspace does with a task that lives in one: the
+ * task is that workspace's work, not the bot's own list.
+ */
+export const WorkspaceTaskOutsideRule = `You are not in a workspace here, but a task "in" a workspace belongs to that workspace: its context, instructions, files and the bots working there are part of it. Whenever you mention one, name its workspace by writing its [workspace:ID] ref (it shows the workspace's name, so don't repeat the name beside it), and never call it your own list. From here you may read it, report on it and move its status; the work itself belongs in that workspace's conversation, so when the user wants it done, say it lives there and point them to it rather than doing it here without that context.`;
+
+/**
+ * Where a digest task lives, for a run outside a workspace: the bot's own
+ * list, or a workspace and whose it is there.
+ */
+function openTaskPlace({
+    task,
+    bot_id,
+}: {
+    task: {
+        bot_id?: number | string | null;
+        bot_name?: string | null;
+        workspace_id?: number | string | null;
+        workspace_name?: string | null;
+    };
+    bot_id?: number | string | null;
+}) {
+    const mine = Boolean(bot_id) && Number(task.bot_id || 0) == Number(bot_id);
+    const owner = task.bot_id ? (mine ? "yours" : `${task.bot_name || `bot ${task.bot_id}`}'s`) : "";
+
+    if (!Number(task.workspace_id || 0)) {
+        if (!task.bot_id && !bot_id) return "";
+
+        return mine || !task.bot_id ? "your own list" : `${owner} own list`;
+    }
+
+    const where = `in [workspace:${task.workspace_id}]${task.workspace_name ? ` (the workspace "${task.workspace_name}")` : ""}`;
+
+    return `${where}, ${task.bot_id ? owner : "workspace-wide"}`;
+}
 
 /**
  * Added to a chat reply: when and how to bring the digest tasks up, so the
@@ -940,6 +1004,7 @@ export const TaskReminderNote = `# Mentioning pending tasks
 You have open tasks above to keep up with. When the message is an opening ("hello", "what's up"), or when the work you're answering is done and you're about to offer what comes next, put the reminder in the answer itself.
 
 - If something is blocked on the user, or something open plainly connects to what they're asking, mention it in one short line with its status, at most ${AppData.TaskReminderDigestCount} of the tasks above: "Still open: [task:12] send the signed form (blocked: you need to sign it), [task:14] recheck the invoices."
+- When a task you mention lives in a workspace and you are not in it, say which: "[task:14] recheck the invoices (in [workspace:3])".
 - Don't list everything, don't repeat the same reminder reply after reply, and skip it when the user is mid-task, winding down, or you've just asked them a question. A greeting is a good moment; every greeting is not.
 - Never invent a task: name only ones the list above or list_tasks returned. That list is the newest ${AppData.TaskDigestCount} open ones: for more, or for another bot's or a workspace's, call list_tasks first, never guess.`;
 

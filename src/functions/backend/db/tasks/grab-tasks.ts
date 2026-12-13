@@ -41,6 +41,10 @@ type Params = {
      */
     only_workspace_id?: number | string | null;
     /**
+     * Only tasks that live in a workspace (any), never a bot's own list.
+     */
+    in_workspaces?: boolean;
+    /**
      * Only the tasks that are subtasks of this one, for a parent's detail.
      */
     only_parent_task_id?: number | string | null;
@@ -73,6 +77,7 @@ export default async function grabTasks({
     only_bot_id,
     with_workspace_wide,
     only_workspace_id,
+    in_workspaces,
     only_parent_task_id,
     own_list,
     statuses,
@@ -99,6 +104,10 @@ export default async function grabTasks({
 
     if (own_list) {
         where.push(`t.workspace_id IS NULL`);
+    }
+
+    if (in_workspaces) {
+        where.push(`t.workspace_id IS NOT NULL`);
     }
 
     if (only_workspace_id) {

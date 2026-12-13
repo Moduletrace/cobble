@@ -737,7 +737,7 @@ export default async function runBotTask({
             named_files_note,
             TasksNote,
             thread_task ? TaskThreadNote({ task: thread_task }) : "",
-            open_tasks.length ? OpenTasksNote({ tasks: open_tasks }) : "",
+            open_tasks.length ? OpenTasksNote({ tasks: open_tasks, bot_id: bot.id, workspace_id }) : "",
             /**
              * The plan this run sits in when it isn't a step's own work:
              * an attended run may work that plan's current step when the

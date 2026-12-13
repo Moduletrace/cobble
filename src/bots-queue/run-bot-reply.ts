@@ -780,7 +780,7 @@ export default async function runBotReply({
                 TasksNote,
                 thread_task ? TaskThreadNote({ task: thread_task }) : "",
                 open_tasks.length
-                    ? `${OpenTasksNote({ tasks: open_tasks })}\n\n${TaskReminderNote}`
+                    ? `${OpenTasksNote({ tasks: open_tasks, bot_id: bot.id, workspace_id })}\n\n${TaskReminderNote}`
                     : "",
                 can_hand_over ? HandOverTaskNote : "",
                 ActionCheckNote,

@@ -468,4 +468,42 @@ describe("open tasks digest", () => {
     test("reads a row whose columns are missing", () => {
         expect(OpenTasksNote({ tasks: [{}] })).toContain("- [task] (open)");
     });
+
+    test("outside a workspace, each line says where its task lives", () => {
+        const note = OpenTasksNote({
+            bot_id: 21,
+            workspace_id: null,
+            tasks: [
+                { id: 1, title: "Own work", status: "doing", bot_id: 21 },
+                { id: 2, title: "Recheck invoices", status: "todo", bot_id: 21, workspace_id: 3, workspace_name: "Moduletrace LTD" },
+                { id: 3, title: "Shared", status: "todo", workspace_id: 3, workspace_name: "Moduletrace LTD" },
+                { id: 4, title: "Theirs", status: "blocked", bot_id: 22, bot_name: "SEO Expert", workspace_id: 3 },
+            ],
+        });
+
+        expect(note).toContain("These are open for you now");
+        expect(note).toContain("- [task:1] Own work (doing, your own list)");
+        expect(note).toContain('- [task:2] Recheck invoices (todo, in [workspace:3] (the workspace "Moduletrace LTD"), yours)');
+        expect(note).toContain('- [task:3] Shared (todo, in [workspace:3] (the workspace "Moduletrace LTD"), workspace-wide)');
+        expect(note).toContain("- [task:4] Theirs (blocked, in [workspace:3], SEO Expert's)");
+        expect(note).toContain("belongs to that workspace");
+    });
+
+    test("outside a workspace with only its own list, no workspace rule", () => {
+        const note = OpenTasksNote({ bot_id: 21, tasks: [{ id: 1, title: "Own work", status: "doing", bot_id: 21 }] });
+
+        expect(note).toContain("on your list now");
+        expect(note).not.toContain("belongs to that workspace");
+    });
+
+    test("in a workspace, lines carry no place", () => {
+        const note = OpenTasksNote({
+            bot_id: 21,
+            workspace_id: 3,
+            tasks: [{ id: 2, title: "Recheck invoices", status: "todo", bot_id: 21, workspace_id: 3, workspace_name: "Moduletrace LTD" }],
+        });
+
+        expect(note).toContain("- [task:2] Recheck invoices (todo)");
+        expect(note).not.toContain("belongs to that workspace");
+    });
 });
