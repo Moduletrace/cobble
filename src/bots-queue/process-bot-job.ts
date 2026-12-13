@@ -25,6 +25,8 @@ import {
     BotWaitingStatusLine,
 } from "@/src/dict/bot-queue-dict";
 import BotJobFatalError from "./bot-job-fatal-error";
+import BotJobClosingError from "./bot-job-closing-error";
+import recordClosingRetry from "@/src/functions/backend/db/bots-queue/record-closing-retry";
 import describeJobStep from "./describe-job-step";
 import pushToSessionUser from "./push-to-session-user";
 import taskStatusLine from "@/src/utils/task-status-line";
@@ -548,10 +550,23 @@ export default async function processBotJob({
         }
 
         /**
+         * A reply that fumbled closing its answer goes again in a moment,
+         * told why. The bot stays on working: it is still answering, and
+         * the waiting line means models resting.
+         */
+        const closing_retry = failed?.status == "pending" && error instanceof BotJobClosingError;
+
+        if (closing_retry) {
+            await recordClosingRetry({ job_id, note: error.note, reason: message, attempt: tries }).catch(async (record_error) => {
+                await logError({ title: `Bot job #${job_id} retry not recorded`, error: record_error }).catch(() => {});
+            });
+        }
+
+        /**
          * Waiting for its retry, the bot isn't working: a face left on
          * `working` read as a run stuck mid-step until the retry came.
          */
-        if (failed?.status == "pending") {
+        if (failed?.status == "pending" && !closing_retry) {
             await setFace({ face: "asleep", status_line: BotWaitingStatusLine }).catch(() => {});
         }
     } finally {

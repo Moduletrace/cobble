@@ -2,7 +2,7 @@ import { afterAll, describe, expect, mock, test } from "bun:test";
 import { z } from "zod";
 import { AppData } from "@/src/data/app-data";
 import { UnlimitedLimit } from "@/src/utils/run-limit";
-import { alreadyRanToolNote, answerNotSentNote, closingFailedNote, closingMixedNote, closingNoTextNote, closingToolGoneNote, contextTrimmedNote, DroppedToolImageNote, repeatedAnswerNote, replyCardFailedNote, replyClosingFailedNote, replyClosingMixedNote, replyClosingRequiredNote, replyDraftNote, replyNoTextNote, StoppedRunNote, stuckToolNote, SupersededSnapshotNote, ToolImagesNote } from "@/src/data/harness-prompts";
+import { alreadyRanToolNote, answerNotSentNote, closingFailedNote, closingMixedNote, closingNoTextNote, closingToolGoneNote, contextTrimmedNote, DroppedToolImageNote, repeatedAnswerNote, replyCardFailedNote, replyClosingFailedNote, replyClosingMixedNote, replyClosingRequiredNote, replyDraftNote, replyDraftRepeatNote, replyNoTextNote, StoppedRunNote, stuckToolNote, SupersededSnapshotNote, ToolImagesNote } from "@/src/data/harness-prompts";
 import HarnessError from "../harness-error";
 import type { HarnessCandidate, HarnessTool } from "../types";
 import type { HarnessTrace } from "../trace/types";
@@ -2022,6 +2022,79 @@ describe("runTextLoop required send_reply", () => {
         expect(result.text).toBe("");
         expect(result.review_note).toBe(replyDraftNote);
         expect(seen.length).toBe(AppData.HarnessReplyDraftsMax + 1);
+    });
+
+    test("a second draft gets the repeat note and only the closing tools", async () => {
+        const { generate, seen } = scripted([
+            { text: "Task 42 is cancelled." },
+            { text: "Task 42 is cancelled." },
+            {
+                text: "Task 42 is cancelled.",
+                tool_calls: [{ id: "s1", name: "send_reply", arguments: `{"status":"done"}` }],
+            },
+        ]);
+
+        const result = await runTextLoop({
+            system: "s",
+            messages: [{ role: "user", content: "Merge them." }],
+            tools: [remember, sendReply],
+            generate,
+            resolveCandidates,
+            require_closing_answer: true,
+        });
+
+        expect(result.text).toBe("Task 42 is cancelled.");
+        expect(seen[1]!.tools!.map((tool) => tool.name)).toContain("remember");
+        expect(seen[2]!.messages.some((message) => message.content === replyDraftRepeatNote)).toBe(true);
+        expect(seen[2]!.tools!.map((tool) => tool.name)).toEqual(["send_reply"]);
+    });
+
+    test("a finished draft the review passes is sent as done once the reminders are spent", async () => {
+        /**
+         * Job 893: Haiku through a CLI wrote the same right answer three
+         * times without send_reply, and the user got a failure instead.
+         */
+        const statuses: (string | undefined)[] = [];
+        const { generate } = scripted([
+            { text: "Task 42 is cancelled." },
+            { text: "Task 42 is cancelled." },
+            { text: "Task 42 is cancelled as a duplicate of task 7." },
+        ]);
+
+        const result = await runTextLoop({
+            system: "s",
+            messages: [{ role: "user", content: "Merge them." }],
+            tools: [sendReply],
+            generate,
+            resolveCandidates,
+            require_closing_answer: true,
+            review: async ({ status }) => {
+                statuses.push(status);
+                return null;
+            },
+        });
+
+        expect(result.text).toBe("Task 42 is cancelled as a duplicate of task 7.");
+        expect(result.status).toBe("done");
+        expect(result.review_note).toBeUndefined();
+        expect(statuses).toEqual(["done"]);
+    });
+
+    test("a last draft the review refuses is not sent", async () => {
+        const { generate } = scripted([{ text: "One." }, { text: "Two." }, { text: "I'm checking the logs now." }]);
+
+        const result = await runTextLoop({
+            system: "s",
+            messages: [{ role: "user", content: "Why did it fail?" }],
+            tools: [sendReply],
+            generate,
+            resolveCandidates,
+            require_closing_answer: true,
+            review: async () => "That message says work is under way, and nothing is running.",
+        });
+
+        expect(result.text).toBe("");
+        expect(result.review_note).toBe("That message says work is under way, and nothing is running.");
     });
 
     test("a draft on the last wrap up turn fails instead of ending the loop", async () => {

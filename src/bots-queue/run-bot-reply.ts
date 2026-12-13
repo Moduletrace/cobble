@@ -15,6 +15,7 @@ import {
     chatReplyNote,
     RerunReplyNote,
     RetryFailureNote,
+    ClosingRetryNote,
     ComputerFilesNote,
     coordinatorReplyNote,
     longSessionNote,
@@ -70,6 +71,8 @@ import grabKnowledgebaseContext from "@/src/harness/tools/knowledgebases/grab-kn
 import messagesToTurns from "./messages-to-turns";
 import ensureReplyUserTurn from "./ensure-reply-user-turn";
 import unsentAnswerMessage from "./unsent-answer-message";
+import isClosingFailureNote from "./is-closing-failure-note";
+import BotJobClosingError from "./bot-job-closing-error";
 import grabOpenSessionRuns from "@/src/functions/backend/db/bots-queue/grab-open-session-runs";
 import composeBrowsersNote from "./compose-browsers-note";
 import composeComputersNote from "./compose-computers-note";
@@ -92,6 +95,7 @@ import planStepReviewNote from "./plan-step-review";
 import planFinishedClaimNote from "./plan-finished-claim-note";
 import cancelBotJob from "@/src/functions/backend/db/bots-queue/cancel-bot-job";
 import grabAnsweredMessageId from "@/src/functions/backend/db/bots-queue/grab-answered-message-id";
+import readClosingFailure from "@/src/utils/read-closing-failure";
 import grabRetryFailure from "@/src/functions/backend/db/bots-queue/grab-retry-failure";
 import markReplyAnswered from "@/src/functions/backend/db/bots-queue/mark-reply-answered";
 import sendMessageTool from "@/src/harness/tools/bot/send-message-tool";
@@ -191,6 +195,12 @@ export default async function runBotReply({
     const retry_failure = is_retry
         ? await grabRetryFailure({ message_id: Number(job_params.retry_of) }).catch(() => null)
         : null;
+    /**
+     * The queue's own retry of a reply whose last attempt fumbled closing
+     * (`BotJobClosingError` -> `recordClosingRetry`): what went wrong, so
+     * this attempt sends its answer instead of repeating the same turn.
+     */
+    const closing_failure = readClosingFailure({ value: job_params.closing_failure });
 
     if (!on_plan_step && !is_retry && !hasUnansweredMessage({ history, answered_id })) {
         return { result: "", silent: true };
@@ -758,6 +768,7 @@ export default async function runBotReply({
                 plan_mode ? PlanModeNote : "",
                 is_retry ? RerunReplyNote : "",
                 retry_failure ? RetryFailureNote({ reason: retry_failure.reason }) : "",
+                closing_failure ? ClosingRetryNote(closing_failure) : "",
                 botFilesNote({ bot_id: bot.id }),
                 /**
                  * Only with a computer: the note is about the run's folders and
@@ -863,6 +874,18 @@ export default async function runBotReply({
              */
             for (const queued of queued_jobs) {
                 await cancelBotJob({ user_id, job_id: queued }).catch(() => null);
+            }
+
+            /**
+             * A model that fumbled closing (no send_reply, a refused card,
+             * a mixed turn) is tried again by the queue, told why
+             * (`ClosingRetryNote`); a review refusal stays final.
+             */
+            if (isClosingFailureNote({ note: result.review_note })) {
+                throw new BotJobClosingError({
+                    message: unsentAnswerMessage({ note: result.review_note }),
+                    note: result.review_note,
+                });
             }
 
             throw new BotJobFatalError(unsentAnswerMessage({ note: result.review_note }));

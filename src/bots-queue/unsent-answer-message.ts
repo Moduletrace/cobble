@@ -9,6 +9,7 @@ import {
     replyDraftNote,
     replyNoTextNote,
 } from "@/src/data/harness-prompts";
+import { CardRefusedOpenings, PlanStepOpenings, UnfinishedOpening } from "./unsent-answer-openings";
 
 type Params = {
     /**
@@ -17,15 +18,6 @@ type Params = {
      */
     note: string;
 };
-
-/**
- * The openings of the notes built per call (`replyCardFailedNote`,
- * `replyCardOnlyFailedNote`, `planStepReviewNote`, `unfinishedAnswerText`):
- * their tails name tools or steps, so they are told apart by how they start.
- */
-const CardRefusedOpenings = ["The card was not put up", "send_reply went through and your message is kept"];
-const PlanStepOpenings = ["This reply works step", "This reply finished step"];
-const UnfinishedOpening = "The message stops ";
 
 /**
  * The failure notice a run that never sent its answer leaves. The note the

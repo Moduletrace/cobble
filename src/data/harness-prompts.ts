@@ -175,6 +175,22 @@ It ended without sending an answer${reason ? `: ${reason.slice(0, 400)}` : "."}
 - Check what that attempt actually left on record before you repeat it: list_files for what it says it saved, and the computer's own folders for what it says it made there. Take its word for nothing.
 - If it set off on a premise that wasn't true (a file that wasn't saved, a script that never existed), correct the premise first: that is the reason this attempt exists.`;
 
+/**
+ * Added to the queue's own retry of a reply whose last attempt wrote an
+ * answer the app could not send (`BotJobClosingError`): `reason` is what the
+ * user would have read, `note` what the app told that attempt. Cut short:
+ * guidance, not the log.
+ */
+export const ClosingRetryNote = ({ reason, note, attempt }: { reason: string; note: string; attempt: number }) => `# Your last attempt wasn't sent
+
+Attempt ${attempt} of this reply ended without sending its answer${reason ? `: ${reason.slice(0, 300)}` : "."}
+
+What the app told that attempt: ${note.slice(0, 600)}
+
+- End this run with send_reply, in the same turn as the whole message (beside the call or as its message argument). Text with no call is not sent.
+- That attempt's tool calls may have changed things already (a task updated, a file saved). Check the record before you do any of it twice, and take its word for nothing.
+- Don't mention the failed attempt to the user: answer what they asked.`;
+
 export const botFilesNote = ({ bot_id }: { bot_id: number | string }) => `# Your files
 
 You have a folder of your own, kept with the app (not on a computer), and it stays between runs and conversations.
@@ -678,10 +694,17 @@ export const closingNoTextNote = `The card you just put up has no message beside
 /**
  * Told when a reply or task report wrote text without `send_reply`: the
  * message is a draft, and sending it would let prose promise work the app
- * never queued. Bounded by `AppData.HarnessReplyDraftsMax`, then the run
- * fails honestly rather than sending it.
+ * never queued. Bounded by `AppData.HarnessReplyDraftsMax`; past it the
+ * draft is checked as a "done" message and sent only if it passes.
  */
 export const replyDraftNote = `That message was not sent: a reply ends with send_reply, and text on its own is a draft. Write the whole message again in the same turn as send_reply, beside it or as its message argument: status "done" when nothing is running after it, "working" with work (or after a run you already started) when something is, or "blocked" when it can't go on. In that same turn, and only then, call suggest_next_steps or ask_user when one of them belongs with the answer. The text beside the call is what the user reads, so finish every table, list and code fence before you send it.`;
+
+/**
+ * The second draft's note: the same message again with no call. The next
+ * turn offers only the closing tools, so the one call that sends it is what
+ * is left to make.
+ */
+export const replyDraftRepeatNote = `That message still was not sent: it came back as text with no send_reply call again. This turn offers only send_reply (and the cards that go with it). Call send_reply now, with the whole message beside the call or as its message argument, and the status that fits it.`;
 
 /**
  * Told when `send_reply` worked but the turn said nothing beside it: the

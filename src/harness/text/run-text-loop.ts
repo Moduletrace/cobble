@@ -18,6 +18,7 @@ import {
     replyClosingMixedNote,
     replyClosingRequiredNote,
     replyDraftNote,
+    replyDraftRepeatNote,
     replyNoTextNote,
     staticPromptOverBudgetNote,
     StoppedRunNote,
@@ -582,6 +583,9 @@ export default async function runTextLoop({
     const answer_tools = wrap_tools.filter((tool) => WrapUpAnswerToolNames.includes(tool.name));
     const wrap_definitions = wrap_tools.map((tool) => all_definitions.get(tool.name)!);
     const answer_definitions = answer_tools.map((tool) => all_definitions.get(tool.name)!);
+    const closing_definitions = run_tools
+        .filter((tool) => ClosingToolNames.includes(tool.name))
+        .map((tool) => all_definitions.get(tool.name)!);
     /**
      * What bounds this run, recorded with every call it makes, so a reply
      * can be told later which limit shaped it (`read_message_usage`).
@@ -672,6 +676,13 @@ export default async function runTextLoop({
      * fails rather than sending prose the app can't vouch for.
      */
     let reply_drafts = 0;
+    /**
+     * After a second draft, the next turn is offered the closing tools
+     * alone: a model that wrote the same finished message twice without
+     * `send_reply` (job 893, Haiku through a CLI) needs the one call it
+     * keeps missing in front of it, not every tool it already used.
+     */
+    let closing_only = false;
     /**
      * The last message a turn wrote with nothing beside it. Held so the
      * note that asks for it again can point at it. It is not the reply:
@@ -973,7 +984,9 @@ export default async function runTextLoop({
             ? wrap_up_saving
                 ? wrap_definitions
                 : answer_definitions
-            : definitionsNow();
+            : closing_only && closing_definitions.length
+              ? closing_definitions
+              : definitionsNow();
 
         /**
          * Sized for the model the run is on (or will start on): its own
@@ -1224,24 +1237,91 @@ export default async function runTextLoop({
 
         /**
          * A required closing answer is never prose alone: text without
-         * `send_reply` is a draft, and the app does not send it. Told a
-         * bounded number of times (`AppData.HarnessReplyDraftsMax`), then
-         * the run fails honestly instead of turning a promise into a
-         * message.
+         * `send_reply` is a draft. Told a bounded number of times
+         * (`AppData.HarnessReplyDraftsMax`), the second time with only the
+         * closing tools on offer (`closing_only`). Past that, the draft is
+         * read as `send_reply` with status "done" and goes through the same
+         * checks a sent message does (`sendDraftAsDone`): a finished answer
+         * the review passes is sent, and one that promises work, names a
+         * dead ref or stops mid-table fails as before, so no promise the
+         * app never queued becomes a message (job 893 lost a right answer
+         * written three times).
          */
         if (require_closing_answer && !tool_calls.length) {
-            /**
-             * The last wrap-up turn has no next turn, so a draft there is
-             * the end: returning it as an answer is exactly the hole this
-             * protocol closes.
-             */
             if (!final_wrap && reply_drafts < AppData.HarnessReplyDraftsMax) {
+                const note = reply_drafts > 0 ? replyDraftRepeatNote : replyDraftNote;
+
                 reply_drafts += 1;
                 draft_text = answer.text || "";
                 card_text = "";
-                pushUserTurn({ transcript, content: replyDraftNote });
-                await traced({ kind: "event", index, name: "reply_draft", text: replyDraftNote });
+                if (reply_drafts > 1) closing_only = true;
+                pushUserTurn({ transcript, content: note });
+                await traced({ kind: "event", index, name: "reply_draft", text: note });
                 continue;
+            }
+
+            const draft = (answer.text || "").trim();
+
+            if (draft && !stopped && review) {
+                const unfinished = unfinishedAnswerText({ text: draft });
+
+                if (unfinished) {
+                    return {
+                        text: "",
+                        review_note: unfinished,
+                        messages: transcript,
+                        steps: index + 1,
+                        candidate: answer.candidate,
+                        usage,
+                        tool_uses,
+                    };
+                }
+
+                const check = await checkAnswer({ text: draft, index, status: "done", final: true });
+                let sent = check.verdict === "passed" ? draft : "";
+
+                if (!sent) {
+                    const repaired = repairAnswerText({ text: draft });
+
+                    if (repaired.changed && repaired.text) {
+                        const recheck = await checkAnswer({ text: repaired.text, index, status: "done", final: true });
+
+                        if (recheck.verdict === "passed") {
+                            sent = `${repaired.text}\n\n${repairedAnswerNote}`;
+                        }
+                    }
+                }
+
+                if (sent) {
+                    await traced({
+                        kind: "event",
+                        index,
+                        name: "draft_sent",
+                        text: "The message was written without send_reply after every reminder. It passed the app's checks as a finished answer, so it went out with status done.",
+                    });
+
+                    return {
+                        text: sent,
+                        messages: transcript,
+                        steps: index + 1,
+                        candidate: answer.candidate,
+                        usage,
+                        tool_uses,
+                        status: "done",
+                    };
+                }
+
+                if (check.verdict === "refused") {
+                    return {
+                        text: "",
+                        review_note: check.note,
+                        messages: transcript,
+                        steps: index + 1,
+                        candidate: answer.candidate,
+                        usage,
+                        tool_uses,
+                    };
+                }
             }
 
             return {

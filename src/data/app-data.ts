@@ -373,6 +373,13 @@ export const AppData = {
     BotQueueLockTimeoutMs: 10 * 60 * 1000,
     BotQueueBackoffMs: 30 * 1000,
     /**
+     * How soon a reply whose answer went unsent for the mechanics of closing
+     * it (`BotJobClosingError`) is tried again, in place of the queue's
+     * backoff: the user is watching the thinking row, and nothing outside the
+     * run needs time to recover.
+     */
+    BotReplyClosingRetryDelayMs: 2 * 1000,
+    /**
      * A reply's deadline: one attempt (its model run and tools included)
      * gives up after this long and counts as a failed try, so a chat answer
      * that hangs without ever answering can't hold the conversation
