@@ -1,10 +1,73 @@
-# CLI feasibility probes
+# CLI provider checks
 
 Development probes for Linux and Bun. The companion shares their drivers.
 Run the offline checks from the repository root with `bun test scripts/cli-providers`.
 The tests put fake executables on a private PATH and require no login.
 
-## Opt-in account tests
+## Live acceptance suite
+
+Run from the repository root with Bun on Linux. Start with preflight. It checks installation,
+pinned version, reported login state and model catalog without requesting a generation.
+A listed model can still refuse a real turn. All other suites use subscription capacity.
+They run only on request, outside `bun run test` and regular CI.
+
+```sh
+bun run test:cli:live --suite preflight
+bun run test:cli:live
+bun run test:cli:live --provider claude-code --model sonnet --suite browser
+bun run test:cli:live --provider copilot --suite connectors
+bun run test:cli:live --provider codex --suite full
+bun run test:cli:live --provider claude-code --suite invoice-file --repeat 3
+bun run test:cli:live --suite reliability --report /tmp/cli-reliability.jsonl
+```
+
+By default the runner tries Codex, Claude Code and GitHub Copilot sequentially, using each
+installed CLI's default local login. It ignores CLI_ACCOUNT. Use a dedicated test user
+or disposable environment with only intended sign-ins. The CLIs run locally with their
+usual access to that user's files and configuration. The disposable database and
+private socket isolate the test records, but don't sandbox the executables. Disable
+unrelated hooks, plugins and instructions. See the precautions below.
+
+Use `--provider` with a driver name and optionally `--model` to select a catalog entry.
+Default preferences are gpt-5.6-luna for Codex and Copilot and sonnet for Claude Code,
+then the first listed model. Each run pins one model, disables fallback and checks
+the provider and model at the companion socket. A failed preflight or exhausted quota
+leaves remaining cases untested and the runner moves on to the next provider.
+
+| Suite | Coverage per provider |
+| --- | --- |
+| smoke (default) | 5 checks for replies, tool results, memory, connector lookup and Plan mode |
+| full | 40 production text-loop cases, 10 driver protocol cases and 2 control probes |
+| reliability | Three full passes, 156 cases per provider. Override with `--repeat 1` through `--repeat 20` on any suite |
+| conversation, tools, recovery | History, structured replies, argument shapes, result chaining, tool errors |
+| crew, permissions, memory, tasks, plans | Workspace queries, access boundaries, saved memory, task changes, persisted plan and question cards |
+| connectors | Real router with local Orders accounts and simulated actions. Covers search, schema, execution, account choice and a note write |
+| mcp, browser, computer | In-memory MCP server and SDK client, headless Chromium form submission, computer file reads, edits and writes |
+| protocol, controls | Standalone driver scenarios below, cancellation and native shell refusal |
+
+A case name from `live-cases.ts` or `live-workflows.ts` also works as the suite.
+The browser requires `chromium` or `google-chrome` on PATH. The fixture accepts
+a customer through one MCP tool and automates a fixed local form, verifying both the HTTP
+submission and rendered reference. The combined invoice-file case also verifies the
+saved file. The real computer file tools use a loopback HTTP fixture with files in
+memory. No model command is passed to the host shell by the fixtures.
+
+The suite does not exercise the web UI, queue scheduling, full bot prompts,
+Docker desktop interaction, arbitrary browser navigation, external connector OAuth
+or live third-party writes. The controls measure CLI behaviour and cannot prove isolation.
+
+Each three-minute case can require multiple generations. Ctrl+C cancels the run.
+The terminal summary separates passed, failed, blocked and skipped cases. A nonzero
+exit means coverage failed or was incomplete. A private JSONL report in the current
+directory (or a new path supplied with `--report`) records provider, model, CLI
+version, elapsed time, outcome and available call metrics. Text-loop rows include
+proposed tool names. Assertions independently check results and persisted changes.
+Reports omit prompts, arguments, replies and raw CLI diagnostics. Compare results
+for the same model and version before drawing conclusions about reliability.
+
+## Individual feasibility probes
+
+### Opt-in account tests
 
 Use a disposable, unprivileged environment with only the intended CLI installed
 and signed in. Keep project files, Docker access, unrelated credentials, managed

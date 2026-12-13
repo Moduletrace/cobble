@@ -7,11 +7,11 @@ import { CliFailure, type Provider } from "../../cli-providers/response";
 import { turn } from "../../cli-providers/turn";
 import { kind } from "../../packages/cli-provider-protocol";
 
-const scenarios = ["reply", "memory", "deferred", "parallel", "history", "repair", "question", "plan", "large", "text"] as const;
+export const scenarios = ["reply", "memory", "deferred", "parallel", "history", "repair", "question", "plan", "large", "text"] as const;
 type Scenario = typeof scenarios[number];
 type Metric = { duration_ms: number; usage?: HarnessUsage };
 
-async function exercise(provider: Provider, model: string, signal: AbortSignal, scenario: Scenario, metrics: Metric[]) {
+export async function exercise(provider: Provider, model: string, signal: AbortSignal, scenario: Scenario, metrics: Metric[]) {
     const code = crypto.randomUUID().slice(0, 8);
     const second = crypto.randomUUID().slice(0, 8);
     const deadline = Date.now() + 120_000;

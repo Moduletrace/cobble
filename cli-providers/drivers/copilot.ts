@@ -63,7 +63,7 @@ export const copilot: Driver = {
     binary: "copilot",
     // The image unpacks Copilot into its cache once (`cli-providers/Dockerfile`).
     env: (dir) => ({
-        COPILOT_HOME: dir, COPILOT_CACHE_HOME: "/opt/copilot-cache", COPILOT_AUTO_UPDATE: "false", COPILOT_DISABLE_LOGIN_SHELL_ENV: "1",
+        COPILOT_HOME: dir, COPILOT_CACHE_HOME: process.env.COBBLE_COPILOT_CACHE_HOME ?? "/opt/copilot-cache", COPILOT_AUTO_UPDATE: "false", COPILOT_DISABLE_LOGIN_SHELL_ENV: "1",
     }),
     async status(account) {
         // Only a finished sign-in records its user; the token sits beside it in plain text.

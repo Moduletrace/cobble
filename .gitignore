@@ -56,3 +56,4 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 /.tmp
 /.playwright-mcp
 .cli-dev
+/cli-live-*.jsonl
