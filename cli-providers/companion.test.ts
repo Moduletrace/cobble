@@ -124,9 +124,10 @@ test("each account signs in to a folder of its own, and the default login stays 
     // Qwen and agy keep everything in HOME: theirs is the account's folder, never the companion's.
     expect(accountEnv("qwen-code", account).HOME).toBe(home("qwen-code"));
     expect(accountEnv("antigravity", account).HOME).toBe(home("antigravity"));
-    // Nothing of the companion's own environment beyond PATH and HOME.
+    // Nothing of the companion's own environment beyond PATH and HOME: a key the
+    // companion also has (CI sets XDG_*) must carry the driver's value, not its own.
     for (const cli of ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity", "copilot"] as const)
-        expect(Object.keys(accountEnv(cli, account)).every(key => ["PATH", "HOME"].includes(key) || !(key in process.env) || key === "CLAUDE_CONFIG_DIR" || key === "CODEX_HOME")).toBe(true);
+        expect(Object.entries(accountEnv(cli, account)).every(([key, value]) => ["PATH", "HOME"].includes(key) || !(key in process.env) || value !== process.env[key])).toBe(true);
     expect(accountDir("codex")).toBeUndefined();
     expect(accountKey("codex", account)).not.toBe(accountKey("codex"));
     for (const bad of ["../escape", "C".repeat(32), "c".repeat(31), "c".repeat(32) + "/x"])
