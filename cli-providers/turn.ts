@@ -95,7 +95,9 @@ export async function turn({ provider, account, model, messages, tools = [], sig
                 }
                 throw failure(stderr + "\n" + stdout);
             }
-            return parseTurn(provider, stdout);
+            const result = parseTurn(provider, stdout);
+            if (!result.usage && driver.usage) result.usage = await driver.usage(cwd);
+            return result;
         } finally {
             clearTimeout(timer);
             signal.removeEventListener("abort", abort);

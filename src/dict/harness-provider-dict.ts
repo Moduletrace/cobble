@@ -229,6 +229,19 @@ export const HarnessProviderKinds = [
         video_path: "",
     },
     {
+        title: "GitHub Copilot (CLI)",
+        value: "copilot",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
+    {
         title: "Google Antigravity (CLI)",
         value: "antigravity",
         parameters: [],
@@ -244,7 +257,7 @@ export const HarnessProviderKinds = [
 ] as const;
 
 /** The CLIs the companion runs, each signed in with an account of its own. */
-export const CliProviderKinds = ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity"] as const;
+export const CliProviderKinds = ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity", "copilot"] as const;
 
 export type CliProviderKind = (typeof CliProviderKinds)[number];
 

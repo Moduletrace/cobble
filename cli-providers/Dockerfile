@@ -6,7 +6,8 @@ FROM node:24.24.0-trixie-slim AS node
 # order guarantees and Bun's does not. Only the installed tree is copied on.
 FROM node AS clis
 RUN npm install --global --prefix /opt/clis --no-audit --no-fund \
-    opencode-ai@1.19.6 @earendil-works/pi-coding-agent@1.10.0 @qwen-code/qwen-code@0.29.10 @minimax-ai/code@0.8.8
+    opencode-ai@1.19.6 @earendil-works/pi-coding-agent@1.10.0 @qwen-code/qwen-code@0.29.10 @minimax-ai/code@0.8.8 \
+    @github/copilot@1.0.125
 
 FROM oven/bun:1.4.3-debian
 ARG TARGETARCH
@@ -29,10 +30,14 @@ RUN set -eu; \
     mkdir -p /opt/antigravity; tar xzf /tmp/agy.tgz -C /opt/antigravity antigravity; rm /tmp/agy.tgz; \
     ln -s /opt/antigravity/antigravity /usr/local/bin/agy
 ENV PATH="/app/node_modules/.bin:/opt/clis/bin:/usr/local/bin:/usr/bin:/bin" HOME=/home/bun
+# Copilot unpacks itself (about 360 MB) on first run. Unpacked here once, read
+# only: two first runs at once (a status check beside a sign-in) broke each other.
+RUN COPILOT_CACHE_HOME=/opt/copilot-cache copilot --version
 RUN mkdir -p /run/cobble-cli && chown bun:bun /run/cobble-cli /home/bun
 COPY packages/cli-provider-protocol ./packages/cli-provider-protocol
 COPY cli-providers ./cli-providers
 USER bun
-RUN claude --version && codex --version && opencode --version && pi --version && qwen --version && mcode --version && agy --version
+RUN claude --version && codex --version && opencode --version && pi --version && qwen --version && mcode --version && agy --version \
+    && COPILOT_CACHE_HOME=/opt/copilot-cache copilot --version
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD bun -e 'if (!(await fetch("http://localhost/v1/health",{unix:"/run/cobble-cli/service.sock"})).ok) process.exit(1)'
 CMD ["bun", "cli-providers/server.ts"]

@@ -119,12 +119,13 @@ test("each account signs in to a folder of its own, and the default login stays 
     expect(accountEnv("codex", account)).toMatchObject({ CODEX_HOME: home("codex") });
     expect(accountEnv("pi", account)).toMatchObject({ PI_CODING_AGENT_DIR: home("pi") });
     expect(accountEnv("minimax-code", account)).toMatchObject({ MINIMAX_DATA_DIR: home("minimax-code") });
+    expect(accountEnv("copilot", account)).toMatchObject({ COPILOT_HOME: home("copilot"), COPILOT_AUTO_UPDATE: "false" });
     expect(accountEnv("opencode", account)).toMatchObject({ XDG_DATA_HOME: home("opencode") + "/data" });
     // Qwen and agy keep everything in HOME: theirs is the account's folder, never the companion's.
     expect(accountEnv("qwen-code", account).HOME).toBe(home("qwen-code"));
     expect(accountEnv("antigravity", account).HOME).toBe(home("antigravity"));
     // Nothing of the companion's own environment beyond PATH and HOME.
-    for (const cli of ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity"] as const)
+    for (const cli of ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity", "copilot"] as const)
         expect(Object.keys(accountEnv(cli, account)).every(key => ["PATH", "HOME"].includes(key) || !(key in process.env) || key === "CLAUDE_CONFIG_DIR" || key === "CODEX_HOME")).toBe(true);
     expect(accountDir("codex")).toBeUndefined();
     expect(accountKey("codex", account)).not.toBe(accountKey("codex"));

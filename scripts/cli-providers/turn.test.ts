@@ -129,6 +129,9 @@ await Bun.sleep(60000); // Qwen's memory work after its answer: never waited for
     "minimax-code": { binary: "mcode", transcript: "await Bun.stdin.text()",
         answer: `if (Bun.argv.includes("off")) process.exit(9);
 console.log(JSON.stringify({schemaVersion:1,type:"exec.result",status:"succeeded",output:JSON.stringify(result),usage:{inputTokens:12,outputTokens:2}}));` },
+    copilot: { binary: "copilot", transcript: "await Bun.stdin.text()",
+        answer: `console.log(JSON.stringify({type:"assistant.message",data:{messageId:"m",content:JSON.stringify(result),toolRequests:[]}}));
+await Bun.write(Bun.argv[Bun.argv.indexOf("--usage-output-file") + 1], JSON.stringify({modelMetrics:{fake:{usage:{inputTokens:12,outputTokens:2,cacheReadTokens:0}}}}));` },
     antigravity: { binary: "agy", transcript: `Bun.argv[Bun.argv.indexOf("-p") + 1]`,
         answer: `console.log(JSON.stringify({status:"SUCCESS",structured_output:result,usage:{input_tokens:12,output_tokens:2}}));` },
 };

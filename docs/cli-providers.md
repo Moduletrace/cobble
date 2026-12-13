@@ -12,13 +12,15 @@ service's own command-line tool, run in a companion container:
 | Qwen Code | a Qwen subscription (chat.qwen.ai Plus or Pro) | link and device code |
 | MiniMax Code | a MiniMax plan, global or China | link and device code |
 | Google Antigravity | a Google account | link, then the code or address to paste back |
+| GitHub Copilot | a GitHub Copilot plan | link and device code |
 
 OpenCode, Pi and MiniMax Code ask which one when you sign in (**Account
 type**). Pi never offers Anthropic's subscription: its terms keep a Claude
 plan to Claude Code.
 
-**MiniMax Code and Antigravity are not yet checked with a signed-in
-account.** Their sign-in works, and their tools are locked down (MiniMax's
+**MiniMax Code, Antigravity and GitHub Copilot are not yet checked with a
+signed-in account.** (Copilot's turns were checked against a local stand-in
+model, and its sign-in shows a link and code.) Their sign-in works, and their tools are locked down (MiniMax's
 removed by its config, Antigravity's every action denied), but no real turn
 has run through them yet. Antigravity takes the prompt only as one command
 argument, so a turn over about 120 KB is refused rather than cut.
@@ -96,7 +98,9 @@ Do not run the dev helper alongside an installed companion.
 Codex, OpenCode, Pi and Antigravity list the models the account reaches
 (Codex its visible entries, with their windows where the CLI states them).
 Qwen Code and MiniMax Code ship a fixed list per companion release, like
-Claude Code. Claude Code has
+Claude Code. GitHub Copilot lists the models its CLI version knows (from
+`copilot help config`), which your plan may not all reach; it states no
+window, so each runs at 128,000 tokens. Claude Code has
 no command that lists models, so the companion ships its own list for the
 Claude Code version it installs (`cli-providers/claude-catalog.ts`): the
 current models by full ID (`claude-opus-5-5`, `claude-sonnet-5-5`,
@@ -107,7 +111,8 @@ and the hourly model sync picks it up, so there is nothing to schedule.
 A listed model may be unavailable on your plan: use **Test** to check one.
 For a different list, set `COBBLE_CLAUDE_MODELS` or `COBBLE_CODEX_MODELS`
 (the companion reads `CLAUDE_MODELS`, `CODEX_MODELS`, `OPENCODE_MODELS`,
-`PI_MODELS`, `QWEN_MODELS`, `MINIMAX_MODELS` and `ANTIGRAVITY_MODELS`)
+`PI_MODELS`, `QWEN_MODELS`, `MINIMAX_MODELS`, `ANTIGRAVITY_MODELS` and
+`COPILOT_MODELS`)
 to comma-separated model IDs before launching dev or installing. On an existing
 install edit the corresponding value in `install.conf`, rerun the installer
 and sync the provider. Restore a removed model by adding its ID back and syncing.
@@ -136,7 +141,7 @@ there. The app mounts only the socket volume. The companion gets no Cobble
 database, Docker socket or bot computer mounts. It needs outbound provider
 connectivity. Native tools are restricted and Cobble validates model-requested
 tools through the normal permission and Plan mode checks. Where a CLI can
-remove its tools (OpenCode, Pi, MiniMax Code) it does; Qwen Code still lists
+remove its tools (OpenCode, Pi, MiniMax Code, GitHub Copilot) it does; Qwen Code still lists
 its read-only tools to the model, so it runs with a tool budget of zero and a
 turn that calls one ends as a refused native action before any result goes
 back; Antigravity denies every action. A turn whose output shows a native

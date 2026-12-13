@@ -2298,7 +2298,7 @@ export type BUN_SQLITE_COBBLE_HARNESS_PROVIDERS = {
     /** 
      * Which provider preset this is
      */
-    kind?: "openrouter" | "openai" | "anthropic" | "google" | "deepseek" | "groq" | "mistral" | "xai" | "ollama" | "custom" | "claude-code" | "codex" | "opencode" | "pi" | "qwen-code" | "minimax-code" | "antigravity" | "";
+    kind?: "openrouter" | "openai" | "anthropic" | "google" | "deepseek" | "groq" | "mistral" | "xai" | "ollama" | "custom" | "claude-code" | "codex" | "opencode" | "pi" | "qwen-code" | "minimax-code" | "copilot" | "antigravity" | "";
     name?: string;
     /** 
      * API base URL, e.g. https://openrouter.ai/api/v1

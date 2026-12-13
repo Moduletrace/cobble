@@ -58,6 +58,8 @@ export type Driver = {
      */
     turn(input: { model: string; prompt: string; cwd: string; account: Account }): Promise<TurnPlan>;
     parse(stdout: string): Parsed;
+    /** Usage the CLI writes to a file in the turn's folder instead of its output (Copilot). */
+    usage?(cwd: string): Promise<HarnessUsage | undefined>;
     /** A failure the CLI only logs (opencode retries a refused call forever). */
     watch?(stderr: string): CliFailure | undefined;
     /** The answer is complete; any work the CLI keeps doing after it is stopped. */

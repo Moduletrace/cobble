@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 export const version = 1;
-export const kind = z.enum(["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity"]);
+export const kind = z.enum(["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity", "copilot"]);
 export type Provider = z.infer<typeof kind>;
 /** The CLI version the companion image installs, and the only one it drives. */
 export const testedVersions: Record<Provider, string> = {
     "claude-code": "2.1.346", codex: "0.177.3", opencode: "1.19.6", pi: "1.10.0",
-    "qwen-code": "0.29.10", "minimax-code": "0.8.8", antigravity: "1.5.30",
+    "qwen-code": "0.29.10", "minimax-code": "0.8.8", antigravity: "1.5.30", copilot: "1.0.125",
 };
 /**
  * A model id as the CLI takes it. `[1m]` is the one suffix allowed: Claude

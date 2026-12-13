@@ -11,6 +11,7 @@ const marks: Record<string, string> = {
     "qwen-code": "qwen-color",
     "minimax-code": "minimax-color",
     antigravity: "antigravity-color",
+    copilot: "githubcopilot",
     openrouter: "openrouter",
     openai: "openai",
     anthropic: "anthropic",

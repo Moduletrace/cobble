@@ -5,6 +5,7 @@ import { menuKeys } from "./shared";
 import { opencodeModels } from "./opencode";
 import { piModels } from "./pi";
 import { antigravityModels } from "./antigravity";
+import { copilotModels } from "./copilot";
 import { drivers } from ".";
 
 const envelope = { text: "Hi", tool_calls: [{ name: "read_memory", arguments: "{}" }] };
@@ -68,6 +69,24 @@ test("MiniMax and Antigravity: only a successful result passes", () => {
     expect(() => parseTurn("antigravity", JSON.stringify({ status: "ERROR", error: "not signed in" }))).toThrow("authentication");
 });
 
+test("Copilot: the last assistant message is the reply; a tool, a tool request or an error never passes", async () => {
+    const message = (extra: object = {}) => ({ type: "assistant.message", data: { messageId: "m", content: JSON.stringify(envelope), toolRequests: [], ...extra } });
+    const out = lines({ type: "session.start", data: {} }, { type: "assistant.message_delta", data: { deltaContent: "{" } }, message(),
+        { type: "result", exitCode: 0 });
+    expect(parseTurn("copilot", out).tool_calls[0]!.name).toBe("read_memory");
+    expect(() => parseTurn("copilot", lines({ type: "tool.execution_start", data: { toolName: "bash" } }, message()))).toThrow("native_action");
+    expect(() => parseTurn("copilot", lines(message({ toolRequests: [{ name: "view" }] })))).toThrow("native_action");
+    const error = (data: object) => lines({ type: "session.error", data: { message: "secret", ...data } }, { type: "result", exitCode: 1 });
+    expect(() => parseTurn("copilot", error({ errorType: "rate_limit" }))).toThrow(/^rate_limit$/);
+    expect(() => parseTurn("copilot", error({ errorType: "query", message: "The provider rejected the prompt as too long" }))).toThrow("context_overflow");
+    expect(() => parseTurn("copilot", error({ errorType: "authentication" }))).toThrow("authentication");
+    expect(drivers.copilot.watch!("Error: No authentication information found.")?.kind).toBe("authentication");
+    // The model is sent no tools: a bare --available-tools would mean every tool.
+    const plan = await drivers.copilot.turn({ model: "m", prompt: "p", cwd: "/tmp", account: { dir: "/tmp/none", env: {} } });
+    expect(plan.argv).toContain("--available-tools=cobble_none");
+    expect(plan.argv).not.toContain("--available-tools");
+});
+
 test("an Antigravity prompt too long for one argument is refused before anything runs", async () => {
     const account = { dir: "/tmp/none", env: { HOME: "/tmp/cobble-agy-test" } };
     await expect(drivers.antigravity.turn({ model: "m", prompt: "x".repeat(130 * 1024), cwd: "/tmp", account })).rejects.toThrow("invalid_request");
@@ -81,6 +100,9 @@ test("model lists keep only valid ids and the windows the CLI states", () => {
     expect(pi).toEqual({ models: ["openai-codex/gpt-6"], windows: { "openai-codex/gpt-6": 272000 } });
     expect(antigravityModels("Models:\n  gemini-4-pro   (default)\n  - gemini-4-flash\n").models).toEqual(["gemini-4-pro", "gemini-4-flash"]);
     expect(() => opencodeModels("nothing")).toThrow();
+    const help = '  `logLevel`: ...\n\n  `model`: AI model to use for Copilot CLI.\n    - "claude-sonnet-5.5"\n    - "gpt-6.2-sol"\n    - "bad id"\n\n  `contextTier`: x';
+    expect(copilotModels(help)).toEqual(["claude-sonnet-5.5", "gpt-6.2-sol"]);
+    expect(() => copilotModels("no models")).toThrow();
 });
 
 test("menus are answered by moving to the matching option, never by typing", () => {

@@ -26,6 +26,7 @@ const signInPages: Record<Provider, [origin: string, ...paths: string[]][]> = {
     "qwen-code": [["https://chat.qwen.ai", "/"], ["https://auth.qwen.ai", "/"]],
     "minimax-code": [["https://account.minimax.io", "/oauth-authorize"], ["https://account.minimaxi.com", "/oauth-authorize"]],
     antigravity: [["https://accounts.google.com", "/o/oauth2/"]],
+    copilot: [["https://github.com", "/login/device"]],
 };
 
 export function validLink(provider: Provider, link: string) {
