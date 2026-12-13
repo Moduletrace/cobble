@@ -116,7 +116,7 @@ Options:
   --memory MB            Memory the app container may use (default 2048)
   --image IMAGE          Container image (default $DEFAULT_IMAGE)
   --version TAG          Image tag (default latest)
-  --cli-providers        Enable the optional Claude Code and Codex companion
+  --cli-providers        Run the CLI providers companion (default)
   --no-cli-providers     Disable it and retain the saved CLI logins
   --no-pull              Use the image already on this machine
   --extra-network NAME   Join another docker network, e.g. a tunnel's
@@ -183,6 +183,10 @@ esac
 ENV_FILE="$HOME_DIR/.env"
 STATE_FILE="$HOME_DIR/install.conf"
 
+# Read before the saved state: COBBLE_CLI_PROVIDERS in the environment is a
+# choice, while the same key in an older install.conf was only the old default.
+CLI_PROVIDERS_ENV="${COBBLE_CLI_PROVIDERS:-}"
+
 if [ -f "$STATE_FILE" ]; then
     # shellcheck disable=SC1090
     . "$STATE_FILE"
@@ -199,7 +203,8 @@ EXTRA_NETWORK="${COBBLE_EXTRA_NETWORK:-}"
 DOCKER_SOCKET="${COBBLE_DOCKER_SOCKET:-${DOCKER_SOCKET:-/var/run/docker.sock}}"
 
 ACTION="install"
-CLI_PROVIDERS="${COBBLE_CLI_PROVIDERS:-0}"
+# On by default, like the main computer. --no-cli-providers turns it off.
+CLI_PROVIDERS="${CLI_PROVIDERS_ENV:-${COBBLE_CLI_COMPANION:-1}}"
 CLI_CONTAINER=cobble-cli-providers
 # Only an explicit override is saved: otherwise the companion follows --image.
 CLI_IMAGE_OVERRIDE="${COBBLE_CLI_IMAGE:-}"
@@ -865,16 +870,24 @@ cli_owned() {
     [ "$(docker inspect -f '{{index .Config.Labels "org.moduletrace.cobble.cli"}}' "$CLI_CONTAINER" 2>/dev/null || true)" = 1 ]
 }
 
+cli_unavailable() {
+    warn "$1: CLI providers stay off until the installer runs again."
+    if cli_owned; then docker rm -f "$CLI_CONTAINER" >/dev/null; fi
+    CLI_PROVIDERS=0
+}
+
 configure_cli() {
     if [ "$CLI_PROVIDERS" != 1 ]; then
         if cli_owned; then docker rm -f "$CLI_CONTAINER" >/dev/null; fi
         return 0
     fi
     local image="$CLI_IMAGE:$VERSION"
+    # The companion is never worth failing the app's install or update over:
+    # without it the app runs with no CLI providers, and the next run tries again.
     if [ "$NO_PULL" = 1 ]; then
-        docker image inspect "$image" >/dev/null || fail "Missing companion image $image"
+        docker image inspect "$image" >/dev/null 2>&1 || { cli_unavailable "Missing companion image $image"; return 0; }
     else
-        docker pull "$image" >/dev/null || fail "Could not pull $image"
+        docker pull "$image" >/dev/null 2>&1 || { cli_unavailable "Could not pull $image"; return 0; }
     fi
     if docker inspect "$CLI_CONTAINER" >/dev/null 2>&1; then
         cli_owned || fail "Another container is named $CLI_CONTAINER"
@@ -1006,7 +1019,7 @@ unset_env HTTP_REDIRECT_PORT
     printf 'COBBLE_BIND=%q\n' "$BIND"
     printf 'COBBLE_CPUS=%q\n' "$CPUS"
     printf 'COBBLE_MEMORY_MB=%q\n' "$MEMORY_MB"
-    printf 'COBBLE_CLI_PROVIDERS=%q\n' "$CLI_PROVIDERS"
+    printf 'COBBLE_CLI_COMPANION=%q\n' "$CLI_PROVIDERS"
     printf 'COBBLE_CLI_IMAGE=%q\n' "$CLI_IMAGE_OVERRIDE"
     printf 'COBBLE_CLAUDE_MODELS=%q\n' "$CLI_CLAUDE_MODELS"
     printf 'COBBLE_CODEX_MODELS=%q\n' "$CLI_CODEX_MODELS"

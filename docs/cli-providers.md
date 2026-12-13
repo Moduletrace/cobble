@@ -45,10 +45,13 @@ continue to handle images, audio and video.
 
 For the regular development database, set `COBBLE_DEV_CLI=1` in `.env.local`
 and run `bun run dev`. This binds Cobble to localhost and reuses the running
-development companion or starts one if needed.
+development companion or starts one if needed. The companion image
+(`cobble-cli-providers:local`) is built only when it is missing; after
+changing the companion, rebuild it with `bun run build:cli`, as
+`bun run build:computer` does for the computer image.
 
 For a separate database on Linux with Bun and Docker, run `bun run dev:cli`. Use the same user who runs Cobble, with access
-to Docker. This builds the companion, creates a temporary private socket and
+to Docker. This builds the companion image if it is missing, creates a temporary private socket and
 starts a separate test install at **http://127.0.0.1:7327**. Create the first
 super admin there. Its database, files and session keys persist in the
 ignored `.cli-dev/` directory. It does not import the usual install's users
@@ -60,10 +63,10 @@ UID 1000 for the socket. It stops the companion on exit. The Docker volume
 
 ## Install or update
 
-For a release with a matching companion image, use the usual installer with
-`--cli-providers`. On an existing install, keep the same home and data directory.
-Subsequent updates remember the choice. The installer pulls the companion
-with the same version tag as Cobble. To use local images before publication,
+The installer sets the companion up by default, like the main computer, on
+new installs and on updates alike. It pulls the companion with the same version
+tag as Cobble; if that image can't be pulled, the app is installed without
+CLI providers and the next run of the installer tries again. To use local images before publication,
 build both from the repository root and use the installer on a separate test host.
 
 ```sh
@@ -157,8 +160,8 @@ added before accounts existed uses the CLI's default login, which deleting
 it leaves in place: to sign it out, edit the provider, choose **Check
 connection**, then **Sign out**.
 
-Run the installer with `--no-cli-providers` to disable the companion while
-keeping logins. Re-enable with `--cli-providers`. A plain uninstall keeps the
+Run the installer with `--no-cli-providers` to turn the companion off while
+keeping logins; updates remember it. Turn it back on with `--cli-providers`. A plain uninstall keeps the
 login volume; `--uninstall --purge` deletes it with everything else.
 
 ## Verification

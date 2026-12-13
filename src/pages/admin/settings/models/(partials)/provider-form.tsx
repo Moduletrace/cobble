@@ -7,6 +7,8 @@ import Checkbox from "@moduletrace/twui/form/Checkbox";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
 import Stack from "@moduletrace/twui/layout/Stack";
+import P from "@moduletrace/twui/layout/P";
+import Span from "@moduletrace/twui/layout/Span";
 import {
     isCliProvider,
     HarnessProviderKinds,
@@ -146,6 +148,11 @@ export default function ProviderForm({ provider, cli_available = false, onSaved,
                         setError(undefined);
                     }}
                 />
+            )}
+            {!provider && !cli_available && (
+                <P noMargin className="text-sm text-ink-secondary">
+                    CLI providers (Claude Code, Codex and the rest) need the CLI companion, which isn't running on this install. Run the installer again to set it up (add <Span className="font-mono">--cli-providers</Span> if it was turned off).
+                </P>
             )}
             <Input
                 id={`${id}-name`}

@@ -25,7 +25,11 @@ if docker container inspect "$name" >/dev/null 2>&1; then
     echo "$name already exists. Stop the other dev session or use the installed app." >&2
     exit 1
 fi
-docker build -t "$image" -f cli-providers/Dockerfile .
+# Built by hand, like the computer image: `bun run build:cli` after changing it.
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+    echo "No $image image yet: building it once (bun run build:cli rebuilds it)." >&2
+    bun src/scripts/build-cli-image.ts
+fi
 socket_dir=$(mktemp -d /tmp/cobble-dev-cli-XXXXXXXX)
 id=
 cleanup() {
@@ -51,7 +55,7 @@ fi
 if [ "${1:-}" = --regular ]; then
     bun src/server.ts
 elif [ "${1:-}" = --check ]; then
-    bun -e 'const r = await fetch("http://localhost/v1/providers", {unix:process.env.COBBLE_CLI_SOCKET}); const data=await r.json(); if (!r.ok || data.providers.length !== 2 || data.providers.some(p=>!p.installed)) process.exit(1); console.log(data.providers)'
+    bun -e 'const r = await fetch("http://localhost/v1/providers", {unix:process.env.COBBLE_CLI_SOCKET}); const data=await r.json(); if (!r.ok || !data.providers.length || data.providers.some(p=>!p.installed)) process.exit(1); console.log(data.providers)'
 else
     # Do not reuse the normal install's users, session key, data or provider keys.
     umask 077

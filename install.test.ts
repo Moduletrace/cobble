@@ -318,6 +318,31 @@ describe("optional CLI companion", () => {
     test("disabling only removes the managed container", async () => {
         expect(await configure(false, true)).toBe("rm -f cobble-cli-providers");
     });
+    test("a companion image that can't be had leaves the install running without it", async () => {
+        const block = await readMarkedBlock({ name: "cli-companion" });
+        const out = await runBash({ script: `
+            set -eu
+            CLI_CONTAINER=cobble-cli-providers
+            CLI_IMAGE=example/cli
+            CLI_PROVIDERS=1
+            VERSION=local
+            FORCE=0
+            NO_PULL=0
+            CLI_CLAUDE_MODELS=
+            CLI_CODEX_MODELS=
+            docker() {
+                if [ "$1" = pull ]; then return 1; fi
+                if [ "$1" = inspect ]; then return 1; fi
+                echo "$@"
+            }
+            ${block}
+            say() { :; }
+            warn() { :; }
+            configure_cli
+            echo "cli=$CLI_PROVIDERS"
+        ` });
+        expect(out).toBe("cli=0");
+    });
     test("purging takes the login and socket volumes", async () => {
         const block = await readMarkedBlock({ name: "cli-companion" });
         const out = await runBash({ script: `
