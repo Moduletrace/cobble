@@ -1,6 +1,6 @@
 {
     "name": "cobble",
-    "version": "0.30.3",
+    "version": "0.31.0",
     "module": "index.ts",
     "type": "module",
     "private": true,
