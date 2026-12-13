@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
+import { copilotFusion } from "../../packages/cli-provider-protocol/copilot-fusion";
 import { model as modelSchema } from "../../packages/cli-provider-protocol";
 import { CliFailure, failure } from "../response";
 import { JsonOnlyRule, jsonLines, output, TurnRules } from "./shared";
@@ -33,6 +34,10 @@ export function copilotModels(help: string) {
         if (modelSchema.safeParse(match[1]).success) models.push(match[1]!);
     }
     if (!models.length) throw new Error("Empty Copilot catalog");
+    // Fusion is documented separately under fusionTier, outside the fixed model list.
+    if (lines.some(line => /^\s*`fusionTier`:/.test(line))) {
+        return [...new Set([...copilotFusion.map(option => option.slug), ...models])];
+    }
     return models;
 }
 
@@ -79,9 +84,11 @@ export const copilot: Driver = {
     },
     curated: () => false,
     async turn({ model, prompt }) {
+        const fusion = copilotFusion.find(option => option.slug === model);
+        const selection = fusion ? ["--model", "fusion", "--fusion-tier", fusion.tier] : ["--model", model];
         // Piped stdin is the prompt, so no argv size limit.
         return {
-            argv: ["copilot", ...Bare, "--model", model, "--usage-output-file", "usage.json"],
+            argv: ["copilot", ...Bare, ...selection, "--usage-output-file", "usage.json"],
             stdin: `${JsonOnlyRule}\n${prompt}`,
         };
     },
@@ -99,7 +106,7 @@ export const copilot: Driver = {
         return { text: String(last.content ?? "") };
     },
     // An account with no sign-in says so on stderr only, before any event.
-    watch: (stderr) => (/No authentication information found/.test(stderr) ? new CliFailure("authentication") : undefined),
+    watch: (stderr) => (/No authentication information found|Session was not created with authentication info/i.test(stderr) ? new CliFailure("authentication") : undefined),
     async usage(cwd) {
         try {
             const metrics = (await Bun.file(`${cwd}/usage.json`).json())?.modelMetrics ?? {};

@@ -1,3 +1,4 @@
+import { copilotFusion } from "@/packages/cli-provider-protocol/copilot-fusion";
 import { loginResult, validLink, type LoginRequest } from "@/packages/cli-provider-protocol/login";
 import BunSQLite from "@moduletrace/bun-sqlite";
 import { AppData } from "@/src/data/app-data";
@@ -72,7 +73,9 @@ export async function cliModels(provider: Provider, refresh = false, account?: s
     if (!info.installed || !info.models.length) throw refusal("process");
     if (!info.authenticated) throw refusal("authentication");
     return info.models.map(slug => ({
-        slug, name: slug + " (CLI)", free: false, input_modalities: ["text"], output_modalities: ["text"],
+        slug,
+        name: (provider === "copilot" && copilotFusion.find(option => option.slug === slug)?.name) || slug + " (CLI)",
+        free: false, input_modalities: ["text"], output_modalities: ["text"],
         supports_tools: true, supported_parameters: [], context_length: info.windows?.[slug],
     }));
 }

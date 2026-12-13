@@ -159,3 +159,17 @@ test("Qwen's sign-in types /auth, enters it, then takes the subscription", () =>
     // A first launch opens the menu by itself.
     expect(drive("Connect a Provider\n│ › Qwen Account with Subscription New │", new Set())?.step).toBe("subscription");
 });
+
+test("Copilot discovers Fusion separately and sends the selected tier on every turn", async () => {
+    const help = '  `model`: choices\n    - "fixed"\n\n  `fusionTier`: "standard", "high", or "max"';
+    expect(copilotModels(help)).toEqual(["fusion-standard", "fusion-high", "fusion-max", "fixed"]);
+    for (const tier of ["standard", "high", "max", null]) {
+        const model = tier ? "fusion-" + tier : "fixed";
+        const { argv } = await drivers.copilot.turn({ model, prompt: "p", cwd: "/tmp", account: { dir: undefined, env: {} } });
+        expect(argv.slice(argv.indexOf("--model"), argv.indexOf("--usage-output-file")))
+            .toEqual(tier ? ["--model", "fusion", "--fusion-tier", tier] : ["--model", "fixed"]);
+        expect(argv).toContain("--available-tools=cobble_none");
+    }
+    expect(drivers.copilot.watch!("Session was not created with authentication info or custom provider")?.kind)
+        .toBe("authentication");
+});

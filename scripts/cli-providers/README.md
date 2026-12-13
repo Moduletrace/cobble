@@ -29,7 +29,7 @@ private socket isolate the test records, but don't sandbox the executables. Disa
 unrelated hooks, plugins and instructions. See the precautions below.
 
 Use `--provider` with a driver name and optionally `--model` to select a catalog entry.
-Default preferences are gpt-5.6-luna for Codex and Copilot and sonnet for Claude Code,
+Default preferences are gpt-5.6-luna for Codex, fusion-standard for Copilot and sonnet for Claude Code,
 then the first listed model. Each run pins one model, disables fallback and checks
 the provider and model at the companion socket. A failed preflight or exhausted quota
 leaves remaining cases untested and the runner moves on to the next provider.

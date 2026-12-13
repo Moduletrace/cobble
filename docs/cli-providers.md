@@ -103,7 +103,12 @@ Codex, OpenCode, Pi and Antigravity list the models the account reaches
 Qwen Code and MiniMax Code ship a fixed list per companion release, like
 Claude Code. GitHub Copilot lists the models its CLI version knows (from
 `copilot help config`), which your plan may not all reach; it states no
-window, so each runs at 128,000 tokens. Claude Code has
+window, so each runs at 128,000 tokens. The Copilot picker also offers
+**Copilot Fusion Standard**, **High** and **Max**. These route each request
+through Copilot using the selected effort level. For a custom model list use
+`fusion-standard`, `fusion-high` or `fusion-max`. Cobble passes the tier per
+call without changing the CLI default. Plan restrictions and credit charges
+can apply even on Standard. Claude Code has
 no command that lists models, so the companion ships its own list for the
 Claude Code version it installs (`cli-providers/claude-catalog.ts`): the
 current models by full ID (`claude-opus-5-5`, `claude-sonnet-5-5`,

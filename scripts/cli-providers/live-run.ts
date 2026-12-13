@@ -111,19 +111,12 @@ export async function run({
             try {
                 const info = await cliStatus(provider, true);
                 version = info.cli_version;
-                slug ||=
-                    info.models.find(
-                        (m) =>
-                            m ===
-                            (
-                                { codex: "gpt-5.6-luna", "claude-code": "sonnet", copilot: "gpt-5.6-luna" } as Record<
-                                    string,
-                                    string
-                                >
-                            )[provider],
-                    ) ??
-                    info.models[0] ??
-                    "";
+                const preferred: Partial<Record<Provider, string>> = {
+                    codex: "gpt-5.6-luna",
+                    "claude-code": "sonnet",
+                    copilot: "fusion-standard",
+                };
+                slug ||= info.models.find(m => m === preferred[provider]) ?? info.models[0] ?? "";
                 const status = !info.installed
                     ? "BLOCKED"
                     : !info.authenticated
