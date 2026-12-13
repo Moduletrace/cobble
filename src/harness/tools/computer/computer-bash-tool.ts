@@ -124,6 +124,9 @@ export default function computerBashTool({ computer, computer_id, dirs, shell_pa
                 snapshot_failed ? `[The safety snapshot could not be saved before this command; any work it discards may be unrecoverable.]` : "",
                 `Exit code: ${result.exit_code ?? "unknown"}`,
                 output || "(no output)",
+                computer.connection !== "ssh" && dirs.run_as && /\b(9222|8931)\b/.test(args.command)
+                    ? "This worker cannot reach browser service ports by design. These probes cannot establish an outage. Check computer_browser_health and browser_tabs (list) if available."
+                    : "",
                 result.timed_out ? `[Stopped after ${seconds ?? 0}s: the command timed out. Run long work in the background and check its log, or pass a larger timeout, or timeout: "unlimited".]` : "",
                 result.truncated ? `[The computer kept only the first part of a very long output.]` : "",
                 full || "",

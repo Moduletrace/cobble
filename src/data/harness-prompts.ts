@@ -238,6 +238,7 @@ You work only in your own folders on the computer, never elsewhere in it: every 
 - ${dirs.bot_dir}: only what is the same for every user you work for (other users' folders in it are not yours).${
     dirs.shared_dir ? `\n- ${dirs.shared_dir}: shared with every bot in this workspace.` : ""
 }
+- For a browser check, use computer_browser_health when offered and browser_tabs with action "list" to verify access. Load deferred tools with load_tools. If unavailable, report what remains unverified. Your own proposed method is not a user requirement. Respect limits the user actually gave.${dirs.run_as ? " On a managed computer your shell is deliberately blocked from Chrome and Playwright ports (9222 and 8931). Never probe them or infer an outage or recommend a restart from shell failures." : ""}
 - The browser downloads to its own folder: move what you download into your folder straight away.
 - A computer can be restarted or rebuilt at any time, and only ${dirs.run_as ? dirs.bot_dir : AppData.ComputerWorkspaceDir} and the browser's logins survive it${
     dirs.run_as ? ` (the rest of your account's home, ${computerWorkerAccount({ bot_id: dirs.run_as.bot_id }).home}, doesn't)` : ""

@@ -1,5 +1,5 @@
 import { mkdtemp, rm } from "node:fs/promises";
-import type { HarnessChatParams } from "@/src/harness/types";
+import type { HarnessChatParams, HarnessChatResult } from "@/src/harness/types";
 import { CliFailure, failure, parseWith, type Provider } from "./response";
 import { accountFor, ensureAccountDir } from "./accounts";
 import { drivers } from "./drivers";
@@ -30,13 +30,51 @@ export async function command(provider: Provider, model: string) {
     }
 }
 
-// A fresh Linux process group and private directory per turn. Never inherit app secrets.
-export async function turn({ provider, account, model, messages, tools = [], signal, deadline }: Turn) {
+// Only regenerate a rejected proposal. No Cobble call has been dispatched yet.
+export async function recoverToolTurn(tools: Turn["tools"], generate: (retry: boolean) => Promise<HarnessChatResult>) {
+    if (!tools?.length) return generate(false);
+    let previous: HarnessChatResult["usage"];
+    for (const retry of [false, true]) {
+        try {
+            const result = await generate(retry);
+            // A completed explanation may legitimately quote a CLI error.
+            const blocked = result.tool_calls.every(call =>
+                call.name === "send_reply" && /"status"\s*:\s*"blocked"/.test(call.arguments));
+            const report = [result.text, ...result.tool_calls.map(call => call.arguments)].join(" ");
+            if (blocked && /no such tool available/i.test(report) &&
+                tools.some(tool => tool.name !== "send_reply" && report.includes(tool.name))) {
+                previous = result.usage;
+                continue;
+            }
+            if (previous) {
+                const usage = { ...result.usage };
+                for (const key of ["prompt_tokens", "completion_tokens", "cached_tokens", "cost"] as const) {
+                    if (previous[key] !== undefined) usage[key] = (usage[key] ?? 0) + previous[key];
+                }
+                return { ...result, usage };
+            }
+            return result;
+        } catch (error) {
+            if (!(error instanceof CliFailure && error.kind === "native_action")) throw error;
+        }
+    }
+    throw new CliFailure("native_action");
+}
+
+export async function turn(params: Turn) {
+    return recoverToolTurn(params.tools, retry => generateTurn(params, retry));
+}
+
+// Each attempt gets a fresh process group and private directory, sharing the original deadline.
+async function generateTurn({ provider, account, model, messages, tools = [], signal, deadline }: Turn, retry: boolean) {
     if (messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type !== "text")))
         throw new Error("Prepare media before CLI generation");
     if (!SafeModel.test(model)) throw new Error("Invalid model name");
     const driver = drivers[provider];
-    const prompt = `${TurnRules}\n${JSON.stringify({ messages, tools })}`;
+    const correction = retry
+        ? "The previous attempt used the CLI tool interface. No Cobble tool ran. Return only the JSON envelope. Put the intended call in tool_calls with JSON-string arguments. Never call a native tool.\n"
+        : "";
+    const prompt = `${correction}${TurnRules}\n${JSON.stringify({ messages, tools })}`;
     const cwd = await mkdtemp("/tmp/cobble-cli-");
     try {
         if (signal.aborted) throw new CliFailure("cancelled");

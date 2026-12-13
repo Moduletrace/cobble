@@ -18,6 +18,7 @@ import connectMcpServer from "../../mcp/connect-mcp-server";
 import grabMcpTools from "../../mcp/grab-mcp-tools";
 import type { HarnessTool } from "../../types";
 import captureSecretTool from "./capture-secret-tool";
+import computerBrowserHealthTool, { readBrowserHealth } from "./computer-browser-health-tool";
 import computerBashTool from "./computer-bash-tool";
 import computerDirsShell from "./computer-dirs-shell";
 import computerEditFileTool from "./computer-edit-file-tool";
@@ -274,6 +275,14 @@ export default async function openComputerTools({
                   exclude: ComputerMcpExcludedTools,
                   redact: redact_page,
                   image_focus: "This is a screenshot of a web page. Describe the page layout, text, buttons and form fields, and any errors or popups.",
+              }).catch(async error => {
+                  // Keep shell and diagnostics available during a confirmed outage.
+                  // Other discovery failures still go through the queue's retry path.
+                  if (signal?.aborted) throw error;
+                  const status = await readBrowserHealth(target, signal).catch(() => null);
+                  if (!status || (status.browser && status.mcp)) throw error;
+                  await reconnect();
+                  return [];
               })
             : [];
 
@@ -286,6 +295,7 @@ export default async function openComputerTools({
                 computerWriteFileTool(context),
                 computerEditFileTool(context),
                 exportFileTool({ computer: target, dirs, scopes }),
+                ...(browser ? [computerBrowserHealthTool(target)] : []),
                 ...browser_tools.map((tool) =>
                     withBrowserOutputs({
                         tool: withComputerDirs({ tool: withWorkerBrowserFiles({ tool, computer: target, dirs }), dirs }),

@@ -79,6 +79,9 @@ describe("harness prompts", () => {
         expect(note).toContain("starts in /home/cb-3/workspace/users/7 (also ~ and $HOME)");
         expect(note).toContain("/home/cb-3/workspace/workspaces/2: shared");
         expect(note).toContain("only /home/cb-3/workspace and the browser's logins survive it (the rest of your account's home, /home/cb-3, doesn't)");
+        expect(note).toContain("computer_browser_health");
+        expect(note).toContain("browser_tabs");
+        expect(note).toContain("9222 and 8931");
         expect(note).toContain("request_install");
         expect(note).not.toContain("sudo apt-get");
     });
