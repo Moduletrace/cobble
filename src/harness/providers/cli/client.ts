@@ -2,7 +2,7 @@ import { copilotFusion } from "@/packages/cli-provider-protocol/copilot-fusion";
 import { loginResult, validLink, type LoginRequest } from "@/packages/cli-provider-protocol/login";
 import BunSQLite from "@moduletrace/bun-sqlite";
 import { AppData } from "@/src/data/app-data";
-import { errors, generation, kind, maxBytes, result, status, testedVersions, version, type Provider } from "@/packages/cli-provider-protocol";
+import { antigravityPromptBytes, errors, generation, kind, maxBytes, result, status, testedVersions, version, type Provider } from "@/packages/cli-provider-protocol";
 import HarnessError from "../../harness-error";
 import type { HarnessChatParams } from "../../types";
 
@@ -39,8 +39,14 @@ async function request(path: string, signal: AbortSignal, body?: string) {
             unix: process.env.COBBLE_CLI_SOCKET!, method: body === undefined ? "GET" : "POST",
             body, signal, redirect: "error", headers: { "content-type": "application/json" },
         });
-        const data = await response.json() as { version: number; error?: Failure };
+        const data = await response.json() as { version: number; error?: Failure; prompt_bytes?: number };
         if (data.version !== version) throw refusal("incompatible");
+        if (data.error === "prompt_too_large" && typeof data.prompt_bytes === "number" && Number.isSafeInteger(data.prompt_bytes)) {
+            throw new HarnessError({
+                message: `The Antigravity prompt is ${data.prompt_bytes} bytes. Its command-line limit is ${antigravityPromptBytes} bytes. Start a new session or select another provider.`,
+                retryable: false,
+            });
+        }
         if (!response.ok || data.error)
             throw refusal(data.error && Object.hasOwn(errors, data.error) ? data.error : "process");
         return data;
@@ -91,7 +97,11 @@ export async function chat({ candidate, messages, tools, signal }: HarnessChatPa
         model: candidate.model.slug, messages, tools: tools ?? [], timeout_ms });
     if (!input.success) throw refusal("invalid_request");
     const body = JSON.stringify(input.data);
-    if (Buffer.byteLength(body) > maxBytes) throw refusal("invalid_request");
+    const bytes = Buffer.byteLength(body);
+    if (bytes > maxBytes) throw new HarnessError({
+        message: `The CLI request is ${bytes} bytes. The limit is ${maxBytes} bytes.`,
+        retryable: false,
+    });
     await assertEnabled(id, provider);
     if (signal.aborted) throw refusal("cancelled");
     const controller = new AbortController();

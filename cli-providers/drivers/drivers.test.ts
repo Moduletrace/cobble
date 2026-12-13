@@ -1,3 +1,4 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import { expect, test } from "bun:test";
 import { parseTurn } from "../turn";
 import { envelopeText } from "../response";
@@ -119,9 +120,20 @@ test("Copilot: the last assistant message is the reply; a tool, a tool request o
     expect(plan.argv).not.toContain("--available-tools");
 });
 
-test("an Antigravity prompt too long for one argument is refused before anything runs", async () => {
-    const account = { dir: "/tmp/none", env: { HOME: "/tmp/cobble-agy-test" } };
-    await expect(drivers.antigravity.turn({ model: "m", prompt: "x".repeat(130 * 1024), cwd: "/tmp", account })).rejects.toThrow("invalid_request");
+test("Antigravity passes exactly 120 KiB unchanged and rejects one extra byte", async () => {
+    const dir = await mkdtemp("/tmp/cobble-agy-test-");
+    try {
+        const account = { dir, env: { HOME: dir } };
+        const prompt = "é".repeat(60 * 1024);
+        const params = { model: "m", prompt, cwd: dir, account };
+        const plan = await drivers.antigravity.turn(params);
+        expect(plan.argv[plan.argv.indexOf("-p") + 1]).toBe(prompt);
+        await expect(drivers.antigravity.turn({ ...params, prompt: prompt + "!" })).rejects.toMatchObject({
+            kind: "prompt_too_large", prompt_bytes: 122881,
+        });
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
 });
 
 test("model lists keep only valid ids and the windows the CLI states", () => {

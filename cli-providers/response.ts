@@ -15,7 +15,8 @@ export const claudeSchema = JSON.stringify(z.toJSONSchema(envelope, { target: "d
 
 export class CliFailure extends Error {
     constructor(readonly kind: "authentication" | "rate_limit" | "invalid_output" | "context_overflow" | "native_action" |
-        "process" | "timeout" | "cancelled" | "output_limit" | "busy" | "incompatible" | "invalid_request") {
+        "process" | "timeout" | "cancelled" | "output_limit" | "busy" | "incompatible" | "invalid_request" | "prompt_too_large",
+        readonly prompt_bytes?: number) {
         super(kind);
     }
 }

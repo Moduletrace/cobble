@@ -130,7 +130,8 @@ export async function handle(req: Request) {
         return json({ request_id: input.request_id, ...answer, retries, queue_ms, duration_ms: Date.now() - started });
     } catch (err) {
         const error = signal.reason ?? err;
-        return json({ error: error instanceof CliFailure ? error.kind : "process" }, 502);
+        if (error instanceof CliFailure) return json({ error: error.kind, prompt_bytes: error.prompt_bytes }, 502);
+        return json({ error: "process" }, 502);
     } finally {
         clearTimeout(timer);
         req.signal.removeEventListener("abort", cancel);

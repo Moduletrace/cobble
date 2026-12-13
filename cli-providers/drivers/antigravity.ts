@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
-import { model as modelSchema } from "../../packages/cli-provider-protocol";
+import { antigravityPromptBytes, model as modelSchema } from "../../packages/cli-provider-protocol";
 import { CliFailure, failure, schema } from "../response";
-import { output, succeeds, TurnRules } from "./shared";
+import { output, succeeds } from "./shared";
 import type { Account, Driver } from "./types";
 
 /**
@@ -15,9 +15,6 @@ const Lockdown = JSON.stringify({
             "download_url(*)", "unsandboxed(*)", "mcp(*)"],
     },
 });
-
-/** Linux refuses one argv entry over 128 KiB, and agy takes the prompt only as an argument. */
-const MaxPromptBytes = 120 * 1024;
 
 /** `agy models`: one model per line, its id the first word. */
 export function antigravityModels(text: string) {
@@ -50,12 +47,13 @@ export const antigravity: Driver = {
     },
     curated: () => false,
     async turn({ model, prompt, account }) {
-        const full = `${TurnRules}\n${prompt}`;
-        if (Buffer.byteLength(full) > MaxPromptBytes) throw new CliFailure("invalid_request");
+        // generateTurn already includes the rules and any retry instructions.
+        const bytes = Buffer.byteLength(prompt);
+        if (bytes > antigravityPromptBytes) throw new CliFailure("prompt_too_large", bytes);
         await lockSettings(account);
         return {
             argv: ["agy", "--output-format", "json", "--json-schema", schema, "--model", model,
-                "--settings", Lockdown, "--sandbox", "--mode", "plan", "--disable-slash-commands", "-p", full],
+                "--settings", Lockdown, "--sandbox", "--mode", "plan", "--disable-slash-commands", "-p", prompt],
         };
     },
     parse(stdout) {

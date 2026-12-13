@@ -34,6 +34,8 @@ export const services: Partial<Record<Provider, readonly string[]>> = {
  */
 export const account = z.string().regex(/^[a-f0-9]{32}$/);
 export const socketPath = "/run/cobble-cli/service.sock";
+// agy -p takes one argument. Stay below Linux's 128 KiB per-argument limit.
+export const antigravityPromptBytes = 120 * 1024;
 export const maxBytes = 8 * 1024 * 1024;
 /**
  * Claude Code reports no window per model. A Claude slug the companion's
@@ -78,5 +80,6 @@ export const errors = {
     unavailable: "CLI sign-in is unavailable on this installation.",
     disabled: "This CLI provider is disabled.",
     busy: "The CLI queue is full.",
-    invalid_request: "The CLI requires a valid text-only request within the input size limit.",
+    prompt_too_large: "The prompt exceeds Antigravity's command-line limit.",
+    invalid_request: "The CLI requires a valid text-only request.",
 };

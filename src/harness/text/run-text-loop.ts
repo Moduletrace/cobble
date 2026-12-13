@@ -1,3 +1,4 @@
+import { antigravityPromptBytes } from "@/packages/cli-provider-protocol";
 import { AppData } from "@/src/data/app-data";
 import {
     alreadyRanToolNote,
@@ -502,10 +503,18 @@ export default async function runTextLoop({
      * than half its window for the conversation, while a 1M-window model
      * holds them comfortably and pays a turn to load them for nothing.
      */
-    const defer_builtin =
+    // Tool loading is decided once per run. Leave room for CLI instructions,
+    // message framing and subsequent tool results even on a large model window.
+    const near_argument_limit = start_candidate?.provider.kind === "antigravity" &&
+        Buffer.byteLength(JSON.stringify({
+            messages: [{ role: "system", content: system }, ...messages],
+            tools: tools.map(tool => toolDefinition({ tool })),
+        })) >= antigravityPromptBytes - 16 * 1024;
+    const defer_builtin = near_argument_limit || (
         builtin_chars >= AppData.HarnessDeferBuiltinToolsMinChars &&
-        builtin_chars / DefinitionCharsPerToken > start_context.tokens * AppData.HarnessDeferBuiltinToolsShare;
-    const defer_extensions = extension_chars >= AppData.HarnessDeferToolsMinChars;
+        builtin_chars / DefinitionCharsPerToken > start_context.tokens * AppData.HarnessDeferBuiltinToolsShare
+    );
+    const defer_extensions = near_argument_limit || extension_chars >= AppData.HarnessDeferToolsMinChars;
     const deferrable: HarnessTool[] = [
         ...(defer_builtin ? builtin_deferrable : []),
         ...(defer_extensions ? extension_deferrable : []),

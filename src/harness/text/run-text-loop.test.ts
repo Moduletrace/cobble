@@ -1190,6 +1190,22 @@ describe("runTextLoop", () => {
         expect(names).not.toContain("list_tasks");
     });
 
+    test("Antigravity defers tools by UTF-8 prompt size even with an unknown window", async () => {
+        for (const [char, deferred] of [["a", false], ["é", true]] as const) {
+            const { generate, seen } = scripted([{ text: "Hi." }]);
+            await runTextLoop({
+                system: "s",
+                messages: [{ role: "user", content: char.repeat(50_000) }],
+                tools: [remember, ...family],
+                generate,
+                resolveCandidates: async () => [{ ...candidate, provider: { ...candidate.provider, kind: "antigravity" } }],
+            });
+            expect(seen[0]!.tools!.map(tool => tool.name)).toEqual(
+                deferred ? ["remember", "load_tools"] : ["remember", ...family.map(tool => tool.name)],
+            );
+        }
+    });
+
     test("defers its own tools only once together they take a share of the context", async () => {
         // The same family on a model with room to spare: the turn a load
         // costs is not worth saving 7,000 tokens out of 936,000.
