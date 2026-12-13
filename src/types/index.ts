@@ -2980,6 +2980,44 @@ export type ConversationHistory = {
      * closed, to read): that session. Null otherwise.
      */
     moved_to_session_id: number | null;
+    /**
+     * The user's other conversations with the bot that have a run open
+     * right now, shown at the end of the thread.
+     */
+    active_chats?: BotActiveChat[];
+};
+
+/**
+ * One of the user's other conversations with a bot that has a run open
+ * (`grabBotActiveChats`): where it is, which thread, what it is doing and
+ * the page that opens it.
+ */
+export type BotActiveChat = {
+    session_id: number;
+    /**
+     * Null for the bot's own chat.
+     */
+    workspace_id: number | null;
+    workspace_name: string | null;
+    workspace_image_media_id: number | null;
+    title: string | null;
+    /**
+     * What the thread belongs to, when it is a routine's, a hook's or a
+     * task's.
+     */
+    thread_kind: "routine" | "hook" | "task" | null;
+    job_id: number;
+    job_kind: string;
+    job_title: string | null;
+    /**
+     * Queued, or being worked.
+     */
+    job_status: string;
+    /**
+     * The run's latest step, as `server:bot-job-update` carries it.
+     */
+    step: string | null;
+    href: string;
 };
 
 /**

@@ -4,6 +4,7 @@ import grabActiveBotTask from "../bots/grab-active-bot-task";
 import grabBotMessages from "../bots/grab-bot-messages";
 import grabSessionReplyStep from "../bots-queue/grab-session-reply-step";
 import grabSessionOpenReplies from "../bots-queue/grab-session-open-replies";
+import grabBotActiveChats from "../bots-queue/grab-bot-active-chats";
 import grabSessionPlan from "../bot-plans/grab-session-plan";
 import toBotPlanView from "../bot-plans/to-bot-plan-view";
 import ensureBotSession from "./ensure-bot-session";
@@ -91,7 +92,7 @@ export default async function grabConversationHistory({
         session.unread = 0;
     }
 
-    const [messages, task, step, open_jobs, plan_row] = await Promise.all([
+    const [messages, task, step, open_jobs, plan_row, active_chats] = await Promise.all([
         grabBotMessages({
             session_id: session.id!,
             user_id,
@@ -101,6 +102,7 @@ export default async function grabConversationHistory({
         grabSessionReplyStep({ session_id: session.id! }),
         grabSessionOpenReplies({ session_id: session.id! }),
         grabSessionPlan({ session_id: session.id! }),
+        grabBotActiveChats({ bot_id: open_bot_id, user_id, exclude_session_id: session.id }),
     ]);
 
     const has_more = messages.length > AppData.ConversationFirstMessages;
@@ -114,5 +116,6 @@ export default async function grabConversationHistory({
         open_jobs,
         plan: plan_row ? (toBotPlanView({ row: plan_row }) as BotPlanView) : null,
         moved_to_session_id: carried_to,
+        active_chats,
     };
 }

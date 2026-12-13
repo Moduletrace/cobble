@@ -41,6 +41,8 @@ import useOlderMessages from "../(hooks)/use-older-messages";
 import ConversationHeader from "../(partials)/conversation-header";
 import useDebugOpen from "../(hooks)/use-debug-open";
 import MessageThread from "../(partials)/message-thread";
+import BotActiveChats from "../(partials)/bot-active-chats";
+import useBotActiveChats from "../(hooks)/use-bot-active-chats";
 import TaskThreadCard from "../(partials)/task-thread-card";
 import conversationHref from "@/src/utils/conversation-href";
 import Composer, { type ComposerHandle } from "../(partials)/composer";
@@ -253,6 +255,11 @@ export default function Conversation() {
         task: null,
     });
 
+    const active_chats = useBotActiveChats({
+        bot_id: Number(bot?.id) || 0,
+        session_id,
+    });
+
     const older = useOlderMessages({
         session_id,
         has_more: false,
@@ -297,6 +304,7 @@ export default function Conversation() {
             setReplyStep(history.step || null);
             setOpenReplyJobs(history.open_jobs ?? null);
             setSessionPlan(history.plan ?? null);
+            active_chats.reset({ chats: history.active_chats });
             setRerunAfterId(null);
         },
     });
@@ -659,6 +667,9 @@ export default function Conversation() {
                                         session_task_id ? (
                                             <TaskThreadCard key={session_task_id} task_id={session_task_id} />
                                         ) : null
+                                    }
+                                    elsewhere={
+                                        <BotActiveChats bot={live_bot} chats={active_chats.chats} />
                                     }
                                     older={{ ...older, previous_session_href }}
                                     onReload={reload_conversation}

@@ -1253,6 +1253,11 @@ export const AppData = {
      */
     BotReplyCatchUpMessages: 20,
     /**
+     * How many of the user's other conversations with a bot, each with a
+     * run open, the end of a conversation lists (`activeChatsSql`).
+     */
+    BotActiveChatsShown: 6,
+    /**
      * How long one read of a chip's view (the next steps a bot suggested,
      * the questions it asked) may hang before it is dropped and asked
      * again: a chip read as its message was pushed, on a phone waking up,

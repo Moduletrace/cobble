@@ -91,6 +91,11 @@ type Props = {
      */
     opening?: ReactNode;
     /**
+     * Shown at the very end of the thread, under the thinking row: where
+     * else the bot is working for the user.
+     */
+    elsewhere?: ReactNode;
+    /**
      * Quotes text selected in a message in the composer.
      */
     onQuote?: (params: { text: string }) => void;
@@ -149,6 +154,7 @@ export default function MessageThread({
     rerun_message_id,
     notice,
     opening,
+    elsewhere,
     onQuote,
     onReload,
     older,
@@ -271,6 +277,7 @@ export default function MessageThread({
                     {unanswered ? (
                         <UnansweredReplyRow bot={bot} message={unanswered} />
                     ) : null}
+                    {elsewhere}
                 </Stack>
             </Stack>
             {scroll.jump_visible ? (
