@@ -62,7 +62,7 @@ export default function SetupSection() {
                     >
                         <SetupTextModelStatus text={text} />
                     </SettingsGroup>
-                    <ProvidersGroup providers={overview.providers} onChanged={update} />
+                    <ProvidersGroup providers={overview.providers} cli_available={overview.cli_available} onChanged={update} />
                 </>
             ) : null}
             {step == "models" ? (

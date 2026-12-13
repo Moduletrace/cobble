@@ -1,3 +1,4 @@
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
 import { useState } from "react";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
@@ -8,6 +9,7 @@ import grabProviderPreset from "@/src/harness/providers/grab-provider-preset";
 import type { HarnessOverviewPayload, PublicHarnessProvider } from "@/src/types";
 import postHarnessApi from "../(functions)/post-harness-api";
 import AddModalShell from "@/src/layouts/bots/(partials)/add-modal-shell";
+import { ProviderIcon } from "@/src/components/general/provider-icon";
 import ProviderForm from "./provider-form";
 import ProviderStatus from "./provider-status";
 
@@ -56,6 +58,7 @@ export default function ProviderRow({ provider, onChanged, onError }: Props) {
     return (
         <>
             <Row className="w-full gap-3! flex-nowrap items-start justify-between py-3 border-0 border-b border-solid border-hairline last:border-b-0">
+                <Span className="mt-1 shrink-0"><ProviderIcon kind={provider.kind} /></Span>
                 <Stack className="grow min-w-0 gap-0.5!">
                     <Span className="block w-full text-sm font-bold leading-5 text-ink truncate">
                         {provider.name}
@@ -111,7 +114,9 @@ export default function ProviderRow({ provider, onChanged, onError }: Props) {
                     open
                     setOpen={(next) => !next && setEditing(false)}
                     title={`Edit ${provider.name}`}
-                    description="The saved key is never shown; typing a new one replaces it."
+                    description={isCliProvider(provider.kind)
+                        ? "Manage the CLI connection and settings for all bots."
+                        : "The saved key is never shown. Typing a new one replaces it."}
                 >
                     <Stack className="w-full items-stretch pt-4">
                         <ProviderForm

@@ -234,10 +234,12 @@ curl -fsSL https://url.moduletrace.com/cobble | sudo bash -s -- --uninstall --pu
 | `--force` | Recreate the container even when it is current |
 | `--no-pull` | Use an image that is already on the machine |
 | `--skip-backup` | Update without a database backup |
+| `--cli-providers` | Enable [Claude Code and Codex](docs/cli-providers.md) (experimental) |
+| `--no-cli-providers` | Disable CLI providers and keep their logins |
 | `--no-docker-install` | Fail instead of installing Docker |
 | `--yes`, `-y` | Accept the defaults without asking |
 | `--uninstall` | Stop and remove the app container |
-| `--purge` | With `--uninstall`, also delete the data directory |
+| `--purge` | With `--uninstall`, also delete the data directory and the CLI providers' saved logins |
 
 ## Data and settings
 

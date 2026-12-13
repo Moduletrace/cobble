@@ -28,6 +28,14 @@ type Params = {
      * the page.
      */
     enabled: boolean;
+    /**
+     * The modal is open. Each opening reads the cache again, so a change
+     * made since (a provider added in Settings, in this tab or another,
+     * clears it) is fetched instead of the list this page loaded first:
+     * once `enabled`, nothing else would load again, and a page restored
+     * by Back keeps its old state.
+     */
+    open?: boolean;
 };
 
 /**
@@ -43,13 +51,15 @@ export default function useHarnessOverview({
     bot_id,
     workspace_id,
     enabled,
+    open = false,
 }: Params) {
     const [catalog, setCatalog] = useState<HarnessCatalog[]>();
     const [settings, setSettings] = useState<HarnessSettingOverview[]>();
     const [error, setError] = useState<string>();
     /**
-     * Counts fetched settings, so a form showing cached data remounts with
-     * the fresh when it isn't being edited.
+     * Counts fetches (settings and catalog alike), so a form showing cached
+     * data remounts with the fresh when it isn't being edited: the catalog
+     * is where a new provider and its models come from.
      */
     const [version, setVersion] = useState(0);
 
@@ -81,6 +91,7 @@ export default function useHarnessOverview({
 
                 if (res.success && res.singleRes) {
                     setCatalog(res.singleRes.harnesses);
+                    setVersion((prev) => prev + 1);
                     writeHarnessCatalogCache({ user_id, data: res.singleRes });
                 } else if (!cached_catalog) {
                     setError(res.msg || "Couldn't load the models.");
@@ -118,7 +129,7 @@ export default function useHarnessOverview({
         return () => {
             cancelled = true;
         };
-    }, [enabled, user_id, bot_id, workspace_id]);
+    }, [enabled, open, user_id, bot_id, workspace_id]);
 
     const harnesses = useMemo(
         () => mergeHarnessOverview({ catalog, settings }),

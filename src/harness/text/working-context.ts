@@ -2,6 +2,7 @@ import { AppData } from "@/src/data/app-data";
 import type { RunLimit } from "@/src/utils/run-limit";
 
 type Params = {
+    cli?: boolean;
     /**
      * The model's declared window, in tokens
      * (`harness_models.context_length`), left out when its catalog never
@@ -68,17 +69,20 @@ export const WorkingContextReserveShare = 0.1;
  * The working context: the model's window less the room its answer
  * needs, or the install's own cap when that is tighter.
  */
-export default function workingContextTokens({ context_length, max_output_tokens, context_budget }: Params): WorkingContext {
+export default function workingContextTokens({ cli, context_length, max_output_tokens, context_budget }: Params): WorkingContext {
     const declared = Number(context_length || 0);
     const assumed = !(declared > 0);
     const window = assumed ? AppData.HarnessUnknownContextWindow : declared;
-    const reserve =
+    const answer =
         Number(max_output_tokens || 0) > 0
             ? Math.min(Number(max_output_tokens), Math.max(1, window - 1))
             : Math.min(
                   WorkingContextReserveMax,
                   Math.max(WorkingContextReserveMin, Math.round(window * WorkingContextReserveShare)),
               );
+    // Codex measured about 8,500 tokens before Cobble tools and history.
+    // Leave room for CLI instructions, structured output and JSON framing.
+    const reserve = cli ? Math.min(window - 1, answer + 10_000) : answer;
     const from_window = Math.max(1, window - reserve);
     const cap = typeof context_budget == "number" && context_budget > 0 ? context_budget : 0;
 

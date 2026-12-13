@@ -102,12 +102,36 @@ export default async function resolveHarnessCandidates({
     );
 
     /**
+     * Each fallback model names its own provider, so the setting's
+     * provider limit doesn't apply to them.
+     */
+    const fallbacks: CatalogEntry[] = fallback_ids.flatMap((id) => {
+        const row = rows.find((r) => r.id == id);
+
+        return row
+            ? toEntry({ row, any_provider: true }).filter((entry) => modelServesHarness({ model: entry, harness }))
+            : [];
+    });
+
+    /**
      * A pick that can't run is not "no model set up": with fallback off the
      * call would otherwise answer on a free automatic pick while the setting
      * names a model, and the usage row would say `auto` (this is how a pinned
      * tool-less model ran eleven replies and none of them closed).
      */
     if (setting.model_id && !pinned && !setting.fallback) {
+        // A disabled or ineligible CLI primary can still have explicit backups.
+        // Never introduce automatic free picks when those are switched off.
+        if (fallbacks.length) {
+            const cliPrimary = (await BunSQLite.sql({
+                sql: `SELECT m.id FROM harness_models m JOIN harness_providers p ON p.id = m.provider_id
+                    WHERE m.id = ? AND p.kind IN ('claude-code','codex')`,
+                values: [setting.model_id],
+            })).payload?.length;
+            if (cliPrimary) return fallbacks.map(entry => ({
+                key: `${entry.provider.id}:${entry.slug}`, provider: entry.provider, model: entry, source: "fallback",
+            }));
+        }
         const title = Harnesses.find((h) => h.value == harness)?.title;
         const slug = rows.find((row) => row.id == setting.model_id)?.slug;
 
@@ -119,18 +143,6 @@ export default async function resolveHarnessCandidates({
             code: "unavailable",
         });
     }
-
-    /**
-     * Each fallback model names its own provider, so the setting's
-     * provider limit doesn't apply to them.
-     */
-    const fallbacks: CatalogEntry[] = fallback_ids.flatMap((id) => {
-        const row = rows.find((r) => r.id == id);
-
-        return row
-            ? toEntry({ row, any_provider: true }).filter((entry) => modelServesHarness({ model: entry, harness }))
-            : [];
-    });
 
     const ordered = [
         ...(pinned ? [{ entry: pinned, source: "pinned" as const }] : []),

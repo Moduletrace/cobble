@@ -1,4 +1,4 @@
-import Select from "@moduletrace/twui/form/Select";
+import ProviderPicker from "./provider-picker";
 import type { HarnessProviderChoice } from "@/src/types";
 
 export const InheritProviderValue = "inherit";
@@ -35,21 +35,19 @@ export default function HarnessProviderSelect({
           : AnyProviderValue;
 
     return (
-        <Select
+        <ProviderPicker
             id={id}
-            title="Provider"
-            label="Provider"
-            showLabel
             value={value}
             options={[
-                ...(inherit_title ? [{ value: InheritProviderValue, title: inherit_title }] : []),
-                { value: AnyProviderValue, title: "Any provider" },
+                ...(inherit_title ? [{ value: InheritProviderValue, kind: "inherit", shared: true, title: inherit_title }] : []),
+                { value: AnyProviderValue, kind: "any", shared: true, title: "Any provider" },
                 ...providers.map((provider) => ({
                     value: String(provider.id),
                     title: provider.name,
+                    kind: provider.kind,
                 })),
             ]}
-            changeHandler={(picked) =>
+            onChange={(picked) =>
                 onChange({
                     inherit: picked == InheritProviderValue,
                     provider_id:

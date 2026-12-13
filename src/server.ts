@@ -225,6 +225,7 @@ const server = Bun.serve({
     websocket,
     development,
     port,
+    ...(process.env.COBBLE_CLI_DEV === "1" ? { hostname: "127.0.0.1" } : {}),
     /**
      * Fail loudly on a second dev server instead of letting Bun's default
      * port sharing split requests between an old and a new process.

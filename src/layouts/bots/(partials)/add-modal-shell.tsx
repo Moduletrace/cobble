@@ -11,6 +11,7 @@ type Props = {
     open: boolean;
     setOpen: (open: boolean) => void;
     title: string;
+    headerAction?: ReactNode;
     description?: string;
     /**
      * A picture beside the title, e.g. the app an account signs in to.
@@ -27,7 +28,7 @@ type Props = {
  * The frame every Add modal shares: a title, one line on what it does, the
  * content.
  */
-export default function AddModalShell({ open, setOpen, title, description, icon, wide, children }: Props) {
+export default function AddModalShell({ open, setOpen, title, headerAction, description, icon, wide, children }: Props) {
     return (
         <Modal
             open={open}
@@ -35,14 +36,15 @@ export default function AddModalShell({ open, setOpen, title, description, icon,
             className={twMerge("max-w-lg bg-paper p-6", wide && "max-w-2xl")}
         >
             {open ? <TopModalEscape onClose={() => setOpen(false)} /> : null}
-            <Row className="w-full items-center gap-3! flex-nowrap">
+            <Row className={twMerge("w-full items-center gap-3! flex-nowrap", headerAction && "pr-4")}>
                 {icon}
-                <Stack className="w-full gap-1! items-stretch">
+                <Stack className="min-w-0 flex-1 gap-1! items-stretch">
                     <H2 className="text-lg! leading-6! tracking-normal! font-bold text-ink">{title}</H2>
                     {description ? (
                         <Span className="text-[13px] leading-[18px] text-ink-secondary">{description}</Span>
                     ) : null}
                 </Stack>
+                {headerAction}
             </Row>
             {children}
         </Modal>

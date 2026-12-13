@@ -1,13 +1,15 @@
 import BunSQLite from "@moduletrace/bun-sqlite";
 import AppError from "@/src/utils/app-error";
 import grabHarnessProviders from "./grab-harness-providers";
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
+import { cliRemoveAccount } from "@/src/harness/providers/cli/client";
 
 type Params = {
     provider_id: number;
 };
 
 /**
- * Removes a provider and its models. Harnesses (default, per bot and per workspace) that
+ * Removes a provider and its models, and a CLI account's sign-in. Harnesses (default, per bot and per workspace) that
  * picked one of its models, or were limited to it, go back to automatic
  * on any provider.
  */
@@ -33,5 +35,13 @@ export default async function deleteHarnessProvider({ provider_id }: Params) {
 
     if (!res.success) {
         throw new Error(`Couldn't remove the provider: ${res.error}`);
+    }
+
+    /**
+     * A CLI account's sign-in goes with its row. The default login (no
+     * account) is left alone, as it always was: it predates accounts.
+     */
+    if (isCliProvider(provider.kind) && provider.cli_account) {
+        await cliRemoveAccount(provider.kind, provider.cli_account);
     }
 }

@@ -2282,7 +2282,7 @@ export type BUN_SQLITE_COBBLE_HARNESS_PROVIDERS = {
     /** 
      * Which provider preset this is
      */
-    kind?: "openrouter" | "openai" | "anthropic" | "google" | "deepseek" | "groq" | "mistral" | "xai" | "ollama" | "custom" | "";
+    kind?: "openrouter" | "openai" | "anthropic" | "google" | "deepseek" | "groq" | "mistral" | "xai" | "ollama" | "custom" | "claude-code" | "codex" | "";
     name?: string;
     /** 
      * API base URL, e.g. https://openrouter.ai/api/v1
@@ -2309,6 +2309,10 @@ export type BUN_SQLITE_COBBLE_HARNESS_PROVIDERS = {
      * Why the last model list sync failed, if it did
      */
     sync_error?: string;
+    /** 
+     * A CLI provider's account in the companion: the folder its sign-in lives in (32 hex characters, made by the app at sign-in). Null is the companion's default login, which only one row per CLI may use
+     */
+    cli_account?: string;
 }
 
 export type BUN_SQLITE_COBBLE_HARNESS_MODELS = {

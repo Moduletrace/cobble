@@ -1,3 +1,4 @@
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
 import Span from "@moduletrace/twui/layout/Span";
 import type { PublicHarnessProvider } from "@/src/types";
 import relativeTime from "@/src/utils/relative-time";
@@ -10,7 +11,7 @@ type Props = {
  * Where the provider's key comes from and how its last model sync went.
  */
 export default function ProviderStatus({ provider }: Props) {
-    const key = provider.has_key
+    const key = isCliProvider(provider.kind) ? "CLI sign-in" : provider.has_key
         ? "Key saved"
         : provider.has_env_key
           ? `Key from ${provider.key_env}`

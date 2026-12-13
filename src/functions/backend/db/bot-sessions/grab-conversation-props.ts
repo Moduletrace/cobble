@@ -138,6 +138,7 @@ async function grabTextModel(
 
     return {
         name: first.model.name || first.model.slug,
+        provider_kind: first.provider.kind,
         provider_name: first.provider.name || first.provider.kind,
     };
 }

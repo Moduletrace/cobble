@@ -1,12 +1,14 @@
 import { useState } from "react";
+import CliConnection from "./cli-connection";
 import Form from "@moduletrace/twui/form/Form";
 import Input from "@moduletrace/twui/form/Input";
-import Select from "@moduletrace/twui/form/Select";
+import ProviderPicker from "./provider-picker";
 import Checkbox from "@moduletrace/twui/form/Checkbox";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
 import Stack from "@moduletrace/twui/layout/Stack";
 import {
+    isCliProvider,
     HarnessProviderKinds,
     type HarnessProviderKind,
 } from "@/src/dict/harness-provider-dict";
@@ -26,6 +28,10 @@ type Props = {
      * Edits this provider; adds one when not given.
      */
     provider?: PublicHarnessProvider;
+    /**
+     * The companion is configured: only then are CLI providers offered.
+     */
+    cli_available?: boolean;
     onSaved: (overview: HarnessOverviewPayload, msg: string) => void;
     onCancel: () => void;
 };
@@ -34,9 +40,11 @@ type Props = {
  * Adds or edits a provider. A saved key is never shown; typing a new one
  * replaces it.
  */
-export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
+export default function ProviderForm({ provider, cli_available = false, onSaved, onCancel }: Props) {
+    // A CLI can be added more than once: each sign-in is an account of its own.
+    const choices = HarnessProviderKinds.filter(({ value }) => !isCliProvider(value) || cli_available);
     const [kind, setKind] = useState<HarnessProviderKind>(
-        provider?.kind || "openrouter",
+        provider?.kind ?? choices.find(p => isCliProvider(p.value))?.value ?? "openrouter",
     );
     const preset = HarnessProviderKinds.find((p) => p.value == kind)!;
     const [name, setName] = useState(provider?.name || "");
@@ -54,6 +62,11 @@ export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
         HarnessParameterKey[] | null
     >(provider ? (provider.parameters ?? []) : null);
     const [enabled, setEnabled] = useState(provider?.enabled ?? true);
+    /** The account a new CLI sign-in made, kept for a save tried again by hand. */
+    const [cli_account, setCliAccount] = useState<string>();
+    const [connecting, setConnecting] = useState(false);
+    const [signedIn, setSignedIn] = useState(false);
+    const needsSignIn = !provider && isCliProvider(kind) && !signedIn;
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string>();
 
@@ -67,17 +80,7 @@ export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
         }) ??
         [];
 
-    const submit = async () => {
-        if (loading) return;
-        if (
-            !window.confirm(
-                provider?.id
-                    ? `Save ${provider.name || "this provider"}?`
-                    : `Add ${name || "this provider"}?`,
-            )
-        )
-            return;
-
+    const save = async (account: string | undefined = cli_account) => {
         setLoading(true);
         setError(undefined);
 
@@ -87,11 +90,13 @@ export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
                 provider_id: provider?.id,
                 kind,
                 name,
-                base_url,
-                api_key: api_key || undefined,
-                clear_key: clear_key || undefined,
-                context_length: Number(context_length) || 0,
-                parameters,
+                ...(isCliProvider(kind) ? (!provider && account ? { cli_account: account } : {}) : {
+                    base_url,
+                    api_key: api_key || undefined,
+                    clear_key: clear_key || undefined,
+                    context_length: Number(context_length) || 0,
+                    parameters,
+                }),
                 enabled,
             },
         });
@@ -106,22 +111,39 @@ export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
         onSaved(res.singleRes, res.msg || "Saved.");
     };
 
+    const submit = async () => {
+        if (loading || connecting || needsSignIn) return;
+        if (
+            !window.confirm(
+                provider?.id
+                    ? `Save ${provider.name || "this provider"}?`
+                    : `Add ${name || "this provider"}?`,
+            )
+        )
+            return;
+
+        await save();
+    };
+
     return (
         <Form className="w-full gap-4! items-stretch" onSubmit={submit}>
             {provider ? null : (
-                <Select
+                <ProviderPicker
                     id={`${id}-kind`}
-                    title="Provider"
-                    label="Provider"
-                    showLabel
-                    options={HarnessProviderKinds.map((option) => ({
-                        value: option.value,
-                        title: option.title,
-                        default: option.value == kind,
+                    showTabs
+                    value={kind}
+                    options={choices.map(({ value, title }) => ({
+                        value, kind: value, title: title.replace(" (CLI)", ""),
                     }))}
-                    changeHandler={(value) => {
+                    onChange={(value) => {
                         setKind(value as HarnessProviderKind);
+                        setConnecting(false);
+                        setSignedIn(false);
                         setBaseUrl("");
+                        setApiKey("");
+                        setChosenParameters(null);
+                        setCliAccount(undefined);
+                        setError(undefined);
                     }}
                 />
             )}
@@ -130,73 +152,86 @@ export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
                 title="Name"
                 label="Name"
                 showLabel
-                placeholder={preset.title}
+                placeholder={isCliProvider(kind) ? `${preset.title.replace(" (CLI)", "")} (work)` : preset.title}
                 defaultValue={name}
+                {...(isCliProvider(kind)
+                    ? { info: "Name each account so you can tell them apart in the model picker. Left empty, a second one is numbered." }
+                    : {})}
                 onChange={(e) => setName(e.target.value)}
             />
-            <Input
-                id={`${id}-base-url`}
-                key={`${id}-base-url-${kind}`}
-                title="API address"
-                label="API address"
-                showLabel
-                placeholder={preset.base_url || "http://localhost:8000/v1"}
-                defaultValue={base_url}
-                info={
-                    preset.base_url
-                        ? `Leave empty for ${preset.base_url}`
-                        : "Required: the server's OpenAI-compatible base URL."
-                }
-                onChange={(e) => setBaseUrl(e.target.value)}
-            />
-            <Input
-                id={`${id}-key`}
-                title="API key"
-                label="API key"
-                showLabel
-                type="password"
-                autoComplete="off"
-                placeholder={
-                    provider?.has_key
-                        ? "Saved. Type a new key to replace it."
-                        : "Paste the key"
-                }
-                info={
-                    preset.key_env
-                        ? `Encrypted before it's stored. If empty, ${preset.key_env} from the environment is used.`
-                        : "Encrypted before it's stored. Optional for this provider."
-                }
-                onChange={(e) => setApiKey(e.target.value)}
-            />
-            {provider?.has_key ? (
-                <Checkbox
-                    title="Remove the saved key"
-                    label="Remove the saved key"
-                    checked={clear_key}
-                    changeHandler={setClearKey}
+            {isCliProvider(kind) ? (
+                <CliConnection key={kind} kind={kind} editing={!!provider} provider_id={provider?.id}
+                    onConnected={provider ? undefined : async (account) => {
+                        setCliAccount(account);
+                        await save(account);
+                    }}
+                    onPending={setConnecting} onSignedIn={setSignedIn} />
+            ) : <>
+                <Input
+                    id={`${id}-base-url`}
+                    key={`${id}-base-url-${kind}`}
+                    title="API address"
+                    label="API address"
+                    showLabel
+                    placeholder={preset.base_url || "http://localhost:8000/v1"}
+                    defaultValue={base_url}
+                    info={
+                        preset.base_url
+                            ? `Leave empty for ${preset.base_url}`
+                            : "Required: the server's OpenAI-compatible base URL."
+                    }
+                    onChange={(e) => setBaseUrl(e.target.value)}
                 />
-            ) : null}
-            <Input
-                id={`${id}-context`}
-                title="Context window"
-                label="Context window"
-                showLabel
-                type="number"
-                min={0}
-                max={AppData.HarnessProviderContextMax}
-                step={1}
-                numberText
-                rawNumber
-                defaultValue={context_length}
-                suffix="tokens"
-                info={`The window every model this provider lists without one of its own is given. Leave empty if its list carries them (OpenRouter's does). A run sizes itself to the model's window less the room its answer needs, so with nothing declared it assumes ${AppData.HarnessUnknownContextWindow.toLocaleString("en-US")} tokens, and a smaller model refuses such a prompt and stops the run with its own limit.`}
-                onChange={(e) => setContextLength(e.target.value)}
-                placeholder="Eg. 1,000,000"
-            />
-            <HarnessProviderParameters
-                parameters={parameters}
-                onChange={setChosenParameters}
-            />
+                <Input
+                    key={kind}
+                    id={`${id}-key`}
+                    title="API key"
+                    label="API key"
+                    showLabel
+                    type="password"
+                    autoComplete="off"
+                    placeholder={
+                        provider?.has_key
+                            ? "Saved. Type a new key to replace it."
+                            : "Paste the key"
+                    }
+                    info={
+                        preset.key_env
+                            ? `Encrypted before it's stored. If empty, ${preset.key_env} from the environment is used.`
+                            : "Encrypted before it's stored. Optional for this provider."
+                    }
+                    onChange={(e) => setApiKey(e.target.value)}
+                />
+                {provider?.has_key ? (
+                    <Checkbox
+                        title="Remove the saved key"
+                        label="Remove the saved key"
+                        checked={clear_key}
+                        changeHandler={setClearKey}
+                    />
+                ) : null}
+                <Input
+                    id={`${id}-context`}
+                    title="Context window"
+                    label="Context window"
+                    showLabel
+                    type="number"
+                    min={0}
+                    max={AppData.HarnessProviderContextMax}
+                    step={1}
+                    numberText
+                    rawNumber
+                    defaultValue={context_length}
+                    suffix="tokens"
+                    info={`The window every model this provider lists without one of its own is given. Leave empty if its list carries them (OpenRouter's does). A run sizes itself to the model's window less the room its answer needs, so with nothing declared it assumes ${AppData.HarnessUnknownContextWindow.toLocaleString("en-US")} tokens, and a smaller model refuses such a prompt and stops the run with its own limit.`}
+                    onChange={(e) => setContextLength(e.target.value)}
+                    placeholder="Eg. 1,000,000"
+                />
+                <HarnessProviderParameters
+                    parameters={parameters}
+                    onChange={setChosenParameters}
+                />
+            </>}
             <Checkbox
                 title="Turn this provider on"
                 label="Turned on"
@@ -224,7 +259,7 @@ export default function ProviderForm({ provider, onSaved, onCancel }: Props) {
                         type="submit"
                         size="small"
                         loading={loading}
-                        disabled={loading}
+                        disabled={loading || connecting || needsSignIn}
                     >
                         {provider ? "Save provider" : "Add provider"}
                     </Button>

@@ -1,3 +1,5 @@
+import { cliConfigured } from "@/src/harness/providers/cli/client";
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
 import BunSQLite from "@moduletrace/bun-sqlite";
 import type { BUN_SQLITE_COBBLE_HARNESS_MODELS } from "@/db/types/db";
 import type { HarnessCatalogModel } from "@/src/harness/types";
@@ -43,13 +45,15 @@ export default async function grabHarnessModelEntries({
             })
         ).payload || [];
 
-    return rows.map((row) => {
+    const cliAllowed = cliConfigured();
+    return rows.filter(row => !isCliProvider(row.provider_kind) || cliAllowed || ids.includes(Number(row.id))).map((row) => {
         const model = harnessModelRowToCatalog({ row });
 
         return {
             row,
             model,
             option: {
+                ...(isCliProvider(row.provider_kind) ? { cli: true } : {}),
                 id: row.id || 0,
                 provider_id: row.provider_id || 0,
                 provider_name: row.provider_name || "",

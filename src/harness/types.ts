@@ -146,6 +146,11 @@ export type HarnessProviderConfig = {
     name?: string;
     base_url: string;
     api_key?: string;
+    /**
+     * A CLI provider's account in the companion (`harness_providers.cli_account`);
+     * left out, its default login.
+     */
+    cli_account?: string;
 };
 
 /**
@@ -254,6 +259,9 @@ export type HarnessChatParams = {
 };
 
 export type HarnessChatResult = {
+    duration_ms?: number;
+    queue_ms?: number;
+    retries?: number;
     text: string | null;
     tool_calls: HarnessToolCall[];
     finish_reason?: string;

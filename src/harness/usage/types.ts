@@ -33,6 +33,9 @@ export type HarnessUsageScope = {
  * own entry point, never by the code that runs it.
  */
 export type HarnessCallSettings = {
+    duration_ms?: number;
+    queue_ms?: number;
+    retries?: number;
     /**
      * `pinned`: the model picked in the setting. `fallback`: one of its
      * fallback models. `auto`: an automatic pick.

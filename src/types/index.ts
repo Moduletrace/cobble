@@ -861,6 +861,7 @@ export type PublicHarnessProvider = {
  * A model a harness can be set to, for the Models settings page.
  */
 export type HarnessModelOption = {
+    cli?: boolean;
     id: number;
     provider_id: number;
     provider_name: string;
@@ -901,6 +902,7 @@ export type HarnessModelOption = {
  * A provider a harness can be limited to.
  */
 export type HarnessProviderChoice = {
+    kind?: string;
     id: number;
     name: string;
 };
@@ -985,6 +987,11 @@ export type HarnessSettingsFormObject = Partial<
  */
 export type HarnessOverviewPayload = {
     providers: PublicHarnessProvider[];
+    /**
+     * The CLI companion is configured on this install, so Add a provider
+     * offers Claude Code and Codex.
+     */
+    cli_available?: boolean;
     harnesses: HarnessOverview[];
 };
 
@@ -2930,6 +2937,7 @@ export type BotVoicePayload = {
  * The text model a conversation's bot runs on now, for its header.
  */
 export type BotTextModel = {
+    provider_kind?: string;
     name: string;
     provider_name: string;
 };

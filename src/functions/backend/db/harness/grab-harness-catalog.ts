@@ -22,9 +22,9 @@ export default async function grabHarnessCatalog(): Promise<HarnessCatalogPayloa
 
             const providers: HarnessProviderChoice[] = [
                 ...new Map(
-                    serving.map(({ option }) => [
+                    serving.map(({ option, row }) => [
                         option.provider_id,
-                        { id: option.provider_id, name: option.provider_name },
+                        { id: option.provider_id, name: option.provider_name, kind: row.provider_kind },
                     ]),
                 ).values(),
             ];

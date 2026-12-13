@@ -1,5 +1,6 @@
 import type { HarnessProviderKind } from "@/src/dict/harness-provider-dict";
 import type { HarnessAdapter } from "../types";
+import cli from "./cli";
 import OpenAICompatibleAdapter from "./openai-compatible";
 
 type Params = {
@@ -7,11 +8,13 @@ type Params = {
 };
 
 /**
- * The adapter for a provider kind. Every kind speaks the OpenAI-compatible
- * API today; a provider that gets a native adapter returns it here.
+ * The adapter for a provider kind. HTTP presets share the same adapter.
  */
 export default function grabHarnessAdapter({ kind }: Params): HarnessAdapter {
     switch (kind) {
+        case "claude-code":
+        case "codex":
+            return cli;
         default:
             return OpenAICompatibleAdapter;
     }

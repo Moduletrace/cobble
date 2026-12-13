@@ -8,7 +8,7 @@ import type {
  * Bumped when a cached model payload changes shape, so an older cache is
  * fetched again instead of read.
  */
-const CacheVersion = 2;
+const CacheVersion = 5;
 
 type CacheEnvelope<T> = {
     v: number;

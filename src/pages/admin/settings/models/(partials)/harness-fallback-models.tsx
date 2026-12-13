@@ -41,10 +41,15 @@ export default function HarnessFallbackModels({ id, providers, models, model_id,
             provider_name: model?.provider_name || "No longer offered",
         };
     });
+    const paidBackup = models.some(model => ids.includes(model.id) && !model.free && !model.cli);
+    const cliPrimary = models.some(model => model.id === model_id && model.cli);
     const full = ids.length >= AppData.HarnessTextFallbackModelsMax;
 
     return (
         <Stack className="w-full gap-2! items-stretch">
+            {cliPrimary && paidBackup && <Span className="text-sm text-ink-secondary">
+                A paid API backup can incur separate charges when the CLI is unavailable or reaches its limit.
+            </Span>}
             <Span className="text-[13px] leading-[18px] text-ink-secondary">
                 {`When the model above fails or is resting, these are tried in order before the free automatic picks. Add up to ${AppData.HarnessTextFallbackModelsMax}, from any provider.`}
             </Span>

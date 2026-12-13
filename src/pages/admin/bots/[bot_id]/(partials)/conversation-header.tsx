@@ -93,11 +93,16 @@ export default function ConversationHeader({
      * shows under the name at once.
      */
     function handleModelSaved(harnesses: HarnessOverview[]) {
-        const current = harnesses.find((h) => h.harness == "text")?.current;
+        const text = harnesses.find((h) => h.harness == "text");
+        const current = text?.current;
 
         onModelChange(
             current
-                ? { name: current.name, provider_name: current.provider_name }
+                ? {
+                    name: current.name,
+                    provider_name: current.provider_name,
+                    provider_kind: text?.providers.find(p => p.id === current.provider_id)?.kind,
+                }
                 : null,
         );
     }
@@ -151,6 +156,7 @@ export default function ConversationHeader({
                             key={bot.id}
                             bot={bot}
                             workspace={workspace}
+                            provider_kind={model?.provider_kind}
                             meta_text={
                                 model
                                     ? `${model.name} · ${model.provider_name}`

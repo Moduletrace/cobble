@@ -59,6 +59,7 @@ import generateText from "./generate-text";
 import pushUserTurn from "./push-user-turn";
 import supersedeToolOutputs from "./supersede-tool-outputs";
 import toolImagesTurn from "./tool-images-turn";
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
 import workingContextTokens from "./working-context";
 
 export type TextLoopStep = {
@@ -471,10 +472,12 @@ export default async function runTextLoop({
      * turn (`workingContextTokens`) and decides whether the bot's own
      * tools are worth keeping out of it.
      */
-    const start_model = (candidates.find((candidate) => candidate.key == planned_key) || candidates[0])?.model;
+    const start_candidate = candidates.find((candidate) => candidate.key == planned_key) || candidates[0];
+    const start_model = start_candidate?.model;
     const start_context = workingContextTokens({
         context_length: start_model?.context_length,
         max_output_tokens: start_model?.max_output_tokens,
+        cli: isCliProvider(start_candidate?.provider.kind),
         context_budget,
     });
     const definitionChars = ({ list }: { list: HarnessTool[] }) =>
@@ -979,11 +982,13 @@ export default async function runTextLoop({
          * prompt was too long stops the run with its own message
          * (`isContextOverflowError`), naming the real limit.
          */
-        const model = (candidates.find((c) => c.key == prefer_key) || candidates[0])?.model;
+        const active_candidate = candidates.find((c) => c.key == prefer_key) || candidates[0];
+        const model = active_candidate?.model;
 
         const working = workingContextTokens({
             context_length: model?.context_length,
             max_output_tokens: model?.max_output_tokens,
+            cli: isCliProvider(active_candidate?.provider.kind),
             context_budget,
         });
 

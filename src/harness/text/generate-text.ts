@@ -1,3 +1,4 @@
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
 import HarnessError from "../harness-error";
 import grabHarnessAdapter from "../providers/grab-harness-adapter";
 import resolveHarnessCandidates from "../resolve/resolve-harness-candidates";
@@ -137,13 +138,14 @@ export default async function generateText({
                     settings: {
                         ...(saved_params ? { settings_source: saved_params.source } : {}),
                         params: flattenSentParams({ params: answer.sent_params }),
-                        ...(max_tokens ? { max_tokens } : {}),
+                        ...(max_tokens && !isCliProvider(answered.provider.kind) ? { max_tokens } : {}),
+                        ...(answer.duration_ms !== undefined ? { duration_ms: answer.duration_ms, queue_ms: answer.queue_ms, retries: answer.retries } : {}),
                         ...(limits ? { limits } : {}),
                     },
                 }),
             }),
         run: async (candidate) => {
-            const sent_params = params || saved_params?.paramsFor(candidate.model);
+            const sent_params = isCliProvider(candidate.provider.kind) ? undefined : params || saved_params?.paramsFor(candidate.model);
             const chat = async ({ read_videos }: { read_videos: boolean }) =>
                 grabHarnessAdapter({
                     kind: candidate.provider.kind,

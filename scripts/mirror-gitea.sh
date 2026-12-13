@@ -35,6 +35,9 @@ HOST="${MIRROR_HOST:-10.7.0.4}"
 HOST_USER="${MIRROR_HOST_USER:-root}"
 REGISTRY_HOST="${MIRROR_REGISTRY_HOST:-gitea:3000}"
 REGISTRY_REPO="${MIRROR_REGISTRY_REPO:-moduletrace/cobble}"
+# The optional CLI companion, published beside the app with the same tags.
+CLI_SOURCE_REPO="${MIRROR_CLI_SOURCE_REPO:-$SOURCE_REPO-cli-providers}"
+CLI_REGISTRY_REPO="${MIRROR_CLI_REGISTRY_REPO:-$REGISTRY_REPO-cli-providers}"
 # The name a person types, which is not the one the copy uses: the host
 # reaches its registry by docker network name, while an install reaches it
 # through the proxy in front of it.
@@ -46,7 +49,8 @@ CONNECT_TIMEOUT="${MIRROR_CONNECT_TIMEOUT:-10}"
 
 usage() {
     cat <<EOF
-Copies a published Cobble image from GHCR into the Gitea registry.
+Copies a published Cobble image, and its CLI companion, from GHCR into the
+Gitea registry.
 
 Usage: scripts/mirror-gitea.sh [options]
 
@@ -82,6 +86,9 @@ Environment:
                            copy container can resolve it.
                            Default: cloudflare
   MIRROR_USER              The registry user for basic auth. Default: cobble
+  MIRROR_CLI_SOURCE_REPO, MIRROR_CLI_REGISTRY_REPO
+                           The CLI companion's repositories.
+                           Default: the app's, with -cli-providers
   MIRROR_SKOPEO_IMAGE      The skopeo image the host runs.
                            Default: quay.io/skopeo/stable:latest
   DRY_RUN=1, ASSUME_YES=1  Same as --dry-run and --yes.
@@ -149,9 +156,10 @@ MANIFEST_ACCEPT="application/vnd.oci.image.index.v1+json, application/vnd.docker
 # request with 401 until it is given one.
 github_registry_digest() {
     local tag="$1"
+    local repo="${2:-$SOURCE_REPO}"
     local token
     token="$(
-        curl -sSf "https://$SOURCE_REGISTRY_HOST/token?scope=repository:$SOURCE_REPO:pull" 2>/dev/null |
+        curl -sSf "https://$SOURCE_REGISTRY_HOST/token?scope=repository:$repo:pull" 2>/dev/null |
             sed -n 's/.*"token":"\([^"]*\)".*/\1/p'
     )" || return 1
     if [ -z "$token" ]; then
@@ -160,7 +168,7 @@ github_registry_digest() {
     curl -sSf -o /dev/null -D- \
         -H "Authorization: Bearer $token" \
         -H "Accept: $MANIFEST_ACCEPT" \
-        "https://$SOURCE_REGISTRY_HOST/v2/$SOURCE_REPO/manifests/$tag" 2>/dev/null |
+        "https://$SOURCE_REGISTRY_HOST/v2/$repo/manifests/$tag" 2>/dev/null |
         tr -d '\r' | sed -n 's/^docker-content-digest: //Ip' | head -n1
 }
 # END:mirror-digest
@@ -181,7 +189,7 @@ mirror_digest_on_host() {
 set -uo pipefail
 docker run --rm --network "\$MIRROR_NETWORK" "\$MIRROR_SKOPEO_IMAGE" \\
     inspect --tls-verify=false --creds '$MIRROR_USER:$GITEA_TOKEN' \\
-    --format '{{.Digest}}' 'docker://$REGISTRY_HOST/$REGISTRY_REPO:$1' 2>/dev/null | tail -n1
+    --format '{{.Digest}}' 'docker://$REGISTRY_HOST/${2:-$REGISTRY_REPO}:$1' 2>/dev/null | tail -n1
 REMOTE
 }
 
@@ -195,8 +203,8 @@ docker run --rm --network "\$MIRROR_NETWORK" "\$MIRROR_SKOPEO_IMAGE" \\
     copy --all --retry-times 5 \\
     --src-tls-verify=true --dest-tls-verify=false \\
     --dest-creds '$MIRROR_USER:$GITEA_TOKEN' \\
-    'docker://$SOURCE_REGISTRY_HOST/$SOURCE_REPO:$1' \\
-    'docker://$REGISTRY_HOST/$REGISTRY_REPO:$2'
+    'docker://$SOURCE_REGISTRY_HOST/${3:-$SOURCE_REPO}:$1' \\
+    'docker://$REGISTRY_HOST/${4:-$REGISTRY_REPO}:$2'
 REMOTE
 }
 # END:mirror-remote
@@ -234,6 +242,15 @@ ok "$TAG is $SOURCE_DIGEST."
 
 LATEST_DIGEST="$(github_registry_digest latest || true)"
 
+# A release builds the companion after the app, so its absence means that
+# build failed or has not finished: reported, never skipped silently.
+CLI_SOURCE_DIGEST="$(github_registry_digest "$TAG" "$CLI_SOURCE_REPO" || true)"
+if [ -n "$CLI_SOURCE_DIGEST" ]; then
+    ok "$CLI_SOURCE_REPO:$TAG is $CLI_SOURCE_DIGEST."
+else
+    warn "No $TAG in $SOURCE_REGISTRY_HOST/$CLI_SOURCE_REPO yet: the CLI companion will not be mirrored. Check its build in the release workflow."
+fi
+
 TAGS_TO_COPY="$(mirror_fixed_tags "$TAG")"
 MOVING_SKIPPED=""
 if mirror_owns_moving_tags "$SOURCE_DIGEST" "$LATEST_DIGEST"; then
@@ -269,32 +286,45 @@ fi
 
 confirm "Mirror $TAG into $REGISTRY_HOST/$REGISTRY_REPO?"
 
+# Copies every tag of one image and reads each back against its digest.
+mirror_image() {
+    local source_repo="$1" dest_repo="$2" digest="$3" dest_tag copied_digest
+    for dest_tag in $TAGS_TO_COPY; do
+        step "Copying $source_repo:$TAG to $dest_tag"
+
+        if is_dry_run; then
+            detail "[dry run] skopeo copy --all $SOURCE_REGISTRY_HOST/$source_repo:$TAG -> $REGISTRY_HOST/$dest_repo:$dest_tag"
+            continue
+        fi
+
+        if ! mirror_copy_on_host "$TAG" "$dest_tag" "$source_repo" "$dest_repo"; then
+            sed -n '$!{/^$/d};p' "${MIRROR_COPY_LOG:-/dev/null}" 2>/dev/null | tail -n 8 >&2
+            warn "The copy to $dest_tag failed."
+            failed=1
+            continue
+        fi
+
+        # The digest is what makes the two registries the same image: a copy that
+        # stored a different manifest list would read back differently here.
+        copied_digest="$(mirror_digest_on_host "$dest_tag" "$dest_repo")"
+        if [ "$copied_digest" != "$digest" ]; then
+            warn "$dest_tag reads back as ${copied_digest:-nothing}, not $digest."
+            failed=1
+            continue
+        fi
+        ok "$dest_tag is $digest."
+    done
+}
+
 failed=0
-for dest_tag in $TAGS_TO_COPY; do
-    step "Copying $TAG to $dest_tag"
-
-    if is_dry_run; then
-        detail "[dry run] skopeo copy --all $SOURCE_REGISTRY_HOST/$SOURCE_REPO:$TAG -> $REGISTRY_HOST/$REGISTRY_REPO:$dest_tag"
-        continue
-    fi
-
-    if ! mirror_copy_on_host "$TAG" "$dest_tag"; then
-        sed -n '$!{/^$/d};p' "${MIRROR_COPY_LOG:-/dev/null}" 2>/dev/null | tail -n 8 >&2
-        warn "The copy to $dest_tag failed."
-        failed=1
-        continue
-    fi
-
-    # The digest is what makes the two registries the same image: a copy that
-    # stored a different manifest list would read back differently here.
-    copied_digest="$(mirror_digest_on_host "$dest_tag")"
-    if [ "$copied_digest" != "$SOURCE_DIGEST" ]; then
-        warn "$dest_tag reads back as ${copied_digest:-nothing}, not $SOURCE_DIGEST."
-        failed=1
-        continue
-    fi
-    ok "$dest_tag is $SOURCE_DIGEST."
-done
+cli_missing=0
+mirror_image "$SOURCE_REPO" "$REGISTRY_REPO" "$SOURCE_DIGEST"
+if [ -n "$CLI_SOURCE_DIGEST" ]; then
+    mirror_image "$CLI_SOURCE_REPO" "$CLI_REGISTRY_REPO" "$CLI_SOURCE_DIGEST"
+else
+    failed=1
+    cli_missing=1
+fi
 
 if [ -n "${MIRROR_COPY_LOG:-}" ] && [ -f "$MIRROR_COPY_LOG" ]; then
     rm -f "$MIRROR_COPY_LOG"
@@ -308,6 +338,9 @@ if [ "$DRY_RUN" = "1" ]; then
     printf '\n%sDry run: copied nothing.%s\n' "$C_YELLOW" "$C_RESET"
 fi
 
+if [ "$cli_missing" = "1" ]; then
+    warn "$SOURCE_REGISTRY_HOST/$CLI_SOURCE_REPO has no $TAG, so the CLI companion was not mirrored."
+fi
 if [ "$failed" = "1" ]; then
     fail "The Gitea registry does not match $SOURCE_REGISTRY_HOST/$SOURCE_REPO. The release itself is unaffected: the installer defaults to GHCR."
 fi

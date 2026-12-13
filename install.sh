@@ -116,6 +116,8 @@ Options:
   --memory MB            Memory the app container may use (default 2048)
   --image IMAGE          Container image (default $DEFAULT_IMAGE)
   --version TAG          Image tag (default latest)
+  --cli-providers        Enable the optional Claude Code and Codex companion
+  --no-cli-providers     Disable it and retain the saved CLI logins
   --no-pull              Use the image already on this machine
   --extra-network NAME   Join another docker network, e.g. a tunnel's
   --force                Recreate the container even when it is current
@@ -197,6 +199,12 @@ EXTRA_NETWORK="${COBBLE_EXTRA_NETWORK:-}"
 DOCKER_SOCKET="${COBBLE_DOCKER_SOCKET:-${DOCKER_SOCKET:-/var/run/docker.sock}}"
 
 ACTION="install"
+CLI_PROVIDERS="${COBBLE_CLI_PROVIDERS:-0}"
+CLI_CONTAINER=cobble-cli-providers
+# Only an explicit override is saved: otherwise the companion follows --image.
+CLI_IMAGE_OVERRIDE="${COBBLE_CLI_IMAGE:-}"
+CLI_CLAUDE_MODELS="${COBBLE_CLAUDE_MODELS:-}"
+CLI_CODEX_MODELS="${COBBLE_CODEX_MODELS:-}"
 FORCE=0
 NO_PULL=0
 NO_DOCKER_INSTALL=0
@@ -279,6 +287,8 @@ while [ $# -gt 0 ]; do
             FORCE=1
             shift
             ;;
+        --cli-providers) CLI_PROVIDERS=1; shift ;;
+        --no-cli-providers) CLI_PROVIDERS=0; shift ;;
         --no-pull)
             NO_PULL=1
             shift
@@ -357,6 +367,17 @@ fi
 if [ "$PURGE" = 1 ] && [ "$ACTION" != "uninstall" ]; then
     fail "--purge only works with --uninstall"
 fi
+# MARK:cli-image
+# The companion is published beside the app image in the same registry.
+if [ -n "$CLI_IMAGE_OVERRIDE" ]; then
+    CLI_IMAGE="$CLI_IMAGE_OVERRIDE"
+else
+    case "$IMAGE" in
+        */cobble) CLI_IMAGE="$IMAGE-cli-providers" ;;
+        *) CLI_IMAGE="ghcr.io/moduletrace/cobble-cli-providers" ;;
+    esac
+fi
+# END:cli-image
 
 ENV_FILE="$HOME_DIR/.env"
 STATE_FILE="$HOME_DIR/install.conf"
@@ -499,6 +520,11 @@ mounted_source() {
 
 container_matches() {
     container_running || return 1
+    if [ "$CLI_PROVIDERS" = 1 ]; then
+        [ -n "$(mounted_source /run/cobble-cli)" ] || return 1
+    elif [ -n "$(mounted_source /run/cobble-cli)" ]; then
+        return 1
+    fi
     [ "$(container_image_id)" = "$TARGET_IMAGE_ID" ] || return 1
     [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$CONTAINER")" = "$DATA_DIR" ] || return 1
     [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/.env"}}{{.Source}}{{end}}{{end}}' "$CONTAINER")" = "$ENV_FILE" ] || return 1
@@ -773,6 +799,11 @@ run_container() {
         -e BACKUP_ARCHIVE_DIR=/backups-archives
     )
 
+    if [ "$CLI_PROVIDERS" = 1 ]; then
+        mounts+=(-v "cobble-cli-socket:/run/cobble-cli:ro")
+        envs+=(-e COBBLE_CLI_SOCKET=/run/cobble-cli/service.sock)
+    fi
+
     docker run -d \
         --name "$CONTAINER" \
         --restart unless-stopped \
@@ -828,7 +859,51 @@ ensure_docker() {
 
 # ---------------------------------------------------------------- uninstall
 
+# MARK:cli-companion
+# Docker manages the two volumes and their labels. Only the socket is shared.
+cli_owned() {
+    [ "$(docker inspect -f '{{index .Config.Labels "org.moduletrace.cobble.cli"}}' "$CLI_CONTAINER" 2>/dev/null || true)" = 1 ]
+}
+
+configure_cli() {
+    if [ "$CLI_PROVIDERS" != 1 ]; then
+        if cli_owned; then docker rm -f "$CLI_CONTAINER" >/dev/null; fi
+        return 0
+    fi
+    local image="$CLI_IMAGE:$VERSION"
+    if [ "$NO_PULL" = 1 ]; then
+        docker image inspect "$image" >/dev/null || fail "Missing companion image $image"
+    else
+        docker pull "$image" >/dev/null || fail "Could not pull $image"
+    fi
+    if docker inspect "$CLI_CONTAINER" >/dev/null 2>&1; then
+        cli_owned || fail "Another container is named $CLI_CONTAINER"
+        if [ "$FORCE" = 0 ] &&
+            [ "$(docker inspect -f '{{.Image}}' "$CLI_CONTAINER")" = "$(docker image inspect -f '{{.Id}}' "$image")" ] &&
+            [ "$(docker inspect -f '{{.State.Running}}' "$CLI_CONTAINER")" = true ] &&
+            docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CLI_CONTAINER" | grep -Fxq "CODEX_MODELS=$CLI_CODEX_MODELS" &&
+            docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CLI_CONTAINER" | grep -Fxq "CLAUDE_MODELS=$CLI_CLAUDE_MODELS"; then
+            return 0
+        fi
+        docker rm -f "$CLI_CONTAINER" >/dev/null
+    fi
+    docker run -d --name "$CLI_CONTAINER" --label org.moduletrace.cobble.cli=1 \
+        --init --restart unless-stopped --network bridge --cpus 1 --memory 1536m --pids-limit 256 \
+        --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m --cap-drop ALL --security-opt no-new-privileges \
+        -e "CLAUDE_MODELS=$CLI_CLAUDE_MODELS" -e "CODEX_MODELS=$CLI_CODEX_MODELS" \
+        -v cobble-cli-auth:/home/bun -v cobble-cli-socket:/run/cobble-cli "$image" >/dev/null
+    say "CLI providers enabled. Sign in from Settings > Models using the commands shown there."
+}
+
+# The login volume holds the Claude and Codex OAuth tokens: a purge takes it.
+purge_cli_volumes() {
+    docker volume rm cobble-cli-auth cobble-cli-socket >/dev/null 2>&1 || true
+}
+
+# END:cli-companion
+
 uninstall() {
+    if cli_owned; then docker rm -f "$CLI_CONTAINER" >/dev/null; fi
     if container_exists; then
         say "Stopping Cobble"
         docker stop -t 30 "$CONTAINER" >/dev/null 2>&1 || true
@@ -862,6 +937,7 @@ uninstall() {
     fi
 
     if [ "$PURGE" = 1 ]; then
+        purge_cli_volumes
         safe_remove_dir "$HOME_DIR"
         if [ "$DATA_DIR" != "$HOME_DIR" ] && [ "$DATA_DIR" != "$HOME_DIR/data" ]; then
             safe_remove_dir "$DATA_DIR"
@@ -930,6 +1006,10 @@ unset_env HTTP_REDIRECT_PORT
     printf 'COBBLE_BIND=%q\n' "$BIND"
     printf 'COBBLE_CPUS=%q\n' "$CPUS"
     printf 'COBBLE_MEMORY_MB=%q\n' "$MEMORY_MB"
+    printf 'COBBLE_CLI_PROVIDERS=%q\n' "$CLI_PROVIDERS"
+    printf 'COBBLE_CLI_IMAGE=%q\n' "$CLI_IMAGE_OVERRIDE"
+    printf 'COBBLE_CLAUDE_MODELS=%q\n' "$CLI_CLAUDE_MODELS"
+    printf 'COBBLE_CODEX_MODELS=%q\n' "$CLI_CODEX_MODELS"
     printf 'COBBLE_IMAGE=%q\n' "$IMAGE"
     printf 'COBBLE_VERSION=%q\n' "$VERSION"
     printf 'COBBLE_EXTRA_NETWORK=%q\n' "$EXTRA_NETWORK"
@@ -955,6 +1035,7 @@ if [ "$IMAGE_ARCH" != "$ARCH" ]; then
     fail "Image $IMAGE:$VERSION is $IMAGE_ARCH but this machine is $ARCH. Pull the multi-arch image instead of --no-pull."
 fi
 
+configure_cli
 if [ "$FORCE" = 0 ] && container_matches; then
     connect_extra_network
     if curl -fsS --max-time 3 -o /dev/null "$(health_url)" 2>/dev/null; then

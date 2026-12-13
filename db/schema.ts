@@ -3753,6 +3753,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     fieldDescription: `Why the last model list sync failed, if it did`,
                     dataType: "TEXT",
                 },
+                {
+                    fieldName: "cli_account",
+                    fieldDescription: `A CLI provider's account in the companion: the folder its sign-in lives in (32 hex characters, made by the app at sign-in). Null is the companion's default login, which only one row per CLI may use`,
+                    dataType: "TEXT",
+                },
             ],
         },
         {

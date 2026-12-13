@@ -1,5 +1,6 @@
 import type { BUN_SQLITE_COBBLE_HARNESS_PROVIDERS } from "@/db/types/db";
-import type { HarnessProviderKind } from "@/src/dict/harness-provider-dict";
+import { cliConfigured } from "@/src/harness/providers/cli/client";
+import { isCliProvider, type HarnessProviderKind } from "@/src/dict/harness-provider-dict";
 import grabProviderPreset from "@/src/harness/providers/grab-provider-preset";
 import type { HarnessProviderConfig } from "@/src/harness/types";
 import { decrypt } from "@/src/utils/crypt";
@@ -19,6 +20,11 @@ export default async function resolveProviderConfig({
     provider,
 }: Params): Promise<{ config: HarnessProviderConfig; usable: boolean }> {
     const preset = grabProviderPreset({ kind: provider.kind });
+    if (isCliProvider(preset.value)) {
+        const usable = cliConfigured();
+        return { config: { id: provider.id || undefined, name: provider.name || preset.title,
+            kind: preset.value, base_url: "", cli_account: provider.cli_account || undefined }, usable };
+    }
     let api_key: string | undefined;
 
     if (provider.api_key) {

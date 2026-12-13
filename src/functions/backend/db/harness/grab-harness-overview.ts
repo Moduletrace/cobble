@@ -1,4 +1,5 @@
 import { Harnesses } from "@/src/dict/harness-dict";
+import { cliConfigured } from "@/src/harness/providers/cli/client";
 import type { HarnessOverviewPayload } from "@/src/types";
 import grabHarnessModelEntries from "./grab-harness-model-entries";
 import grabHarnessOverviewItem from "./grab-harness-overview-item";
@@ -24,6 +25,7 @@ export default async function grabHarnessOverview(): Promise<HarnessOverviewPayl
 
     return {
         providers: providers.map((provider) => toPublicHarnessProvider({ provider })),
+        cli_available: cliConfigured(),
         harnesses: await Promise.all(
             settings.map((setting) =>
                 grabHarnessOverviewItem({ harness: setting.harness, setting, entries }),

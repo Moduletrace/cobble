@@ -18,3 +18,4 @@ logs
 assets
 # The computer image builds on its own (computer/Dockerfile).
 computer
+.cli-dev

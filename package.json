@@ -5,7 +5,8 @@
     "type": "module",
     "private": true,
     "scripts": {
-        "dev": "bun src/server.ts",
+        "dev": "bash scripts/cli-providers/dev.sh --regular",
+        "dev:cli": "bash scripts/cli-providers/dev.sh",
         "gen:favicon": "bun src/scripts/generate-brand-assets.ts",
         "build": "bunx bunext build",
         "db:schema": "bunx bun-sqlite schema -t -y",

@@ -1,7 +1,5 @@
 /**
- * Model providers a super admin can plug in. Every one is called through
- * its OpenAI-compatible API for now (`src/harness/providers/`); a provider
- * that needs its own API gets its own adapter there.
+ * Model providers a super admin can plug in. CLI presets use the private companion socket.
  *
  * - `key_env`: environment variable used when no key is saved
  * - `catalog`: how its models are listed. `openrouter` gives modalities,
@@ -152,7 +150,37 @@ export const HarnessProviderKinds = [
         image_edit_path: "/images/edits",
         video_path: "/videos",
     },
+    {
+        title: "Claude Code (CLI)",
+        value: "claude-code",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
+    {
+        title: "OpenAI Codex (CLI)",
+        value: "codex",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
 ] as const;
+
+export function isCliProvider(kind: unknown): kind is "claude-code" | "codex" {
+    return kind === "claude-code" || kind === "codex";
+}
 
 export type HarnessProviderKind = (typeof HarnessProviderKinds)[number]["value"];
 

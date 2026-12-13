@@ -10,12 +10,12 @@ import useMessageDetails from "../(hooks)/use-message-details";
 import useMessageTrace from "../(hooks)/use-message-trace";
 import CopyMessageDetailsButton from "./copy-message-details-button";
 import MessageActionButton from "./message-action-button";
-import MessageDetailsBody from "./message-details-body";
 
 /**
  * The copy of the debug logs carries their markdown writer, so it loads as
  * its own chunk once a run's logs are there to copy.
  */
+const MessageDetailsBody = lazy(() => import("./message-details-body"));
 const CopyDebugLogsButton = lazy(() => import("./copy-debug-logs-button"));
 
 type Props = {
@@ -73,12 +73,14 @@ export default function MessageDetailsModal({ message_id, tool_log }: Props) {
 
             <Stack className="mt-3 max-h-[60vh] w-full gap-0! items-stretch overflow-y-auto">
                 {details ? (
-                    <MessageDetailsBody
-                        details={details}
-                        tool_log={tool_log}
-                        jobs={trace.jobs}
-                        trace_loading={trace.loading}
-                    />
+                    <Suspense fallback={<Span>Loading details...</Span>}>
+                        <MessageDetailsBody
+                            details={details}
+                            tool_log={tool_log}
+                            jobs={trace.jobs}
+                            trace_loading={trace.loading}
+                        />
+                    </Suspense>
                 ) : (
                     <Span className="text-[13px] leading-[18px] text-ink-secondary">
                         {loading || !error ? "Loading details..." : error}

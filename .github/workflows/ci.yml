@@ -38,6 +38,9 @@ jobs:
       - name: Test
         run: bun run test
 
+      - name: Test CLI providers with a disposable database and fake CLIs
+        run: bun scripts/cli-providers/integration.ts
+
       - name: Build pages
         run: NODE_ENV=production bunx bunext build
 

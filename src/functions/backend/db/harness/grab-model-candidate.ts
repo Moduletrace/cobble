@@ -1,3 +1,4 @@
+import { isCliProvider } from "@/src/dict/harness-provider-dict";
 import BunSQLite from "@moduletrace/bun-sqlite";
 import type { BUN_SQLITE_COBBLE_HARNESS_MODELS } from "@/db/types/db";
 import type { HarnessKind } from "@/src/dict/harness-dict";
@@ -51,6 +52,7 @@ export default async function grabModelCandidate({
     const { config, usable } = await resolveProviderConfig({ provider });
 
     if (!usable) {
+        if (isCliProvider(config.kind)) throw new AppError("CLI support is unavailable on this installation.");
         throw new AppError(`That model's provider has no usable key.`);
     }
 

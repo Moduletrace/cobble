@@ -13,7 +13,7 @@ export default function ModelsSettingsSection() {
 
     return (
         <>
-            <ProvidersGroup providers={overview.providers} onChanged={update} />
+            <ProvidersGroup previewLimit={5} providers={overview.providers} cli_available={overview.cli_available} onChanged={update} />
             <HarnessSettingsForm
                 key={version}
                 harnesses={overview.harnesses}

@@ -83,8 +83,8 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      # The only push CI makes. The installer defaults to this registry, so
-      # this step failing has to fail the release.
+      # The only push CI makes for the app. The installer defaults to this
+      # registry, so this step failing has to fail the release.
       - name: Build and push to GHCR
         uses: docker/build-push-action@v6
         with:
@@ -99,6 +99,33 @@ jobs:
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The optional CLI companion goes after the app, so a companion that
+      # fails to build can never keep the app image from being published.
+      # It still fails the job, so the release is not reported done.
+      - name: Match companion tags to app tags
+        id: cli-tags
+        env:
+          APP_TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "$APP_TAGS" | sed 's|/cobble:|/cobble-cli-providers:|g'
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push CLI companion
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./cli-providers/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.cli-tags.outputs.tags }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=cli
+          cache-to: type=gha,mode=max,scope=cli
 
   # The computers' image (computer/), versioned by its tag in
   # AppData.ComputerImage rather than the app's version: a release builds it

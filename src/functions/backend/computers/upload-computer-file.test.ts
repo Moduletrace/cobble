@@ -11,6 +11,11 @@ import type { ComputerApi } from "./computer-fetch";
 let upstream_status = 200;
 let buffered_writes: Array<{ path: string; bytes: number }> = [];
 
+// Bun's mock.restore() leaves module replacements installed. Capture both
+// functions before mocking so subsequent suites can use their real servers.
+const realFetch = (await import("./computer-fetch")).default;
+const realWrite = (await import("./write-computer-file")).default;
+
 mock.module("./computer-fetch", () => ({
     default: async () => new Response(JSON.stringify({ size: 4 }), { status: upstream_status }),
 }));
@@ -25,6 +30,8 @@ mock.module("./write-computer-file", () => ({
 
 afterAll(() => {
     mock.restore();
+    mock.module("./computer-fetch", () => ({ default: realFetch }));
+    mock.module("./write-computer-file", () => ({ default: realWrite }));
 });
 
 const computer = { connection: "docker", base_url: "http://agent", token: "t" } as ComputerApi;

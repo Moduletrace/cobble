@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from "react";
+import { ProviderIcon } from "@/src/components/general/provider-icon";
+import { lazy, Suspense, useContext, useEffect, useState } from "react";
 import useOpenOnCommand from "@/src/hooks/use-open-on-command";
 import Modal from "@moduletrace/twui/elements/Modal";
 import H2 from "@moduletrace/twui/layout/H2";
@@ -11,12 +12,13 @@ import type { BUN_SQLITE_COBBLE_WORKSPACES } from "@/db/types/db";
 import type { BotWithLastMessage, HarnessOverview } from "@/src/types";
 import canManageCrew from "@/src/utils/rbac/can-manage-crew";
 import isPassThroughUser from "@/src/utils/rbac/is-pass-through-user";
-import BotHarnessForm from "@/src/pages/admin/settings/(partials)/bot-harness-form";
 import HeaderIconButton from "@/src/components/general/header-icon-button";
 import HeaderMenuItem from "./header-menu-item";
 import HeaderMetaItem from "./header-meta-item";
 import { twMerge } from "tailwind-merge";
 import useHarnessOverview from "../(hooks)/use-harness-overview";
+
+const BotHarnessForm = lazy(() => import("@/src/pages/admin/settings/(partials)/bot-harness-form"));
 
 type Props = {
     bot: BotWithLastMessage;
@@ -41,6 +43,7 @@ type Props = {
      * text) instead of an icon: clicking it opens the modal.
      */
     meta_text?: string;
+    provider_kind?: string;
     onSaved: (harnesses: HarnessOverview[]) => void;
     /** The composer command that opens this modal (`/models`). */
     command?: string;
@@ -65,6 +68,7 @@ export default function BotModelsModal({
     menu_hint,
     on_open,
     meta_text,
+    provider_kind,
     onSaved,
     command,
 }: Props) {
@@ -103,6 +107,7 @@ export default function BotModelsModal({
         bot_id: Number(bot.id),
         workspace_id: workspace?.id || null,
         enabled: (open || warm) && can_edit,
+        open,
     });
 
     useEffect(() => {
@@ -130,7 +135,8 @@ export default function BotModelsModal({
 
     const target = meta_text ? (
         <HeaderMetaItem
-            icon={CpuAi}
+            icon={provider_kind ? undefined : CpuAi}
+            image={provider_kind && <ProviderIcon kind={provider_kind} compact />}
             label="Model"
             text={meta_text}
             title={can_edit ? title : `Model: ${meta_text}. ${title}`}
@@ -185,17 +191,19 @@ export default function BotModelsModal({
                 </Span>
             </Stack>
             {harnesses?.length ? (
-                <BotHarnessForm
-                    key={form_key}
-                    bot={bot}
-                    workspace_id={workspace?.id || null}
-                    harnesses={harnesses}
-                    onDirtyChange={setDirty}
-                    onSaved={(fresh) => {
-                        setHarnesses(fresh);
-                        onSaved(fresh);
-                    }}
-                />
+                <Suspense fallback={<Loading />}>
+                    <BotHarnessForm
+                        key={form_key}
+                        bot={bot}
+                        workspace_id={workspace?.id || null}
+                        harnesses={harnesses}
+                        onDirtyChange={setDirty}
+                        onSaved={(fresh) => {
+                            setHarnesses(fresh);
+                            onSaved(fresh);
+                        }}
+                    />
+                </Suspense>
             ) : error ? (
                 <Span className="py-6 text-[13px] leading-[18px] text-ink-secondary">{error}</Span>
             ) : (

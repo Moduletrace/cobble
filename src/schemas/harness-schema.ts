@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AppData } from "@/src/data/app-data";
 import { Harnesses, type HarnessKind } from "@/src/dict/harness-dict";
 import {
+    isCliProvider,
     HarnessProviderKinds,
     type HarnessProviderKind,
 } from "@/src/dict/harness-provider-dict";
@@ -29,6 +30,10 @@ export const SaveHarnessProviderRequestSchema = z.object({
     api_key: z.string().trim().max(1000, "That key is too long").optional(),
     clear_key: z.boolean().optional(),
     enabled: z.boolean(),
+    /**
+     * A new CLI provider's account, named by `cli-login` when it signed in.
+     */
+    cli_account: z.string().regex(/^[a-f0-9]{32}$/, "That account id is not valid").optional(),
     /**
      * The window, in tokens, every model this provider lists without one of
      * its own is given: 0 or empty leaves them unknown, so a run assumes
@@ -63,7 +68,11 @@ export const SaveHarnessProviderRequestSchema = z.object({
             ),
         )
         .optional(),
-});
+}).refine(data => isCliProvider(data.kind) || !data.cli_account,
+    "Only CLI providers have an account.",
+).refine(data => !isCliProvider(data.kind) ||
+    !(data.base_url || data.api_key || data.clear_key || data.context_length || data.parameters?.length),
+    "CLI providers use the companion's sign-in and model settings.");
 
 export const HarnessProviderIdRequestSchema = z.object({
     provider_id: ProviderIdSchema,

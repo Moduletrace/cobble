@@ -34,11 +34,11 @@ export default async function grabHarnessOverviewItem({
         : [];
     const first = candidates[0];
     const serving = entries.filter(({ model }) => modelServesHarness({ model, harness }));
-    const providers = [
+    const providers: HarnessOverview["providers"] = [
         ...new Map(
-            serving.map(({ option }) => [
+            serving.map(({ option, row }) => [
                 option.provider_id,
-                { id: option.provider_id, name: option.provider_name },
+                { id: option.provider_id, name: option.provider_name, kind: row.provider_kind },
             ]),
         ).values(),
     ];

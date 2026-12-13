@@ -276,3 +276,71 @@ describe("install.sh data rescue", () => {
         expect(code).not.toContain("/backups-archives,z");
     });
 });
+
+describe("optional CLI companion", () => {
+    async function configure(enabled: boolean, existing: boolean) {
+        const block = await readMarkedBlock({ name: "cli-companion" });
+        return runBash({ script: `
+            set -eu
+            CLI_CONTAINER=cobble-cli-providers
+            CLI_IMAGE=example/cli
+            CLI_PROVIDERS=${enabled ? 1 : 0}
+            VERSION=local
+            FORCE=1
+            NO_PULL=1
+            CLI_CLAUDE_MODELS=sonnet
+            CLI_CODEX_MODELS=test
+            docker() {
+                if [ "$1" = inspect ]; then ${existing ? "echo 1" : "return 1"}; return; fi
+                echo "$@" >&3
+            }
+            exec 3>&1
+            ${block}
+            say() { :; }
+            configure_cli
+        ` });
+    }
+    test("disabled installs need no image or volume", async () => {
+        expect(await configure(false, false)).toBe("");
+    });
+    test("fresh and upgraded companions reuse the login volume and never mount the app", async () => {
+        for (const existing of [false, true]) {
+            const commands = await configure(true, existing);
+            expect(commands).toContain("cobble-cli-auth:/home/bun");
+            expect(commands).toContain("cobble-cli-socket:/run/cobble-cli");
+            expect(commands).toContain("--read-only");
+            expect(commands).not.toContain("docker.sock");
+            expect(commands).not.toContain(":/data");
+            expect(commands).not.toContain("volume rm");
+            expect(commands.includes("rm -f cobble-cli-providers")).toBe(existing);
+        }
+    });
+    test("disabling only removes the managed container", async () => {
+        expect(await configure(false, true)).toBe("rm -f cobble-cli-providers");
+    });
+    test("purging takes the login and socket volumes", async () => {
+        const block = await readMarkedBlock({ name: "cli-companion" });
+        const out = await runBash({ script: `
+            set -eu
+            docker() { echo "$@" >&3; }
+            exec 3>&1
+            ${block}
+            purge_cli_volumes
+        ` });
+        expect(out).toBe("volume rm cobble-cli-auth cobble-cli-socket");
+    });
+    test("the companion follows the app image's registry unless overridden", async () => {
+        const block = await readMarkedBlock({ name: "cli-image" });
+        const image = async (IMAGE: string, override = "") => runBash({ script: `
+            set -eu
+            IMAGE='${IMAGE}'
+            CLI_IMAGE_OVERRIDE='${override}'
+            ${block}
+            printf '%s' "$CLI_IMAGE"
+        ` });
+        expect(await image("git.tben.me/moduletrace/cobble")).toBe("git.tben.me/moduletrace/cobble-cli-providers");
+        expect(await image("ghcr.io/moduletrace/cobble")).toBe("ghcr.io/moduletrace/cobble-cli-providers");
+        expect(await image("example/other")).toBe("ghcr.io/moduletrace/cobble-cli-providers");
+        expect(await image("git.tben.me/moduletrace/cobble", "my/cli")).toBe("my/cli");
+    });
+});
