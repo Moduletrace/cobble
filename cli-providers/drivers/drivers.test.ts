@@ -18,6 +18,38 @@ test("a reply written as text is read whole, fenced or with words around it", ()
     expect(() => envelopeText("no object here")).toThrow("invalid_output");
 });
 
+test("Claude: a Cobble tool called natively is the turn, and the CLI stops at its refusal", () => {
+    const usage = { input_tokens: 2, output_tokens: 24, cache_read_input_tokens: 2204, cache_creation_input_tokens: 1051 };
+    const assistant = (id: string, content: object[]) => ({ type: "assistant", message: { id, content, usage } });
+    const native = [
+        { type: "system", subtype: "init" },
+        assistant("m1", [{ type: "text", text: "Checking Chrome." }]),
+        assistant("m1", [{ type: "tool_use", name: "computer_bash", input: { computer_id: 1, command: "ps aux" } }]),
+    ];
+    const refusal = { type: "user", message: { content: [{ type: "tool_result", is_error: true, content: "No such tool available: computer_bash" }] } };
+    // The model's message isn't over until its tool_result: a parallel call can still come.
+    expect(drivers["claude-code"].complete!(lines(...native))).toBe(false);
+    expect(drivers["claude-code"].complete!(lines(...native, refusal))).toBe(true);
+    const result = parseTurn("claude-code", lines(...native, refusal));
+    expect(result.text).toBe("Checking Chrome.");
+    expect(result.tool_calls.map(call => [call.name, JSON.parse(call.arguments)])).toEqual([["computer_bash", { computer_id: 1, command: "ps aux" }]]);
+    expect(result.usage).toEqual({ prompt_tokens: 3257, cached_tokens: 2204, completion_tokens: 24 });
+    // Even when the model went on to answer, its first native call is the turn, never its reading of the refusal.
+    const answered = { type: "result", subtype: "success", structured_output: { text: "computer_bash is missing", tool_calls: [] } };
+    expect(parseTurn("claude-code", lines(...native, refusal, answered)).tool_calls[0]!.name).toBe("computer_bash");
+});
+
+test("Claude: the schema's StructuredOutput call is the answer, read from the result", () => {
+    const structured = { type: "assistant", message: { id: "m2", content: [{ type: "tool_use", name: "StructuredOutput", input: envelope }] } };
+    const done = { type: "user", message: { content: [{ type: "tool_result", content: "Structured output provided successfully" }] } };
+    const result = { type: "result", subtype: "success", structured_output: envelope, usage: { input_tokens: 4, output_tokens: 2 } };
+    expect(drivers["claude-code"].complete!(lines(structured, done))).toBe(false);
+    expect(drivers["claude-code"].complete!(lines(structured, done, result))).toBe(true);
+    expect(parseTurn("claude-code", lines({ type: "system", subtype: "init" }, structured, done, result)).tool_calls[0]!.name).toBe("read_memory");
+    expect(() => parseTurn("claude-code", lines(structured, done))).toThrow("invalid_output");
+    expect(() => parseTurn("claude-code", lines({ type: "result", subtype: "error_max_turns", is_error: false }))).toThrow("invalid_output");
+});
+
 test("opencode: text parts make the reply, steps add up the usage, a tool is refused", () => {
     const out = lines(
         { type: "step_start" },
