@@ -93,7 +93,7 @@ export default function ProviderPicker({
         // Filtering a saved configuration must never reset its model or backups.
         if (showTabs) onChange(group.items[0]!.value);
         else setTab(group.title);
-        setOpen(false);
+        setOpen(true);
     }
 
     return (

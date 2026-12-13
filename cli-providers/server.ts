@@ -3,11 +3,10 @@ import { chmod, rm } from "node:fs/promises";
 import { account as accountSchema, generation, kind, model, maxBytes, socketPath, testedVersions, version, type Provider } from "../packages/cli-provider-protocol";
 import { CliFailure } from "./response";
 import { cancelLogin, cancelLogins, login } from "./login";
-import { accountEnv, accountKey, removeAccountDir } from "./accounts";
+import { accountFor, accountKey, removeAccountDir, writeService } from "./accounts";
 import { loginRequest } from "../packages/cli-provider-protocol/login";
 import { turn } from "./turn";
-import { discoverCodex } from "./catalog";
-import { claudeDefaultModels, claudeWindow } from "./claude-catalog";
+import { drivers } from "./drivers";
 import { enqueue } from "./queue";
 
 // Each running generation, with the account it runs on, so removing an
@@ -16,31 +15,30 @@ const active = new Map<string, { controller: AbortController; key: string }>();
 const json = (body: object, status = 200) => Response.json({ version, ...body }, { status });
 
 async function inspect(provider: Provider, discover = false, account?: string) {
-    const claude = provider === "claude-code";
-    const executable = claude ? "claude" : "codex";
+    const driver = drivers[provider];
+    const identity = await accountFor(provider, account);
     let cli_version = "";
     let authenticated = false;
     try {
-        const check = Bun.spawn([executable, "--version"], { stdout: "pipe", stderr: "ignore", timeout: 5000 });
+        const check = Bun.spawn([driver.binary, "--version"], { stdout: "pipe", stderr: "ignore", timeout: 5000, env: identity.env });
         const output = await new Response(check.stdout).text();
         cli_version = output.match(/\d+\.\d+\.\d+/)?.[0] ?? "";
-        if (await check.exited === 0 && cli_version) {
-            const auth = Bun.spawn(claude ? ["claude", "auth", "status"] : ["codex", "login", "status"],
-                { stdout: "ignore", stderr: "ignore", timeout: 5000, env: { ...process.env, ...accountEnv(provider, account) } });
-            authenticated = await auth.exited === 0;
-        }
+        if (await check.exited === 0 && cli_version) authenticated = await driver.status(identity);
     } catch { /* Missing binary or inaccessible login state. */ }
-    const defaults = claude ? claudeDefaultModels().join(",") : "gpt-5.6-luna";
-    const configured = claude ? process.env.CLAUDE_MODELS : process.env.CODEX_MODELS;
-    const models = [...new Set((configured || defaults).split(",").map(s => s.trim()).filter(s => model.safeParse(s).success))];
+    const configured = process.env[driver.modelsEnv];
+    const listed = configured ? configured.split(",") : driver.defaultModels(identity);
+    const models = [...new Set(listed.map(s => s.trim()).filter(s => model.safeParse(s).success))];
     const windows: Record<string, number> = Object.create(null);
-    if (claude) for (const slug of models) windows[slug] = claudeWindow(slug);
+    for (const slug of models) {
+        const known = driver.window?.(slug);
+        if (known) windows[slug] = known;
+    }
     const state = { version, provider, installed: !!cli_version, cli_version, authenticated, models, windows };
-    if (discover && !claude && authenticated && cli_version === testedVersions.codex) {
+    if (discover && driver.discover && authenticated && cli_version === testedVersions[provider]) {
         try {
-            const found = await discoverCodex(accountEnv(provider, account));
+            const found = await driver.discover(identity);
             if (!configured) return { ...state, ...found };
-            // A curated list keeps its models and borrows the windows Codex knows.
+            // A curated list keeps its models and borrows the windows the CLI knows.
             for (const slug of models) if (found.windows[slug]) windows[slug] = found.windows[slug];
             return state;
         } catch {
@@ -68,6 +66,13 @@ export async function handle(req: Request) {
         const input = loginRequest.safeParse(await req.json().catch(() => null));
         if (!input.success) return json({ error: "invalid_request" }, 400);
         if (input.data.action === "start" || input.data.action === "logout") {
+            // The service is the account's before anything checks whether it is signed in.
+            const services = drivers[input.data.provider].services;
+            if (input.data.action === "start" && services && input.data.account) {
+                const service = input.data.service ?? services[0]!;
+                if (!services.includes(service)) return json({ error: "invalid_request" }, 400);
+                await writeService(input.data.provider, input.data.account, service);
+            }
             const info = await inspect(input.data.provider, false, input.data.account);
             if (info.cli_version !== testedVersions[input.data.provider]) return json({ error: "incompatible" }, 409);
             if (input.data.action === "start" && info.authenticated) return json({ state: "connected" });
@@ -111,7 +116,7 @@ export async function handle(req: Request) {
             if (!info.installed) throw new CliFailure("process");
             if (info.cli_version !== testedVersions[input.provider]) throw new CliFailure("incompatible");
             if (!info.authenticated) throw new CliFailure("authentication");
-            const curated = input.provider === "claude-code" || process.env.CODEX_MODELS;
+            const curated = drivers[input.provider].curated(await accountFor(input.provider, input.account));
             if (curated && !info.models.includes(input.model)) throw new CliFailure("process");
             const params = { ...input, signal, deadline: started + input.timeout_ms };
             try {

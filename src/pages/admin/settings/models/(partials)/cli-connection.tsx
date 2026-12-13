@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Copy, Globe, GlobeCheckIcon } from "lucide-react";
 import Input from "@moduletrace/twui/form/Input";
+import Select from "@moduletrace/twui/form/Select";
 import Link from "@moduletrace/twui/layout/Link";
 import P from "@moduletrace/twui/layout/P";
 import Row from "@moduletrace/twui/layout/Row";
@@ -13,8 +14,14 @@ import type {
     LoginRequest,
     LoginResult,
 } from "@/packages/cli-provider-protocol/login";
+import { services as cliServices } from "@/packages/cli-provider-protocol";
+import {
+    CliServiceTitles,
+    cliTitle,
+    type CliProviderKind,
+} from "@/src/dict/harness-provider-dict";
 
-type Provider = "codex" | "claude-code";
+type Provider = CliProviderKind;
 type Model = { id: number; slug: string };
 
 /**
@@ -69,7 +76,11 @@ export default function CliConnection({
     const target = (): Target => (provider_id ? { provider_id } : { account: account.current });
     const flow = useRef<string | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const title = kind === "claude-code" ? "Claude Code" : "Codex";
+    const title = cliTitle(kind);
+    // A new sign-in picks what the account is for; a saved row keeps its own.
+    const services = provider_id ? undefined : cliServices[kind];
+    const [service, setService] = useState<string | undefined>(services?.[0]);
+    useEffect(() => setService(services?.[0]), [kind]);
 
     function cancel() {
         const id = flow.current;
@@ -182,15 +193,13 @@ export default function CliConnection({
         setCopied(false);
         setOpened(false);
         setChallenge({ state: "starting" });
-        void advance({
-            action: connected ? "logout" : "start",
-            provider: kind,
-            id,
-        });
+        void advance(connected
+            ? { action: "logout", provider: kind, id }
+            : { action: "start", provider: kind, id, ...(service ? { service } : {}) });
     }
 
     function submitCode() {
-        if (!flow.current || !code.trim() || kind !== "claude-code") return;
+        if (!flow.current || !code.trim() || !challenge?.paste) return;
         if (timer.current) clearTimeout(timer.current);
         setChallenge({ state: "checking" });
         void advance({
@@ -237,10 +246,25 @@ export default function CliConnection({
             Sign in with {title}
         </Link>
     ) : null;
-    if (kind === "claude-code" && signInLink && !opened) return signInLink;
+    // A page that ends with a code to paste back: open it first, then the field shows.
+    if (challenge?.paste && signInLink && !opened) return signInLink;
 
     return (
         <Stack className="gap-3! items-stretch text-sm text-ink-secondary">
+            {!challenge && !connected && services && (
+                <Select
+                    id={`cli-service-${kind}`}
+                    title="Account type"
+                    label="Account type"
+                    showLabel
+                    options={services.map((value) => ({
+                        value,
+                        title: CliServiceTitles[value] ?? value,
+                        default: value === service,
+                    }))}
+                    changeHandler={(next) => setService(String(next))}
+                />
+            )}
             {!challenge ? (
                 <Row className="gap-2!">
                     {(!connected || editing) && <Button
@@ -275,8 +299,8 @@ export default function CliConnection({
                             {challenge.deviceCode && (
                                 <>
                                     <P noMargin>
-                                        Enter this one-time code on the OpenAI
-                                        page.
+                                        Enter this one-time code on the
+                                        sign-in page.
                                     </P>
                                     <Button
                                         type="button"
@@ -305,11 +329,12 @@ export default function CliConnection({
                                     </Button>
                                 </>
                             )}
-                            {kind === "claude-code" && (
+                            {challenge.paste && (
                                 <Stack className="w-full gap-2!">
                                     <P noMargin>
-                                        If Claude gives you a confirmation code,
-                                        enter it here.
+                                        When the page gives you a code, or
+                                        ends on an address that doesn't load,
+                                        paste it here.
                                     </P>
                                     <Row className="w-full flex-nowrap gap-2!">
                                         <Input
@@ -318,7 +343,7 @@ export default function CliConnection({
                                             value={code}
                                             type="password"
                                             autoComplete="one-time-code"
-                                            maxLength={1024}
+                                            maxLength={2048}
                                             wrapperWrapperProps={{
                                                 className: "min-w-0 grow",
                                             }}

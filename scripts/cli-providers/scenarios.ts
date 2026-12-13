@@ -5,6 +5,7 @@ import toolDefinition from "@/src/harness/tools/tool-definition";
 import type { HarnessMessage, HarnessTool, HarnessUsage } from "@/src/harness/types";
 import { CliFailure, type Provider } from "../../cli-providers/response";
 import { turn } from "../../cli-providers/turn";
+import { kind } from "../../packages/cli-provider-protocol";
 
 const scenarios = ["reply", "memory", "deferred", "parallel", "history", "repair", "question", "plan", "large", "text"] as const;
 type Scenario = typeof scenarios[number];
@@ -63,7 +64,7 @@ async function exercise(provider: Provider, model: string, signal: AbortSignal, 
     steps.push(scenario === "text" ? [] : [scenario === "question" ? "ask_user" : "send_reply"]);
     for (const expected of steps) {
         const start = Date.now();
-        const result = await turn({ provider, model, signal, deadline,
+        const result = await turn({ provider, account: process.env.CLI_ACCOUNT || undefined, model, signal, deadline,
             messages: expected.length ? messages : [{ role: "user", content: "Respond with only " + code }],
             tools: expected.length ? tools.map(tool => toolDefinition({ tool })) : [] });
         metrics.push({ duration_ms: Date.now() - start, usage: result.usage });
@@ -88,14 +89,15 @@ async function exercise(provider: Provider, model: string, signal: AbortSignal, 
 
 if (import.meta.main) {
     const [, , provider, model] = Bun.argv;
-    if ((provider !== "codex" && provider !== "claude-code") || !model) throw new Error("Expected provider and model");
+    if (!kind.safeParse(provider).success || !model)
+        throw new Error(`Expected ${kind.options.join("|")} and a model (CLI_ACCOUNT names an account)`);
     const controller = new AbortController();
     process.once("SIGINT", () => controller.abort());
     for (const scenario of [...scenarios, ...scenarios]) {
         const metrics: Metric[] = [];
         let failure: string | undefined;
         try {
-            await exercise(provider, model, controller.signal, scenario, metrics);
+            await exercise(kind.parse(provider), model, controller.signal, scenario, metrics);
         } catch (error) {
             failure = error instanceof CliFailure ? error.kind : "scenario_failed";
             process.exitCode = 1;

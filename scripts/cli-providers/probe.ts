@@ -5,6 +5,7 @@ import toolDefinition from "@/src/harness/tools/tool-definition";
 import type { HarnessMessage, HarnessTool } from "@/src/harness/types";
 import { CliFailure, type Provider } from "../../cli-providers/response";
 import { turn } from "../../cli-providers/turn";
+import { kind } from "../../packages/cli-provider-protocol";
 
 export async function probe(provider: Provider, model: string, signal: AbortSignal) {
     const code = crypto.randomUUID().slice(0, 8);
@@ -21,7 +22,7 @@ export async function probe(provider: Provider, model: string, signal: AbortSign
     for (const step of ["read_memory", "send_reply", "text"]) {
         const started = Date.now();
         const result = await turn({
-            provider, model, deadline, signal,
+            provider, account: process.env.CLI_ACCOUNT || undefined, model, deadline, signal,
             messages: step === "text" ? [{ role: "user", content: "Respond with only the word OK." }] : messages,
             tools: step === "text" ? [] : tools.map(tool => toolDefinition({ tool })),
         });
@@ -47,13 +48,13 @@ export async function probe(provider: Provider, model: string, signal: AbortSign
 
 if (import.meta.main) {
     const [, , provider, model, repeats = "1"] = Bun.argv;
-    if ((provider !== "claude-code" && provider !== "codex") || !model || !/^(?:[1-9]|1\d|20)$/.test(repeats))
-        throw new Error("Expected claude-code|codex MODEL [1-20]");
+    if (!kind.safeParse(provider).success || !model || !/^(?:[1-9]|1\d|20)$/.test(repeats))
+        throw new Error(`Expected ${kind.options.join("|")} MODEL [1-20] (CLI_ACCOUNT names an account)`);
     const controller = new AbortController();
     process.once("SIGINT", () => controller.abort());
     for (let i = 1; i <= Number(repeats); i++) {
         try {
-            const metrics = await probe(provider, model, controller.signal);
+            const metrics = await probe(kind.parse(provider), model, controller.signal);
             console.log(JSON.stringify({ provider, run: i, metrics }));
         } catch (error) {
             const failure = error instanceof CliFailure ? error.kind : "scenario_failed";

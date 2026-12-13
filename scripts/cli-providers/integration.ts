@@ -9,7 +9,7 @@ async function exercise(dir: string) {
     const file = (await db.sql<{ file: string }>({ sql: "PRAGMA database_list" })).payload?.[0]?.file;
     assert.equal(file, dir + "/cobble");
     async function sql(statement: string) {
-        const reply = await db.sql<{ id: number }>({ sql: statement });
+        const reply = await db.sql<{ id: number; model_id?: number; slug?: string; context_length?: number }>({ sql: statement });
         assert(reply.success, String(reply.error));
         return reply.payload ?? [];
     }
@@ -71,6 +71,31 @@ async function exercise(dir: string) {
         await select({ harness: "text", model_id: id, enabled: true, fallback: false });
     }
     assert.equal((await sql("SELECT id FROM token_usages WHERE user_id=1 AND prompt_tokens=12")).length, 4);
+
+    // A CLI with no default login: a row only for an account that signed in,
+    // to a service it picked, and its turns run in that account's folder.
+    const restore = (await sql("SELECT model_id FROM harness_settings WHERE harness='text'"))[0]!.model_id;
+    await assert.rejects(save({ kind: "pi", enabled: true }), /Sign in/);
+    const pi_account = "c".repeat(32);
+    const pi_folder = `${dir}/accounts/pi/${pi_account}`;
+    await assert.rejects(save({ kind: "pi", enabled: true, cli_account: pi_account }), /Sign in/);
+    await Bun.write(pi_folder + "/cobble.json", JSON.stringify({ service: "github-copilot" }));
+    await Bun.write(pi_folder + "/signed-in", "github-copilot");
+    const pi = await save({ kind: "pi", enabled: true, cli_account: pi_account });
+    await sync({ provider: pi });
+    const pi_models = await sql("SELECT id, slug, context_length FROM harness_models WHERE provider_id=" + pi.id);
+    assert.deepEqual(pi_models.map(row => [row.slug, row.context_length]), [["github-copilot/fake-pi", 64000]]);
+    await select({ harness: "text", model_id: pi_models[0]!.id, enabled: true, fallback: false });
+    const pi_output = await runWithHarnessUsageScope({ scope: { user_id: 1 }, task: () => run({
+        system: "Read the code and reply.",
+        messages: [{ role: "user", content: "What is my code?" }],
+        tools: [{ name: "read_memory", description: "Read code", schema: z.object({}), run: async () => "stone123" },
+            send({ user_id: 1, bot_id: 1, session_id: 1, computers: [], plan_mode: true })],
+        require_closing_answer: true, max_steps: 4,
+    }) });
+    assert.equal(pi_output.text, "stone123");
+    assert(await Bun.file(pi_folder + "/used").exists(), "Pi ran on its account's folder");
+    await select({ harness: "text", model_id: restore ?? null, enabled: true, fallback: false });
     // Disabling a provider still interrupts active work and allows fallback.
     const { chat } = await import("@/src/harness/providers/cli/client");
     const [candidate] = await candidates({ harness: "text" });
@@ -99,6 +124,27 @@ if (import.meta.main) {
             env: { ...process.env, DB_DIR: dir }, stdout: "ignore",
         });
         assert.equal(schema.exitCode, 0);
+        await Bun.write(dir + "/pi", `#!${process.execPath}
+const args = Bun.argv.slice(2);
+const home = process.env.PI_CODING_AGENT_DIR;
+if (args.includes("--version")) { console.log("1.10.0"); process.exit(); }
+if (args[0] === "auth") process.exit(home && (await Bun.file(home + "/signed-in").text().catch(() => "")) === args.at(-1) ? 0 : 1);
+if (args.includes("rpc")) {
+    console.log(JSON.stringify({type:"response",command:"get_available_models",success:true,data:{models:[
+        {id:"fake-pi",provider:"github-copilot",contextWindow:64000},{id:"other",provider:"xai"}]}}));
+    await Bun.sleep(30000);
+}
+for (const flag of ["--no-tools","--no-extensions","--no-mcp","--no-skills","--no-session"]) if (!args.includes(flag)) process.exit(7);
+await Bun.write(home + "/used", "1");
+const input = JSON.parse((await Bun.file(args.at(-1).slice(1)).text()).trim().split("\\n").at(-1));
+const known = input.messages.some(m => m.role==="tool" && m.content.includes("stone123"));
+const output = {text:null, tool_calls:[known
+    ? {name:"send_reply", arguments:JSON.stringify({status:"done",message:"stone123"})}
+    : {name:"read_memory", arguments:"{}"}]};
+console.log(JSON.stringify({type:"message_end",message:{role:"assistant",stopReason:"stop",
+    content:[{type:"text",text:JSON.stringify(output)}],usage:{input:12,output:4}}}));
+`);
+        await chmod(dir + "/pi", 0o700);
         for (const executable of ["claude", "codex"]) {
             const path = dir + "/" + executable;
             await Bun.write(path, `#!${process.execPath}
@@ -134,7 +180,7 @@ if (args.includes("--json")) {
         process.env.HOME = dir;
         const server = Bun.serve({ unix: process.env.COBBLE_CLI_SOCKET, fetch: handle });
         try { await exercise(dir); } finally { await server.stop(true); }
-        console.log("Both CLI providers passed the full text loop.");
+        console.log("Claude Code, Codex and Pi passed the full text loop.");
     } finally {
         await rm(dir, { recursive: true, force: true });
     }

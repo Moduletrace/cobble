@@ -1,12 +1,35 @@
-# Claude Code and Codex in Cobble
+# CLI providers in Cobble
+
+Cobble can answer with a subscription you already pay for, through that
+service's own command-line tool, run in a companion container:
+
+| CLI | Signs in to | Sign-in |
+| --- | --- | --- |
+| Claude Code | a Claude Pro or Max plan | link, then a code to paste back |
+| Codex | a ChatGPT plan | link and device code |
+| OpenCode | its free models (no sign-in), GitHub Copilot or a ChatGPT plan | link and device code |
+| Pi | a ChatGPT plan, GitHub Copilot or Google AI Ultra | link and device code, or a code to paste back |
+| Qwen Code | a Qwen subscription (chat.qwen.ai Plus or Pro) | link and device code |
+| MiniMax Code | a MiniMax plan, global or China | link and device code |
+| Google Antigravity | a Google account | link, then the code or address to paste back |
+
+OpenCode, Pi and MiniMax Code ask which one when you sign in (**Account
+type**). Pi never offers Anthropic's subscription: its terms keep a Claude
+plan to Claude Code.
+
+**MiniMax Code and Antigravity are not yet checked with a signed-in
+account.** Their sign-in works, and their tools are locked down (MiniMax's
+removed by its config, Antigravity's every action denied), but no real turn
+has run through them yet. Antigravity takes the prompt only as one command
+argument, so a turn over about 120 KB is refused rather than cut.
 
 Only the super admin manages CLI connections. Everyone can use the configured
 models through bots they can access. Each CLI provider is one subscription
 account, shared across the installation, so all users and scheduled work
 consume that account's allowance.
 
-You can add the same CLI more than once: **Add a provider**, pick Claude Code
-or Codex again, and sign in with another account. Each one is its own
+You can add the same CLI more than once: **Add a provider**, pick it again,
+and sign in with another account. Each one is its own
 provider, with its own models, queue and usage limit, so two accounts work at
 the same time, and a rate limit rests only the account that hit it. Name them
 so you can tell them apart (left empty, the second is numbered). To fall back
@@ -52,12 +75,16 @@ Do not run the dev helper alongside an installed companion.
 
 ## Connect a provider
 
-1. Open **Settings → Models → Add a provider**. Select **Claude Code (CLI)**
-   or **OpenAI Codex (CLI)**.
-2. Choose **Connect**, open the confirmation link in a new tab and finish
-   signing in with the provider. Enter the one-time device code on the OpenAI
-   page for Codex. If Claude displays a confirmation code, return to the
-   form and enter it there. Never submit API keys, tokens or passwords here.
+1. Open **Settings → Models → Add a provider** and select the CLI. Where it
+   reaches more than one service, pick the **Account type**.
+2. Choose **Connect**, open the sign-in link in a new tab and finish signing
+   in. Where Cobble shows a one-time code, enter it on that page. Where the
+   page ends with a code, or on an address that doesn't load (Claude Code,
+   Antigravity), paste it into the form. Never submit API keys, tokens or
+   passwords here. Qwen Code and OpenCode sign in through their interactive
+   screens, which the companion runs and answers for you. Qwen's sign-in
+   server sometimes doesn't answer; the form then says the sign-in failed,
+   and trying again later works.
 3. Cobble checks for completion automatically. **Check connection** verifies
    the current login without sending a generation request. Save to refresh models.
 4. Edit the provider and check the connection again. The **Test** buttons
@@ -66,7 +93,10 @@ Do not run the dev helper alongside an installed companion.
    settings. Try a short message and a tool request. Check the message
    details for the model, tool calls and reported tokens.
 
-Codex uses the visible entries from its CLI model catalog. Claude Code has
+Codex, OpenCode, Pi and Antigravity list the models the account reaches
+(Codex its visible entries, with their windows where the CLI states them).
+Qwen Code and MiniMax Code ship a fixed list per companion release, like
+Claude Code. Claude Code has
 no command that lists models, so the companion ships its own list for the
 Claude Code version it installs (`cli-providers/claude-catalog.ts`): the
 current models by full ID (`claude-opus-5-5`, `claude-sonnet-5-5`,
@@ -76,6 +106,8 @@ other ID runs at 200,000 tokens. The list changes with the companion image,
 and the hourly model sync picks it up, so there is nothing to schedule.
 A listed model may be unavailable on your plan: use **Test** to check one.
 For a different list, set `COBBLE_CLAUDE_MODELS` or `COBBLE_CODEX_MODELS`
+(the companion reads `CLAUDE_MODELS`, `CODEX_MODELS`, `OPENCODE_MODELS`,
+`PI_MODELS`, `QWEN_MODELS`, `MINIMAX_MODELS` and `ANTIGRAVITY_MODELS`)
 to comma-separated model IDs before launching dev or installing. On an existing
 install edit the corresponding value in `install.conf`, rerun the installer
 and sync the provider. Restore a removed model by adding its ID back and syncing.
@@ -103,12 +135,18 @@ the entire volume as sensitive. The official CLIs can keep their own state
 there. The app mounts only the socket volume. The companion gets no Cobble
 database, Docker socket or bot computer mounts. It needs outbound provider
 connectivity. Native tools are restricted and Cobble validates model-requested
-tools through the normal permission and Plan mode checks.
+tools through the normal permission and Plan mode checks. Where a CLI can
+remove its tools (OpenCode, Pi, MiniMax Code) it does; Qwen Code still lists
+its read-only tools to the model, so it runs with a tool budget of zero and a
+turn that calls one ends as a refused native action before any result goes
+back; Antigravity denies every action. A turn whose output shows a native
+tool is never accepted.
 
 Cobble backups exclude the login volume. A restore on another host requires
 sign-in. A restore on the same host retains the existing container login.
 Sign out before transferring a host to a different owner. Each added account
-signs in to a folder of its own in that volume (`accounts/<cli>/<account>`),
+signs in to a folder of its own in that volume (`accounts/<cli>/<account>`;
+the newer CLIs have no default login, so every row is one),
 and deleting its provider deletes that folder and its sign-in. A provider
 added before accounts existed uses the CLI's default login, which deleting
 it leaves in place: to sign it out, edit the provider, choose **Check

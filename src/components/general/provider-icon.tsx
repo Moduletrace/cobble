@@ -6,6 +6,11 @@ import { Layers, Server, Undo2 } from "lucide-react";
 const marks: Record<string, string> = {
     "claude-code": "claudecode-color",
     codex: "codex-color",
+    opencode: "opencode",
+    pi: "pi",
+    "qwen-code": "qwen-color",
+    "minimax-code": "minimax-color",
+    antigravity: "antigravity-color",
     openrouter: "openrouter",
     openai: "openai",
     anthropic: "anthropic",

@@ -67,7 +67,7 @@ test("login only surfaces the provider's expected URL and temporary device code"
         state: "waiting", link, deviceCode: "ABCD-12345",
     });
     expect(readChallenge("claude-code", "Visit:\n" + claude + "\nPaste code here if prompted > ")).toEqual({
-        state: "waiting", link: claude,
+        state: "waiting", link: claude, paste: true,
     });
     expect(readChallenge("claude-code", claude)).toBeUndefined();
     expect(validLink("claude-code", "https://claude.ai.example.org/oauth/authorize?test")).toBe(false);
@@ -76,10 +76,12 @@ test("login only surfaces the provider's expected URL and temporary device code"
     expect(readChallenge("codex", link + "\n")).toBeUndefined();
 });
 
-test("only Claude accepts a single confirmation code, never a command or flags", () => {
+test("a confirmation is one line of printable text, never a command or flags", () => {
     const input = { action: "confirm", id: "a".repeat(32), provider: "claude-code", code: "one#two" };
     expect(loginRequest.safeParse(input).success).toBe(true);
-    for (const extra of [{ provider: "codex" }, { code: "first\nsecond" }, { flags: ["--help"] }])
+    // agy takes the whole callback address it was sent back to.
+    expect(loginRequest.safeParse({ ...input, provider: "antigravity", code: "https://antigravity.google/oauth-callback?code=4/0Ab&state=x" }).success).toBe(true);
+    for (const extra of [{ code: "first\nsecond" }, { code: "has space" }, { flags: ["--help"] }])
         expect(loginRequest.safeParse({ ...input, ...extra }).success).toBe(false);
 });
 
@@ -102,18 +104,28 @@ test("Claude's catalog sizes each model, keeps the aliases and admits only the [
     expect(claudeWindow("claude-unlisted-9")).toBe(claudeContextWindow);
     for (const { slug } of ClaudeCatalog) {
         expect(model.safeParse(slug).success).toBe(true);
-        expect(command("claude-code", slug)).toContain(slug);
+        expect(await command("claude-code", slug)).toContain(slug);
     }
     for (const bad of ["sonnet[2m]", "sonnet[1m][1m]", "[1m]", "sonnet [1m]", "--model"])
         expect(model.safeParse(bad).success).toBe(false);
-    expect(() => command("claude-code", "sonnet[x]")).toThrow();
+    await expect(command("claude-code", "sonnet[x]")).rejects.toThrow();
 });
 
 test("each account signs in to a folder of its own, and the default login stays the CLI's own", async () => {
     const { accountDir, accountEnv, accountKey } = await import("./accounts");
     const account = "c".repeat(32);
-    expect(accountEnv("claude-code", account)).toEqual({ CLAUDE_CONFIG_DIR: `${process.env.HOME}/accounts/claude-code/${account}` });
-    expect(accountEnv("codex", account)).toEqual({ CODEX_HOME: `${process.env.HOME}/accounts/codex/${account}` });
+    const home = (cli: string) => `${process.env.HOME}/accounts/${cli}/${account}`;
+    expect(accountEnv("claude-code", account)).toMatchObject({ CLAUDE_CONFIG_DIR: home("claude-code") });
+    expect(accountEnv("codex", account)).toMatchObject({ CODEX_HOME: home("codex") });
+    expect(accountEnv("pi", account)).toMatchObject({ PI_CODING_AGENT_DIR: home("pi") });
+    expect(accountEnv("minimax-code", account)).toMatchObject({ MINIMAX_DATA_DIR: home("minimax-code") });
+    expect(accountEnv("opencode", account)).toMatchObject({ XDG_DATA_HOME: home("opencode") + "/data" });
+    // Qwen and agy keep everything in HOME: theirs is the account's folder, never the companion's.
+    expect(accountEnv("qwen-code", account).HOME).toBe(home("qwen-code"));
+    expect(accountEnv("antigravity", account).HOME).toBe(home("antigravity"));
+    // Nothing of the companion's own environment beyond PATH and HOME.
+    for (const cli of ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity"] as const)
+        expect(Object.keys(accountEnv(cli, account)).every(key => ["PATH", "HOME"].includes(key) || !(key in process.env) || key === "CLAUDE_CONFIG_DIR" || key === "CODEX_HOME")).toBe(true);
     expect(accountDir("codex")).toBeUndefined();
     expect(accountKey("codex", account)).not.toBe(accountKey("codex"));
     for (const bad of ["../escape", "C".repeat(32), "c".repeat(31), "c".repeat(32) + "/x"])

@@ -5,7 +5,7 @@ import type {
 } from "@/db/types/db";
 import { cliConfigured, cliStatus } from "@/src/harness/providers/cli/client";
 import createKeyLock from "@/src/utils/create-key-lock";
-import { isCliProvider, type HarnessProviderKind } from "@/src/dict/harness-provider-dict";
+import { CliDefaultLoginKinds, isCliProvider, type HarnessProviderKind } from "@/src/dict/harness-provider-dict";
 import type { HarnessParameterKey } from "@/src/dict/harness-parameter-dict";
 import grabProviderPreset from "@/src/harness/providers/grab-provider-preset";
 import AppError from "@/src/utils/app-error";
@@ -83,6 +83,8 @@ async function save({
                     throw new AppError("That account is already added.");
                 const info = await cliStatus(kind, true, cli_account).catch(() => undefined);
                 if (!info?.authenticated) throw new AppError("Sign in to this account before adding it.");
+            } else if (!CliDefaultLoginKinds.includes(kind)) {
+                throw new AppError("Sign in to this account before adding it.");
             } else if (rows.some((row) => row.kind === kind && !row.cli_account)) {
                 // The default login can back one row only; more accounts sign in to folders of their own.
                 throw new AppError("This CLI provider is already configured. Sign in from Add a provider to add another account.");

@@ -1,11 +1,14 @@
-import { mkdir, rm } from "node:fs/promises";
-import { account as accountSchema, type Provider } from "../packages/cli-provider-protocol";
+import { mkdir, readFile, rm } from "node:fs/promises";
+import { account as accountSchema, service as serviceSchema, type Provider } from "../packages/cli-provider-protocol";
+import { drivers } from "./drivers";
+import type { Account } from "./drivers/types";
 
 /**
  * Where an account's sign-in lives. No account is the companion's default
- * login (the CLI's own folders in HOME), which installs from before
- * accounts keep using; any other account gets a folder of its own, which
- * the CLI is pointed at through `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
+ * login (the CLI's own folders in HOME), which Claude Code and Codex rows
+ * from before accounts keep using; any other account gets a folder of its
+ * own, which its driver points the CLI at (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+ * `PI_CODING_AGENT_DIR`, a HOME of its own...).
  */
 export function accountDir(provider: Provider, account?: string) {
     if (!account) return;
@@ -13,11 +16,35 @@ export function accountDir(provider: Provider, account?: string) {
     return `${process.env.HOME}/accounts/${provider}/${account}`;
 }
 
-/** The environment that points one CLI run at an account's folder. */
-export function accountEnv(provider: Provider, account?: string): Record<string, string | undefined> {
+/** The environment that points one CLI run at an account's folder: nothing of the app's own. */
+export function accountEnv(provider: Provider, account?: string, service?: string): Record<string, string | undefined> {
+    const { PATH, HOME } = process.env;
+    return { PATH, HOME, ...drivers[provider].env(accountDir(provider, account), service) };
+}
+
+/** The service an account signed in to, kept in its folder. */
+async function readService(provider: Provider, account?: string) {
     const dir = accountDir(provider, account);
-    if (!dir) return { CODEX_HOME: process.env.CODEX_HOME, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
-    return provider === "claude-code" ? { CLAUDE_CONFIG_DIR: dir } : { CODEX_HOME: dir };
+    if (!dir) return;
+    try {
+        const saved = JSON.parse(await readFile(`${dir}/cobble.json`, "utf8"))?.service;
+        return serviceSchema.safeParse(saved).success && drivers[provider].services?.includes(saved) ? saved as string : undefined;
+    } catch { return; }
+}
+
+/** Records the service a new sign-in is for. Only a driver's own services are kept. */
+export async function writeService(provider: Provider, account: string | undefined, service: string) {
+    const dir = accountDir(provider, account);
+    if (!dir || !drivers[provider].services?.includes(service)) throw new Error("Invalid service");
+    await ensureAccountDir(provider, account);
+    await Bun.write(`${dir}/cobble.json`, JSON.stringify({ service }));
+}
+
+/** Everything a driver needs to act for one account. */
+export async function accountFor(provider: Provider, account?: string): Promise<Account> {
+    const services = drivers[provider].services;
+    const service = (await readService(provider, account)) ?? services?.[0];
+    return { dir: accountDir(provider, account), env: accountEnv(provider, account, service), service };
 }
 
 /** Makes the folder before a sign-in or a turn needs it (Codex wants it to exist). */

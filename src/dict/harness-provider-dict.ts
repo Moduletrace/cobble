@@ -176,10 +176,102 @@ export const HarnessProviderKinds = [
         image_edit_path: "",
         video_path: "",
     },
+    {
+        title: "OpenCode (CLI)",
+        value: "opencode",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
+    {
+        title: "Pi (CLI)",
+        value: "pi",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
+    {
+        title: "Qwen Code (CLI)",
+        value: "qwen-code",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
+    {
+        title: "MiniMax Code (CLI)",
+        value: "minimax-code",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
+    {
+        title: "Google Antigravity (CLI)",
+        value: "antigravity",
+        parameters: [],
+        base_url: "",
+        needs_key: false,
+        key_env: "",
+        catalog: "cli",
+        local: false,
+        image_path: "",
+        image_edit_path: "",
+        video_path: "",
+    },
 ] as const;
 
-export function isCliProvider(kind: unknown): kind is "claude-code" | "codex" {
-    return kind === "claude-code" || kind === "codex";
+/** The CLIs the companion runs, each signed in with an account of its own. */
+export const CliProviderKinds = ["claude-code", "codex", "opencode", "pi", "qwen-code", "minimax-code", "antigravity"] as const;
+
+export type CliProviderKind = (typeof CliProviderKinds)[number];
+
+/** How the sign-in screen names each service in `services` (the protocol's list). */
+export const CliServiceTitles: Record<string, string> = {
+    opencode: "OpenCode's free models (no sign-in)",
+    "github-copilot": "GitHub Copilot",
+    openai: "ChatGPT Plus or Pro",
+    "openai-codex": "ChatGPT Plus or Pro",
+    "google-ai-ultra": "Google AI Ultra",
+    global: "MiniMax (global)",
+    cn: "MiniMax (China)",
+};
+
+/** A CLI's name without the "(CLI)" its preset carries. */
+export function cliTitle(kind: CliProviderKind) {
+    return HarnessProviderKinds.find((preset) => preset.value === kind)!.title.replace(" (CLI)", "");
+}
+
+/**
+ * CLIs whose rows from before accounts may use the companion's default
+ * login. Every other CLI signs each row in to a folder of its own.
+ */
+export const CliDefaultLoginKinds: readonly CliProviderKind[] = ["claude-code", "codex"];
+
+export function isCliProvider(kind: unknown): kind is CliProviderKind {
+    return CliProviderKinds.includes(kind as CliProviderKind);
 }
 
 export type HarnessProviderKind = (typeof HarnessProviderKinds)[number]["value"];

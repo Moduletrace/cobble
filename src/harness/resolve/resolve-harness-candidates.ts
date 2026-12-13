@@ -4,6 +4,7 @@ import type {
     BUN_SQLITE_COBBLE_HARNESS_PROVIDERS,
 } from "@/db/types/db";
 import { Harnesses, type HarnessKind } from "@/src/dict/harness-dict";
+import { CliProviderKinds } from "@/src/dict/harness-provider-dict";
 import grabHarnessProviders from "@/src/functions/backend/db/harness/grab-harness-providers";
 import grabHarnessSetting from "@/src/functions/backend/db/harness/grab-harness-setting";
 import harnessModelRowToCatalog from "@/src/functions/backend/db/harness/harness-model-row-to-catalog";
@@ -125,8 +126,8 @@ export default async function resolveHarnessCandidates({
         if (fallbacks.length) {
             const cliPrimary = (await BunSQLite.sql({
                 sql: `SELECT m.id FROM harness_models m JOIN harness_providers p ON p.id = m.provider_id
-                    WHERE m.id = ? AND p.kind IN ('claude-code','codex')`,
-                values: [setting.model_id],
+                    WHERE m.id = ? AND p.kind IN (${CliProviderKinds.map(() => "?").join(",")})`,
+                values: [setting.model_id, ...CliProviderKinds],
             })).payload?.length;
             if (cliPrimary) return fallbacks.map(entry => ({
                 key: `${entry.provider.id}:${entry.slug}`, provider: entry.provider, model: entry, source: "fallback",

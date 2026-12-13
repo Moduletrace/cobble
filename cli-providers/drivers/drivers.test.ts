@@ -1,0 +1,107 @@
+import { expect, test } from "bun:test";
+import { parseTurn } from "../turn";
+import { envelopeText } from "../response";
+import { menuKeys } from "./shared";
+import { opencodeModels } from "./opencode";
+import { piModels } from "./pi";
+import { antigravityModels } from "./antigravity";
+import { drivers } from ".";
+
+const envelope = { text: "Hi", tool_calls: [{ name: "read_memory", arguments: "{}" }] };
+const lines = (...events: object[]) => events.map(event => JSON.stringify(event)).join("\n");
+
+test("a reply written as text is read whole, fenced or with words around it", () => {
+    const json = JSON.stringify(envelope);
+    for (const text of [json, "```json\n" + json + "\n```", "Here you go: " + json + " Done."])
+        expect(envelopeText(text)).toEqual(envelope);
+    expect(() => envelopeText("no object here")).toThrow("invalid_output");
+});
+
+test("opencode: text parts make the reply, steps add up the usage, a tool is refused", () => {
+    const out = lines(
+        { type: "step_start" },
+        { type: "text", part: { text: JSON.stringify(envelope) } },
+        { type: "step_finish", part: { tokens: { input: 10, output: 4, cache: { read: 6, write: 2 } } } },
+    );
+    const result = parseTurn("opencode", out);
+    expect(result.text).toBe("Hi");
+    expect(result.usage).toEqual({ prompt_tokens: 18, cached_tokens: 6, completion_tokens: 4 });
+    expect(() => parseTurn("opencode", lines({ type: "tool_use", part: { tool: "bash" } }))).toThrow("native_action");
+    expect(() => parseTurn("opencode", lines({ type: "error", error: { data: { message: "Free usage limit reached" } } }))).toThrow("rate_limit");
+    expect(drivers.opencode.watch!("INFO ok\nlevel=ERROR service=llm stream error: 429 rate limit")?.kind).toBe("rate_limit");
+    expect(drivers.opencode.watch!("level=INFO all fine")).toBeUndefined();
+});
+
+test("Pi: the last assistant message is the reply; a tool call or error never passes", () => {
+    const message = (extra: object) => ({ type: "message_end", message: { role: "assistant", stopReason: "stop",
+        content: [{ type: "text", text: JSON.stringify(envelope) }], usage: { input: 5, output: 3, cacheRead: 7, cacheWrite: 1 }, ...extra } });
+    const result = parseTurn("pi", lines({ type: "message_end", message: { role: "user" } }, message({})));
+    expect(result.tool_calls[0]!.name).toBe("read_memory");
+    expect(result.usage).toEqual({ prompt_tokens: 13, cached_tokens: 7, completion_tokens: 3 });
+    expect(() => parseTurn("pi", lines({ type: "tool_execution_start" }, message({})))).toThrow("native_action");
+    expect(() => parseTurn("pi", lines(message({ content: [{ type: "toolCall", name: "bash" }] })))).toThrow("native_action");
+    expect(() => parseTurn("pi", lines(message({ stopReason: "error", errorMessage: "401 unauthorized" })))).toThrow("authentication");
+});
+
+test("Qwen: the schema's answer is the reply, its budget abort is a native action", () => {
+    const out = JSON.stringify([
+        { type: "system" },
+        { type: "assistant", message: { content: [{ type: "tool_use", name: "structured_output" }] } },
+        { type: "result", subtype: "success", is_error: false, structured_output: envelope, usage: { input_tokens: 9, output_tokens: 2 } },
+    ]);
+    expect(parseTurn("qwen-code", out).text).toBe("Hi");
+    expect(drivers["qwen-code"].complete!(out)).toBe(true);
+    expect(drivers["qwen-code"].complete!(out.slice(0, -5))).toBe(false);
+    const native = JSON.stringify([{ type: "assistant", message: { content: [{ type: "tool_use", name: "read_file" }] } },
+        { type: "result", subtype: "success", structured_output: envelope }]);
+    expect(() => parseTurn("qwen-code", native)).toThrow("native_action");
+    expect(() => parseTurn("qwen-code", '{"type":"FatalBudgetExceededError","message":"Run aborted: tool-call budget of 0 exceeded"}')).toThrow("native_action");
+});
+
+test("MiniMax and Antigravity: only a successful result passes", () => {
+    const mm = { schemaVersion: 1, type: "exec.result", status: "succeeded", output: JSON.stringify(envelope), usage: { inputTokens: 4, outputTokens: 2 } };
+    expect(parseTurn("minimax-code", JSON.stringify(mm)).usage).toEqual({ prompt_tokens: 4, completion_tokens: 2 });
+    expect(() => parseTurn("minimax-code", JSON.stringify({ ...mm, status: "timeout" }))).toThrow("timeout");
+    expect(() => parseTurn("minimax-code", JSON.stringify({ ...mm, status: "limit_exceeded", error: "quota exceeded" }))).toThrow("rate_limit");
+    const agy = { status: "SUCCESS", structured_output: envelope, usage: { input_tokens: 3, output_tokens: 1, cache_read_tokens: 2 } };
+    expect(parseTurn("antigravity", JSON.stringify(agy)).usage).toEqual({ prompt_tokens: 3, cached_tokens: 2, completion_tokens: 1 });
+    expect(() => parseTurn("antigravity", JSON.stringify({ status: "ERROR", error: "not signed in" }))).toThrow("authentication");
+});
+
+test("an Antigravity prompt too long for one argument is refused before anything runs", async () => {
+    const account = { dir: "/tmp/none", env: { HOME: "/tmp/cobble-agy-test" } };
+    await expect(drivers.antigravity.turn({ model: "m", prompt: "x".repeat(130 * 1024), cwd: "/tmp", account })).rejects.toThrow("invalid_request");
+});
+
+test("model lists keep only valid ids and the windows the CLI states", () => {
+    const oc = opencodeModels('github-copilot/gpt-6\n{"limit":{"context":400000}}\ngithub-copilot/bad id\nopencode/free-1\n{"limit":{}}\n');
+    expect(oc).toEqual({ models: ["github-copilot/gpt-6", "opencode/free-1"], windows: { "github-copilot/gpt-6": 400000 } });
+    const pi = piModels(JSON.stringify({ type: "response", command: "get_available_models", success: true, data: { models: [
+        { id: "gpt-6", provider: "openai-codex", contextWindow: 272000 }, { id: "other", provider: "xai" }] } }) + "\n", "openai-codex");
+    expect(pi).toEqual({ models: ["openai-codex/gpt-6"], windows: { "openai-codex/gpt-6": 272000 } });
+    expect(antigravityModels("Models:\n  gemini-4-pro   (default)\n  - gemini-4-flash\n").models).toEqual(["gemini-4-pro", "gemini-4-flash"]);
+    expect(() => opencodeModels("nothing")).toThrow();
+});
+
+test("menus are answered by moving to the matching option, never by typing", () => {
+    const menu = "◆  Select GitHub deployment type\n│  ● GitHub.com (Public)\n│  ○ GitHub Enterprise\n└";
+    expect(menuKeys(menu, /GitHub\.com/)).toBe("\r");
+    expect(menuKeys(menu, /Enterprise/)).toBe("\x1b[B\r");
+    expect(menuKeys(menu, /Nope/)).toBeUndefined();
+    // A described option's description doesn't end the menu.
+    expect(menuKeys("◆  Pick\n│  ○ First\n│    what it does\n│  ● Second\n", /First/)).toBe("\x1b[A\r");
+});
+
+test("Qwen's sign-in types /auth, enters it, then takes the subscription", () => {
+    const drive = drivers["qwen-code"].drive!;
+    const sent = new Set<string>();
+    const step = (screen: string) => { const next = drive(screen, sent); if (next) sent.add(next.step); return next?.step; };
+    expect(step("> Type your message or @path/to/file")).toBe("auth");
+    expect(step("> /auth")).toBe("auth-enter");
+    expect(step("Connect a Provider\n│ › Qwen Account with Subscription New │")).toBe("subscription");
+    expect(step("Connect a Provider\n│ › Qwen Account with Subscription New │")).toBeUndefined();
+    expect(drivers["qwen-code"].loginFailed!("│ Qwen OAuth Authentication Error │\n│ The network request failed │")).toBe(true);
+    expect(drivers["qwen-code"].loginFailed!("│ Waiting for sign-in… │")).toBe(false);
+    // A first launch opens the menu by itself.
+    expect(drive("Connect a Provider\n│ › Qwen Account with Subscription New │", new Set())?.step).toBe("subscription");
+});
