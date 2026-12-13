@@ -23,6 +23,21 @@ export const ComputerConnections = [
 ] as const;
 export type ComputerConnection = (typeof ComputerConnections)[number]["value"];
 
+/**
+ * Where an SSH computer's headless browser stands (`computers.ssh_browser_state`):
+ * not set up, being installed, waiting on the system libraries only root can
+ * install (`ssh_browser_root_command`), working, or failed to install
+ * (`ssh_browser_log`). Runs get `browser_*` tools on it only while `ready`.
+ */
+export const SshBrowserStates = [
+    { title: "Not set up", value: "none" },
+    { title: "Installing", value: "installing" },
+    { title: "Needs root", value: "needs_root" },
+    { title: "Ready", value: "ready" },
+    { title: "Failed", value: "failed" },
+] as const;
+export type SshBrowserState = (typeof SshBrowserStates)[number]["value"];
+
 export const MainComputerName = "Main computer";
 
 /**

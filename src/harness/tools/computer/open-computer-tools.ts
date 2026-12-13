@@ -28,6 +28,7 @@ import exportFileTool from "./export-file-tool";
 import withBrowserOutputs from "./with-browser-outputs";
 import withComputerDirs from "./with-computer-dirs";
 import withWorkerBrowserFiles from "./with-worker-browser-files";
+import openSshBrowserTools from "./open-ssh-browser-tools";
 
 type Params = {
     computer_id: number | string;
@@ -170,6 +171,21 @@ export default async function openComputerTools({
         const bashTool = computerBashTool(context);
         bashTool.description = `Run a shell command on this server (over SSH as ${target.ssh.username}). It starts in your home directory (${runDirs.cwd}) with your envs set. Output past ${Math.round(AppData.ComputerCommandMaxOutputChars / 1000)}k characters is cut in the middle, so filter it.`;
 
+        const ssh_computer = { ssh: target.ssh, computer_id: Number(computer_id) };
+        const ssh_browser =
+            browser && target.browser_state == "ready"
+                ? await openSshBrowserTools({
+                      computer: ssh_computer,
+                      home: ssh_home,
+                      redact: (text) => redact(maskPasswordFieldValues({ text })),
+                      signal,
+                  })
+                : null;
+
+        if (ssh_browser?.error) {
+            bashTool.description += ` This server's browser couldn't be opened for this run (${ssh_browser.error.slice(0, 300)}), so there are no browser tools: say so if the work needs one, rather than starting it yourself.`;
+        }
+
         return {
             name: target.name,
             computer: target,
@@ -179,10 +195,13 @@ export default async function openComputerTools({
                 computerWriteFileTool(context),
                 computerEditFileTool(context),
                 exportFileTool({ computer: target, dirs: runDirs, scopes }),
+                ...(ssh_browser?.tools || []),
             ],
             envs: envs.map((env) => ({ key: env.key, description: env.description })),
             redact,
-            close: async () => {},
+            close: async () => {
+                await ssh_browser?.close();
+            },
         };
     }
 

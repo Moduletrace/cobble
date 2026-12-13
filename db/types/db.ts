@@ -1859,6 +1859,22 @@ export type BUN_SQLITE_COBBLE_COMPUTERS = {
      * SHA256 hex of the host key, trust on first use
      */
     ssh_fingerprint?: string;
+    /** 
+     * An SSH computer's headless browser (SshBrowserStates): none until set up from its settings page; runs get browser tools only while ready
+     */
+    ssh_browser_state?: "none" | "installing" | "needs_root" | "ready" | "failed" | "";
+    /** 
+     * The end of the browser install's output (AppData.SshBrowserLogChars), shown when it failed
+     */
+    ssh_browser_log?: string;
+    /** 
+     * While ssh_browser_state is needs_root: the command a root user runs on the server to install the browser's system libraries
+     */
+    ssh_browser_root_command?: string;
+    /** 
+     * Unix ms of the last install or check of the browser
+     */
+    ssh_browser_checked_at?: number | "";
 }
 
 export type BUN_SQLITE_COBBLE_BOT_COMPUTERS = {

@@ -11,6 +11,7 @@ import ComputerBrowserGroup from "../(partials)/computer-browser-group";
 import ComputerDangerGroup from "../(partials)/computer-danger-group";
 import ComputerDetailsGroup from "../(partials)/computer-details-group";
 import ComputerOverviewGroup from "../(partials)/computer-overview-group";
+import ComputerSshBrowserGroup from "../(partials)/computer-ssh-browser-group";
 import ComputerSshGroup from "../(partials)/computer-ssh-group";
 import ComputerWorkspacesGroup from "../(partials)/computer-workspaces-group";
 
@@ -61,6 +62,7 @@ export default function ComputerSettingsSection() {
                 />
             ) : null}
             {is_super_admin && is_ssh ? <ComputerSshGroup computer={computer} /> : null}
+            {is_super_admin && is_ssh ? <ComputerSshBrowserGroup computer={computer} onUpdated={update} /> : null}
             {is_super_admin && !is_ssh ? (
                 <ComputerBrowserGroup computer={computer} onUpdated={update} />
             ) : null}

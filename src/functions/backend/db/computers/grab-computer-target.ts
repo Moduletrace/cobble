@@ -4,7 +4,7 @@ import type {
     BUN_SQLITE_COBBLE_CONTAINERS,
 } from "@/db/types/db";
 import { AppData } from "@/src/data/app-data";
-import { ComputerMcpPath, type ContainerStatus } from "@/src/dict/computer-dict";
+import { ComputerMcpPath, type ContainerStatus, type SshBrowserState } from "@/src/dict/computer-dict";
 import computerToken from "@/src/utils/computer-token";
 import AppError from "@/src/utils/app-error";
 import grabEnv from "../envs/grab-env";
@@ -38,6 +38,11 @@ export type ComputerAddress =
           connection: "ssh";
           name: string;
           ssh: SshTarget;
+          /**
+           * Its headless browser (`SshBrowserStates`): runs get browser
+           * tools only while `ready`.
+           */
+          browser_state: SshBrowserState;
       }
     | {
           ready: false;
@@ -55,6 +60,7 @@ type ComputerRow = Pick<
     | "ssh_user"
     | "ssh_home"
     | "ssh_fingerprint"
+    | "ssh_browser_state"
 > &
     Pick<
         BUN_SQLITE_COBBLE_CONTAINERS,
@@ -71,7 +77,7 @@ export default async function grabComputerTarget({
     const row = (
         await BunSQLite.sql<ComputerRow>({
             sql: `SELECT co.name, co.kind, co.connection, co.ssh_host, co.ssh_port,
-                         co.ssh_user, co.ssh_home, co.ssh_fingerprint,
+                         co.ssh_user, co.ssh_home, co.ssh_fingerprint, co.ssh_browser_state,
                          c.id, c.docker_id, c.status, c.hostname, c.ip_address, c.port
                   FROM computers co
                   LEFT JOIN containers c ON c.id = co.container_id
@@ -98,6 +104,7 @@ export default async function grabComputerTarget({
                 home: row.ssh_home || null,
                 fingerprint: row.ssh_fingerprint || null,
             },
+            browser_state: row.ssh_browser_state || "none",
         };
     }
 

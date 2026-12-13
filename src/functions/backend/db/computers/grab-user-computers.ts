@@ -3,6 +3,7 @@ import parseJobJson from "@/src/bots-queue/parse-job-json";
 import type { ComputerWithStatus } from "@/src/types";
 import computerSetupInterrupted from "@/src/utils/computer-setup-interrupted";
 import computersSql from "@/src/utils/crew-access/computers-sql";
+import sshBrowserInterrupted from "@/src/utils/ssh-browser-interrupted";
 import grabCrewRole from "../access/grab-crew-role";
 
 type Params = {
@@ -40,7 +41,8 @@ export default async function grabUserComputers({
             })
         ).payload || [];
 
-    return rows.map(({ metadata, container_updated_at, ...computer }) => {
+    return rows.map(({ metadata, container_updated_at, ...row }) => {
+        let computer = row;
         /**
          * Left `creating` by a process that's gone: shown as failed, so it
          * can be set up again (`syncComputers` also starts it again).
@@ -50,6 +52,14 @@ export default async function grabUserComputers({
                 ...computer,
                 status: "failed",
                 error: "Setting it up was interrupted (the app restarted). Try again, or wait: it starts again by itself within a few minutes.",
+            };
+        }
+
+        if (sshBrowserInterrupted({ state: computer.ssh_browser_state, checked_at: computer.ssh_browser_checked_at })) {
+            computer = {
+                ...computer,
+                ssh_browser_state: "failed",
+                ssh_browser_log: "Setting the browser up was interrupted (the app restarted). Try again.",
             };
         }
 

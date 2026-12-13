@@ -17,6 +17,7 @@ import {
     ComputerKinds,
     ContainerPurposes,
     ContainerStatuses,
+    SshBrowserStates,
 } from "@/src/dict/computer-dict";
 import { Harnesses } from "@/src/dict/harness-dict";
 import { HarnessProviderKinds } from "@/src/dict/harness-provider-dict";
@@ -2980,6 +2981,28 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     fieldName: "ssh_fingerprint",
                     fieldDescription: `SHA256 hex of the host key, trust on first use`,
                     dataType: "TEXT",
+                },
+                {
+                    fieldName: "ssh_browser_state",
+                    fieldDescription: `An SSH computer's headless browser (SshBrowserStates): none until set up from its settings page; runs get browser tools only while ready`,
+                    dataType: "TEXT",
+                    options: SshBrowserStates.map((state) => state.value),
+                    defaultValue: "none",
+                },
+                {
+                    fieldName: "ssh_browser_log",
+                    fieldDescription: `The end of the browser install's output (AppData.SshBrowserLogChars), shown when it failed`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "ssh_browser_root_command",
+                    fieldDescription: `While ssh_browser_state is needs_root: the command a root user runs on the server to install the browser's system libraries`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "ssh_browser_checked_at",
+                    fieldDescription: `Unix ms of the last install or check of the browser`,
+                    dataType: "INTEGER",
                 },
             ],
             indexes: [

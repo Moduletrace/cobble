@@ -121,6 +121,38 @@ export const AppData = {
      */
     SshConnectTimeoutMs: 10_000,
     /**
+     * An SSH computer's optional headless browser (Settings > Computers >
+     * its page > Browser): Playwright MCP and Playwright's Chromium,
+     * installed under the SSH user's home (`SshBrowserDir`, relative to
+     * it) by `sshBrowserInstallScript`, started on demand by
+     * `ensureSshBrowser` on the server's loopback at `SshBrowserMcpPort`
+     * and reached through an SSH tunnel (`openSshTunnel`). The MCP version
+     * is the computer image's (`PLAYWRIGHT_MCP_VERSION` in
+     * `computer/Dockerfile`, pinned by a test), so both kinds of computer
+     * offer the same tools. Node is the server's own when it is at least
+     * `SshBrowserNodeMinMajor`, else `SshBrowserNodeVersion` is downloaded
+     * from nodejs.org into that folder.
+     */
+    SshBrowserDir: ".cobble/browser",
+    SshBrowserMcpVersion: "0.0.84",
+    SshBrowserMcpPort: 8931,
+    SshBrowserNodeVersion: "22.21.1",
+    SshBrowserNodeMinMajor: 20,
+    /**
+     * How long `ensureSshBrowser` waits for a browser it started to answer.
+     */
+    SshBrowserStartTimeoutMs: 20_000,
+    /**
+     * The longest an install over SSH may take (Node, npm, Chromium's
+     * download and its system libraries).
+     */
+    SshBrowserInstallTimeoutMs: 15 * 60_000,
+    /**
+     * The end of an install's output kept on the computer row
+     * (`ssh_browser_log`), shown when it failed.
+     */
+    SshBrowserLogChars: 12_000,
+    /**
      * Every computer the app creates runs this image (built from
      * `computer/`), unless the `COMPUTER_IMAGE` app setting names another,
      * named `<ComputerContainerPrefix>-<computer id>` on `DockerNetworkName`.
