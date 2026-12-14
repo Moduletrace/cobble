@@ -85,6 +85,7 @@ function wordRefs({
         .replace(/\[proposal:(\d+)\](?!\()/g, "proposal $1")
         .replace(/\[hook-proposal:(\d+)\](?!\()/g, "hook proposal $1")
         .replace(/\[infra-proposal:(\d+)\](?!\()/g, "proposal $1")
+        .replace(/\[coordinator-request:(\d+)\](?!\()/g, "(request to the coordinator $1)")
         .replace(/\[secret:(\d+)\](?!\()/g, "(secret $1, hidden)")
         .replace(/\[secret-request:(\d+)\](?!\()/g, "(secret request $1)")
         .replace(/\[question:(\d+)\](?!\()/g, "(questions $1)")

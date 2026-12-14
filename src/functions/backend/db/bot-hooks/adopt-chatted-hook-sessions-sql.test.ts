@@ -13,7 +13,7 @@ beforeAll(() => {
     db.run(`CREATE TABLE bot_hooks (id INTEGER PRIMARY KEY, silent INTEGER)`);
     db.run(`CREATE TABLE bot_sessions (id INTEGER PRIMARY KEY, hook_id INTEGER, status TEXT, updated_at INTEGER)`);
     db.run(
-        `CREATE TABLE bot_messages (id INTEGER PRIMARY KEY, session_id INTEGER, author TEXT, from_ask_id INTEGER, from_install_request_id INTEGER)`,
+        `CREATE TABLE bot_messages (id INTEGER PRIMARY KEY, session_id INTEGER, author TEXT, from_ask_id INTEGER, from_install_request_id INTEGER, from_coordinator_request_id INTEGER)`,
     );
     db.run(`INSERT INTO bot_hooks VALUES (1, 1), (2, 0)`);
     db.run(`INSERT INTO bot_sessions VALUES
@@ -26,14 +26,14 @@ beforeAll(() => {
         (16, NULL, 'active', 0),
         (17, 1, 'closed', 0)`);
     db.run(`INSERT INTO bot_messages VALUES
-        (100, 11, 'user', NULL, NULL),
-        (101, 12, 'bot', NULL, NULL),
-        (102, 13, 'user', 4, NULL),
-        (103, 14, 'user', NULL, 2),
-        (104, 15, 'user', NULL, NULL),
-        (105, 16, 'user', NULL, NULL),
-        (106, 17, 'user', NULL, NULL),
-        (107, 17, 'bot', NULL, NULL)`);
+        (100, 11, 'user', NULL, NULL, NULL),
+        (101, 12, 'bot', NULL, NULL, NULL),
+        (102, 13, 'user', 4, NULL, NULL),
+        (103, 14, 'user', NULL, 2, NULL),
+        (104, 15, 'user', NULL, NULL, NULL),
+        (105, 16, 'user', NULL, NULL, NULL),
+        (106, 17, 'user', NULL, NULL, NULL),
+        (107, 17, 'bot', NULL, NULL, NULL)`);
 });
 
 function adopt() {

@@ -1,3 +1,4 @@
+import grabCoordinatorRequest from "@/src/functions/backend/db/coordinator-requests/grab-coordinator-request";
 import hasOpenWork from "@/src/functions/backend/db/bots-queue/has-open-work";
 import grabBotFile from "@/src/functions/backend/db/bot-files/grab-bot-file";
 import grabBotFileScope from "@/src/functions/backend/db/bot-files/grab-bot-file-scope";
@@ -121,6 +122,14 @@ export default async function reviewBotReply({ text, tool_uses, bot_id, user_id,
         if (!row) missing_infra_proposal_ids.push(proposal_id);
     }
 
+    const missing_coordinator_request_ids: number[] = [];
+
+    for (const request_id of replyRefIds({ text, kind: "coordinator-request" })) {
+        const row = await grabCoordinatorRequest({ request_id, user_id }).catch(() => null);
+
+        if (!row) missing_coordinator_request_ids.push(request_id);
+    }
+
     /**
      * The cards the app adds under the message itself: any ref of theirs in
      * the answer was written by the model, since the app's own refs are
@@ -141,6 +150,7 @@ export default async function reviewBotReply({ text, tool_uses, bot_id, user_id,
         missing_proposal_ids,
         missing_hook_proposal_ids,
         missing_infra_proposal_ids,
+        missing_coordinator_request_ids,
         written_card_refs,
         has_open_work: await hasOpenWork({ bot_id, session_id, exclude_job_id: job_id }),
         status,

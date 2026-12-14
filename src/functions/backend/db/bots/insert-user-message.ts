@@ -37,6 +37,11 @@ type Params = {
      */
     from_install_request_id?: number;
     /**
+     * Brings how a worker's request to the coordinator ended back to it,
+     * stored and shown like a crew request's outcome.
+     */
+    from_coordinator_request_id?: number;
+    /**
      * The composer's own id for the send, so the same message sent twice
      * (a lost answer, a retry) is recognised rather than stored again.
      */
@@ -64,6 +69,7 @@ export default async function insertUserMessage({
     media = [],
     from_ask_id,
     from_install_request_id,
+    from_coordinator_request_id,
     client_id,
     plan_mode,
 }: Params): Promise<BotMessageWithAttachments> {
@@ -76,7 +82,7 @@ export default async function insertUserMessage({
      * install request's answer ride the user's side of a conversation but
      * are not the user writing, so they leave the thread where it is.
      */
-    if (!from_ask_id && !from_install_request_id) {
+    if (!from_ask_id && !from_install_request_id && !from_coordinator_request_id) {
         await adoptHookSession({ session_id });
     }
 
@@ -96,6 +102,7 @@ export default async function insertUserMessage({
                 reply_to_message_id: reply_to?.id || undefined,
                 from_ask_id,
                 from_install_request_id,
+                from_coordinator_request_id,
                 client_id,
                 plan_mode: plan_mode ? 1 : 0,
             },
@@ -131,6 +138,7 @@ export default async function insertUserMessage({
         reply_to_message_id: reply_to?.id || undefined,
         from_ask_id,
         from_install_request_id,
+        from_coordinator_request_id,
         client_id,
         created_at: now,
         updated_at: now,

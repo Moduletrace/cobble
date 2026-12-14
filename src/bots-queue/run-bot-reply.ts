@@ -1,3 +1,4 @@
+import grabOpenCoordinatorRequests from "@/src/functions/backend/db/coordinator-requests/grab-open-coordinator-requests";
 import type { BUN_SQLITE_COBBLE_BOTS } from "@/db/types/db";
 import { grabSkillBodyShownChars } from "@/src/functions/backend/db/app-settings/grab-skill-limits";
 import { AppData } from "@/src/data/app-data";
@@ -5,6 +6,7 @@ import {
     ActionCheckNote,
     RequestScopeNote,
     QuestionsNote,
+    CoordinatorRequestNote,
     AskRulesNote,
     passedOnRequestNote,
     SecretsNote,
@@ -591,6 +593,12 @@ export default async function runBotReply({
     const open_runs = attended ? await grabOpenSessionRuns({ bot_id: bot.id, session_id }) : [];
 
     /**
+     * Workers' requests the super admin approved into this conversation and
+     * the coordinator still owes an answer.
+     */
+    const coordinator_requests = powers.is_coordinator && session_id ? await grabOpenCoordinatorRequests({ session_id }) : [];
+
+    /**
      * What the run may spend: a reply handed a tracker task says when it
      * used them all (`exhausted`).
      */
@@ -815,6 +823,7 @@ export default async function runBotReply({
                           run_kind: browser_run_kind,
                       }),
                 crew_note,
+                coordinator_requests.length ? CoordinatorRequestNote({ requests: coordinator_requests.map((request) => ({ id: Number(request.id), title: request.title || "" })) }) : "",
                 openRunsNote({ runs: open_runs }),
                 powers.is_coordinator || !attended ? "" : AskRulesNote,
                 asked ? passedOnRequestNote : "",

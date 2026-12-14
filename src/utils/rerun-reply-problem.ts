@@ -7,7 +7,7 @@ type Params = {
      */
     message?: Pick<
         BUN_SQLITE_COBBLE_BOT_MESSAGES,
-        "id" | "author" | "from_ask_id" | "from_install_request_id"
+        "id" | "author" | "from_ask_id" | "from_install_request_id" | "from_coordinator_request_id"
     > | null;
     /**
      * The session's newest message from the bot itself, if any (`null` when

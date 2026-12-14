@@ -316,6 +316,20 @@ export const AppData = {
     InstallRequestReasonMaxChars: 1000,
     InstallRequestAnswerMaxChars: 2000,
     /**
+     * A worker's request to the coordinator (`request_coordinator`): its
+     * title, what it asks, why, and the coordinator's answer at most this
+     * long; how many one bot may have open (on a card or with the
+     * coordinator) at once; and how long its card can be approved. Longer
+     * than a proposal's: only the super admin decides it, and they may not
+     * be around that day.
+     */
+    CoordinatorRequestTitleMaxChars: 120,
+    CoordinatorRequestMaxChars: 4000,
+    CoordinatorRequestReasonMaxChars: 1000,
+    CoordinatorRequestAnswerMaxChars: 2000,
+    CoordinatorRequestMaxOpenPerBot: 3,
+    CoordinatorRequestTtlMs: 7 * 24 * 60 * 60 * 1000,
+    /**
      * Resources a new computer's container gets, saved on the computer
      * (`cpus`, `memory_mb`) when it is created.
      */

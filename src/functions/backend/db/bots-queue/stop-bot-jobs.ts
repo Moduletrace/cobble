@@ -17,6 +17,7 @@ import grabAsk from "../asks/grab-ask";
 import grabOpenAskBySession from "../asks/grab-open-ask-by-session";
 import isUnattendedHookSession from "../bot-hooks/is-unattended-hook-session";
 import settleInstallRequest from "../install-requests/settle-install-request";
+import settleCoordinatorRequests from "../coordinator-requests/settle-coordinator-requests";
 import pauseFailedPlanStep from "../bot-plans/pause-failed-plan-step";
 import pushBotPlan from "@/src/bots-queue/push-bot-plan";
 import attachJobTracesToMessage from "./attach-job-traces-to-message";
@@ -143,6 +144,7 @@ export default async function stopBotJobs({ bot_id, user_id }: Params): Promise<
          * asked is told.
          */
         await settleInstallRequest({ job: stopped, text: BotJobStoppedError, failed: true });
+        await settleCoordinatorRequests({ job: stopped, text: BotJobStoppedError, failed: true });
 
         /**
          * Recorded as the job's last step, so the working row says why it

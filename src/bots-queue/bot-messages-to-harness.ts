@@ -23,6 +23,7 @@ type Params = {
         | "reactions"
         | "from_ask_id"
         | "from_install_request_id"
+        | "from_coordinator_request_id"
         | "failed_job_id"
     >[];
     /**

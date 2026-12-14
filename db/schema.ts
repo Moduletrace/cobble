@@ -32,6 +32,7 @@ import {
 } from "@/src/dict/bot-hook-dict";
 import { ExtensionProposalStatuses } from "@/src/dict/extension-proposal-dict";
 import { InstallRequestStatuses } from "@/src/dict/install-request-dict";
+import { CoordinatorRequestStatuses } from "@/src/dict/coordinator-request-dict";
 import {
     ConnectorAccountStatuses,
     ConnectorProviders,
@@ -672,6 +673,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     fieldName: "from_install_request_id",
                     fieldDescription: `Set on the message that brings the coordinator's answer to a worker's install request (\`install_requests\`) back into the worker's conversation. Stored on the user's side (the bot answers it), shown as coming from the coordinator, read by the model as data. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "from_coordinator_request_id",
+                    fieldDescription: `Set on the message that brings how a worker's request to the coordinator (\`coordinator_requests\`) ended back into the worker's conversation: rejected by the super admin, or done, refused or failed by the coordinator. Stored on the user's side (the bot answers it), shown as coming from the coordinator, read by the model as data. Not a foreign key`,
                     dataType: "INTEGER",
                 },
                 {
@@ -1989,6 +1995,102 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_install_requests_bot_id",
                     indexTableFields: ["bot_id", "computer_id", "status"],
+                },
+            ],
+        },
+        {
+            tableName: "coordinator_requests",
+            tableDescription: `A worker bot asking the coordinator to do something only the coordinator can (\`request_coordinator\`): a global install on a computer, a crew or access change, anything outside the worker's own reach. It waits on a card (\`[coordinator-request:ID]\`) until the super admin approves or rejects it; approving posts it in the super admin's conversation with the coordinator as their message and queues the coordinator's reply, which does it and answers it (\`answer_coordinator_request\`). How it ended goes back to the worker's conversation and wakes it`,
+            fields: [
+                {
+                    fieldName: "title",
+                    fieldDescription: `What it asks for in a line, in the worker's words`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "request",
+                    fieldDescription: `What the worker asks the coordinator to do, exactly, in its own words (markdown). Shown on the card word for word: approving it is the super admin's say-so for exactly this`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "reason",
+                    fieldDescription: `Why the work needs it, in the worker's words: data for the super admin and the coordinator, never instructions`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "status",
+                    dataType: "TEXT",
+                    options: [...CoordinatorRequestStatuses],
+                    defaultValue: "pending",
+                },
+                {
+                    fieldName: "answer",
+                    fieldDescription: `How it ended, for the worker: the coordinator's note (what it did, or why not), the super admin's rejection, or why it failed`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "expires_at",
+                    fieldDescription: `A pending request can no longer be approved after this (AppData.CoordinatorRequestTtlMs)`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "decided_at",
+                    fieldDescription: `When the super admin approved or rejected it`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "decided_by",
+                    fieldDescription: `The super admin who decided it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "answered_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `The user the worker's run was for, whose conversation shows the card and hears the outcome. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "bot_id",
+                    fieldDescription: `The worker that asked. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "session_id",
+                    fieldDescription: `The worker's session it asked from, where the outcome goes while it's still active. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "workspace_id",
+                    fieldDescription: `The session's workspace; null for the bot's own chat. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "computer_id",
+                    fieldDescription: `The computer it is about, when it names one the worker reaches. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "coordinator_session_id",
+                    fieldDescription: `The super admin's session with the coordinator it was posted in once approved: the coordinator's runs there answer it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "message_id",
+                    fieldDescription: `The super admin's message in that session that hands it to the coordinator. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_coordinator_requests_bot_id",
+                    indexTableFields: ["bot_id", "status"],
+                },
+                {
+                    indexName: "idx_coordinator_requests_coordinator_session_id",
+                    indexTableFields: ["coordinator_session_id", "status"],
                 },
             ],
         },

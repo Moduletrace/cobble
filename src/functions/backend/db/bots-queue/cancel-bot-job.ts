@@ -5,6 +5,7 @@ import AppError from "@/src/utils/app-error";
 import { abortRunningJob } from "@/src/bots-queue/job-abort-registry";
 import recordHookCallResponse from "../bot-hooks/record-hook-call-response";
 import settleInstallRequest from "../install-requests/settle-install-request";
+import settleCoordinatorRequests from "../coordinator-requests/settle-coordinator-requests";
 import pauseFailedPlanStep from "../bot-plans/pause-failed-plan-step";
 import pushBotPlan from "@/src/bots-queue/push-bot-plan";
 import botFaceAfterJob from "./bot-face-after-job";
@@ -60,6 +61,7 @@ export default async function cancelBotJob({ user_id, job_id }: Params) {
     await recordHookCallResponse({ job, status: "failed", response: BotJobCancelledError, now });
 
     await settleInstallRequest({ job, text: BotJobCancelledError, failed: true });
+    await settleCoordinatorRequests({ job, text: BotJobCancelledError, failed: true });
 
     /**
      * Its plan pauses with it, the way a stopped or failed run's does: no

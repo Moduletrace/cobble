@@ -13,7 +13,7 @@ type Params = {
 
 /**
  * A run of the bot's in this session, a job it handed over from here, or
- * a request it asked from here, still open: its result is still to come. A
+ * a request it asked from here (of the crew or of the coordinator), still open: its result is still to come. A
  * plan step is an ordinary reply job carrying `params.plan_id`, so it
  * counts too - an honest "step 2 is running" line is not a false claim
  * while that step works (L5). Shared by the reply review gate and the crew
@@ -29,5 +29,17 @@ export default async function hasOpenWork({ bot_id, session_id, exclude_job_id }
         values: [Number(bot_id), Number(session_id)],
     });
 
-    return Boolean(asks.payload?.[0]);
+    if (asks.payload?.[0]) return true;
+
+    /**
+     * A request it made of the coordinator from here, still on its card or
+     * with the coordinator: how it ends comes back to this conversation.
+     */
+    const requests = await BunSQLite.sql<{ id: number }>({
+        sql: `SELECT id FROM coordinator_requests
+            WHERE bot_id = ? AND session_id = ? AND (status = 'approved' OR (status = 'pending' AND expires_at > ?)) LIMIT 1`,
+        values: [Number(bot_id), Number(session_id), Date.now()],
+    });
+
+    return Boolean(requests.payload?.[0]);
 }

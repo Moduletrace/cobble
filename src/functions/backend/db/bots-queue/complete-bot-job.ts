@@ -20,6 +20,7 @@ import grabSessionAskId from "../bot-sessions/grab-session-ask-id";
 import onAskJobEnded from "../asks/on-ask-job-ended";
 import isUnattendedHookSession from "../bot-hooks/is-unattended-hook-session";
 import settleInstallRequest from "../install-requests/settle-install-request";
+import settleCoordinatorRequests from "../coordinator-requests/settle-coordinator-requests";
 import jobTrackerTaskId from "./job-tracker-task-id";
 import jobPlanMode from "./job-plan-mode";
 
@@ -241,6 +242,7 @@ export default async function completeBotJob({
             });
 
             await settleInstallRequest({ job, text: BotJobStoppedError, failed: true });
+            await settleCoordinatorRequests({ job, text: BotJobStoppedError, failed: true });
         } else {
             await noteTrackerTask({ job, exhausted });
 
@@ -258,6 +260,7 @@ export default async function completeBotJob({
             await onAskJobEnded({ job, text: silent ? "" : result, tool_uses: tool_log });
 
             await settleInstallRequest({ job, text: result });
+            await settleCoordinatorRequests({ job, text: result });
         }
     } catch (error) {
         await logError({

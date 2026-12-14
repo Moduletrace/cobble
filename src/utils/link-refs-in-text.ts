@@ -9,6 +9,7 @@ import {
     BotRefHrefPrefix,
     ComputerRefHrefPrefix,
     ConnectRefHrefPrefix,
+    CoordinatorRequestRefHrefPrefix,
     FileRefHrefPrefix,
     MediaRefHrefPrefix,
     FolderRefHrefPrefix,
@@ -66,6 +67,10 @@ export default function linkRefsInText({ text }: { text: string }) {
         .replace(
             /\[infra-proposal:(\d+)\](?!\()/g,
             (_, id: string) => `[proposal ${id}](${InfraProposalRefHrefPrefix}${id})`,
+        )
+        .replace(
+            /\[coordinator-request:(\d+)\](?!\()/g,
+            (_, id: string) => `[request ${id}](${CoordinatorRequestRefHrefPrefix}${id})`,
         )
         .replace(/\[secret:(\d+)\](?!\()/g, (_, id: string) => `[secret ${id}](${SecretRefHrefPrefix}${id})`)
         .replace(

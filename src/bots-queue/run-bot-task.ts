@@ -17,6 +17,7 @@ import {
     ScheduledRunNote,
     HookRunNote,
     InstallRequestNote,
+    CoordinatorRequestNote,
     TasksNote,
     TaskRunNote,
     AskRulesNote,
@@ -84,6 +85,10 @@ import answerRequesterTool from "@/src/harness/tools/bot/answer-requester-tool";
 import grabEndedAskBySession from "@/src/functions/backend/db/asks/grab-ended-ask-by-session";
 import answerInstallRequestTool from "@/src/harness/tools/bot/answer-install-request-tool";
 import requestInstallTool from "@/src/harness/tools/computer/request-install-tool";
+import requestCoordinatorTool from "@/src/harness/tools/bot/request-coordinator-tool";
+import answerCoordinatorRequestTool from "@/src/harness/tools/bot/answer-coordinator-request-tool";
+import grabOpenCoordinatorRequests from "@/src/functions/backend/db/coordinator-requests/grab-open-coordinator-requests";
+import grabCrewRole from "@/src/functions/backend/db/access/grab-crew-role";
 import worktreeSummary from "@/src/harness/tools/computer/worktree-summary";
 import composeBrowsersNote from "./compose-browsers-note";
 import computerRef from "@/src/utils/computer-ref";
@@ -342,6 +347,17 @@ export default async function runBotTask({
          */
         const install_request_id = powers.is_coordinator ? Number(params.install_request_id) || 0 : 0;
         /**
+         * Workers' requests the super admin approved into this session: a
+         * coordinator run there (one its reply queued for the work on a
+         * computer) answers them.
+         */
+        const coordinator_requests = powers.is_coordinator && session_id ? await grabOpenCoordinatorRequests({ session_id }) : [];
+        /**
+         * Only the super admin's own runs ask the coordinator: they are the
+         * one who approves, on the card in their conversation.
+         */
+        const can_request_coordinator = !powers.is_coordinator && can_ask && Boolean(session_id) && (await grabCrewRole({ user_id })) == "super_admin";
+        /**
          * The request this run's session answered, once it has ended (and
          * this run isn't part of one): so a task the user asked for here
          * can send its finished answer back to the bot that asked, instead
@@ -544,6 +560,25 @@ export default async function runBotTask({
                   ]
                 : []),
             ...(install_request_id && job.id ? [answerInstallRequestTool({ request_id: install_request_id, job_id: job.id })] : []),
+            /**
+             * What only the coordinator can do, a worker asks for on a card
+             * the super admin approves, from a task they follow.
+             */
+            ...(can_request_coordinator && session_id
+                ? [
+                      requestCoordinatorTool({
+                          user_id,
+                          bot_id: bot.id,
+                          session_id,
+                          workspace_id,
+                          computers,
+                          onPropose: ({ ref }) => take_overs.push(ref),
+                      }),
+                  ]
+                : []),
+            ...(coordinator_requests.length && session_id
+                ? [answerCoordinatorRequestTool({ session_id, requests: coordinator_requests })]
+                : []),
             ...(computer?.tools || []),
             ...(job.computer_id
                 ? [
@@ -726,6 +761,9 @@ export default async function runBotTask({
             scheduled ? ScheduledRunNote : "",
             hooked ? HookRunNote : "",
             install_request_id ? InstallRequestNote : "",
+            coordinator_requests.length
+                ? CoordinatorRequestNote({ requests: coordinator_requests.map((request) => ({ id: Number(request.id), title: request.title || "" })) })
+                : "",
             Number(params.ask_id) ? AskTaskRunNote : "",
             botFilesNote({ bot_id: bot.id }),
             /**

@@ -7,6 +7,7 @@ import {
     MediaRefHrefPrefix,
     HookProposalRefHrefPrefix,
     InfraProposalRefHrefPrefix,
+    CoordinatorRequestRefHrefPrefix,
     ProposalRefHrefPrefix,
     SecretRefHrefPrefix,
     SecretRequestRefHrefPrefix,
@@ -34,6 +35,7 @@ import FolderRefChip from "../(partials)/folder-ref-chip";
 import GraphicRefCard from "../(partials)/graphic-ref-card";
 import HookProposalRefCard from "../(partials)/hook-proposal-ref-card";
 import InfraProposalRefCard from "../(partials)/infra-proposal-ref-card";
+import CoordinatorRequestRefCard from "../(partials)/coordinator-request-ref-card";
 import ProposalRefCard from "../(partials)/proposal-ref-card";
 import SecretRefChip from "../(partials)/secret-ref-chip";
 import SecretRequestRefCard from "../(partials)/secret-request-ref-card";
@@ -115,6 +117,12 @@ export default function refChipForHref({ href }: { href?: string }): ReactNode |
         const proposal_id = Number(href.slice(InfraProposalRefHrefPrefix.length));
 
         if (proposal_id) return <InfraProposalRefCard proposal_id={proposal_id} />;
+    }
+
+    if (href?.startsWith(CoordinatorRequestRefHrefPrefix)) {
+        const request_id = Number(href.slice(CoordinatorRequestRefHrefPrefix.length));
+
+        if (request_id) return <CoordinatorRequestRefCard request_id={request_id} />;
     }
 
     if (href?.startsWith(SecretRefHrefPrefix)) {

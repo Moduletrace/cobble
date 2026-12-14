@@ -8,7 +8,7 @@ import isCrewMessage from "@/src/utils/is-crew-message";
  */
 export type ComposerHistoryMessage = Pick<
     BotMessageWithAttachments,
-    "author" | "text" | "from_ask_id" | "from_install_request_id"
+    "author" | "text" | "from_ask_id" | "from_install_request_id" | "from_coordinator_request_id"
 >;
 
 /**

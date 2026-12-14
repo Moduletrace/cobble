@@ -23,7 +23,7 @@ export default function unansweredMessageSql({ session_id, job_id }: Params): Sq
     return {
         sql: `EXISTS (SELECT 1 FROM bot_messages m JOIN bots_queue q ON q.id = ?
             WHERE m.session_id = ? AND m.author = 'user'
-                AND m.from_ask_id IS NULL AND m.from_install_request_id IS NULL
+                AND m.from_ask_id IS NULL AND m.from_install_request_id IS NULL AND m.from_coordinator_request_id IS NULL
                 AND (m.id > q.message_id OR (q.message_id IS NULL AND m.created_at > q.created_at)))`,
         values: [Number(job_id), Number(session_id)],
     };

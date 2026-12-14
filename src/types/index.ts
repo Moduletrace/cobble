@@ -60,6 +60,7 @@ import type {
 import type { ExtensionProposalKind, ExtensionProposalStatus } from "../dict/extension-proposal-dict";
 import type { HookProposalAction } from "../dict/bot-hook-dict";
 import type { InfraProposalAction, InfraProposalKind } from "../dict/infra-proposal-dict";
+import type { CoordinatorRequestStatus } from "../dict/coordinator-request-dict";
 import type { ServiceHealthCheck, ServiceRestartPolicy, ServiceStatus } from "../dict/service-dict";
 import type { CustomContainerRestartPolicy, CustomContainerSource, CustomContainerStatus } from "../dict/custom-container-dict";
 import type { CustomContainerEnvRef, CustomContainerVolume } from "../schemas/custom-container-schema";
@@ -4059,6 +4060,39 @@ export type CustomContainerView = {
     started_at: number | null;
     checked_at: number | null;
     last_error: string | null;
+};
+
+/**
+ * A worker's request to the coordinator (`coordinator_requests`), as its
+ * card shows it to the user it was made for and to the super admin, who
+ * alone decides it.
+ */
+export type CoordinatorRequestView = {
+    id: number;
+    title: string;
+    request: string;
+    reason: string;
+    status: CoordinatorRequestStatus;
+    expired: boolean;
+    expires_at: number;
+    /**
+     * How it ended: the coordinator's note, the rejection, or why it failed.
+     */
+    answer: string;
+    bot_id: number;
+    bot_name: string;
+    /**
+     * Whom the worker was working for, where, and on which computer, read
+     * by the app: the card's facts beside the bot's own words.
+     */
+    user_name: string;
+    workspace_name: string | null;
+    computer_name: string | null;
+    /**
+     * Only the super admin approves or rejects one.
+     */
+    can_decide: boolean;
+    created_at: number;
 };
 
 /**

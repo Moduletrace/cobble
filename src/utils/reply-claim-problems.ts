@@ -52,6 +52,7 @@ type Params = {
     missing_proposal_ids?: number[];
     missing_hook_proposal_ids?: number[];
     missing_infra_proposal_ids?: number[];
+    missing_coordinator_request_ids?: number[];
     /**
      * A run of the bot's, a job it handed over or a room it asked, still
      * open from this conversation: its result is still to come.
@@ -78,7 +79,7 @@ type Params = {
  * `ask_crew` outlived the rename to `ask_bot` here, so a reply that really
  * had asked the crew was still faulted for saying it was working.
  */
-export const WorkStartingTools = ["start_task", "delegate_task", "ask_bot"];
+export const WorkStartingTools = ["start_task", "delegate_task", "ask_bot", "request_coordinator"];
 
 /**
  * The cards the app puts under a message itself: the tool that makes each
@@ -118,6 +119,7 @@ export default function replyClaimProblems({
     missing_proposal_ids = [],
     missing_hook_proposal_ids = [],
     missing_infra_proposal_ids = [],
+    missing_coordinator_request_ids = [],
     has_open_work,
     status,
     plan_mode,
@@ -159,15 +161,16 @@ export default function replyClaimProblems({
      * The card only exists once the tool that proposes returned it, so a
      * ref written beside the answer describes one nobody got.
      */
-    if (missing_proposal_ids.length || missing_hook_proposal_ids.length || missing_infra_proposal_ids.length) {
+    if (missing_proposal_ids.length || missing_hook_proposal_ids.length || missing_infra_proposal_ids.length || missing_coordinator_request_ids.length) {
         const refs = [
             ...missing_proposal_ids.map((id) => `[proposal:${id}]`),
             ...missing_hook_proposal_ids.map((id) => `[hook-proposal:${id}]`),
             ...missing_infra_proposal_ids.map((id) => `[infra-proposal:${id}]`),
+            ...missing_coordinator_request_ids.map((id) => `[coordinator-request:${id}]`),
         ];
 
         problems.push(
-            `It names ${refs.join(", ")}, and no such proposal was ever made to the user. A proposal exists only once the tool that proposes one returned its ref (propose_skill, propose_browser, propose_hook, propose_service and the like); the app puts that ref under your message itself, so never write one or guess the next number. Call the tool again if the proposal should be made now.`,
+            `It names ${refs.join(", ")}, and no such proposal was ever made to the user. A proposal exists only once the tool that proposes one returned its ref (propose_skill, propose_browser, propose_hook, propose_service, request_coordinator and the like); the app puts that ref under your message itself, so never write one or guess the next number. Call the tool again if the proposal should be made now.`,
         );
     }
 

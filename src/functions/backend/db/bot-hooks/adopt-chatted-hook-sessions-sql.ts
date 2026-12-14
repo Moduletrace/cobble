@@ -22,6 +22,7 @@ export default function adoptChattedHookSessionsSql({ now }: Params) {
                             AND m.author = 'user'
                             AND m.from_ask_id IS NULL
                             AND m.from_install_request_id IS NULL
+                            AND m.from_coordinator_request_id IS NULL
                     )
                 )
             RETURNING id`,

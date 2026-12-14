@@ -14,7 +14,7 @@ export default async function grabUserMessageTexts({ session_id }: Params): Prom
     const res = await BunSQLite.sql<Pick<BUN_SQLITE_COBBLE_BOT_MESSAGES, "text">>({
         sql: `SELECT text FROM bot_messages
             WHERE session_id = ? AND author = 'user'
-                AND from_ask_id IS NULL AND from_install_request_id IS NULL
+                AND from_ask_id IS NULL AND from_install_request_id IS NULL AND from_coordinator_request_id IS NULL
             ORDER BY id ASC`,
         values: [session_id],
     });

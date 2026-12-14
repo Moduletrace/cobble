@@ -48,6 +48,8 @@ export const ToolGroups: Record<string, readonly string[]> = {
         "list_asks",
         "update_requester",
         "answer_install_request",
+        "request_coordinator",
+        "answer_coordinator_request",
     ],
     extensions: [
         "list_extensions",

@@ -13,20 +13,20 @@ const db = new Database(":memory:");
 
 db.run(
     `CREATE TABLE bot_messages (id INTEGER PRIMARY KEY, session_id INTEGER, author TEXT,
-        from_ask_id INTEGER, from_install_request_id INTEGER, created_at INTEGER)`,
+        from_ask_id INTEGER, from_install_request_id INTEGER, from_coordinator_request_id INTEGER, created_at INTEGER)`,
 );
 db.run(`CREATE TABLE bots_queue (id INTEGER PRIMARY KEY, message_id INTEGER, created_at INTEGER)`);
 
 db.run(`INSERT INTO bots_queue VALUES (10, 100, 1000), (11, NULL, 2000)`);
 
 db.run(`INSERT INTO bot_messages VALUES
-    (100, 5, 'user', NULL, NULL, 900),
-    (101, 5, 'user', NULL, NULL, 1100),
-    (102, 5, 'user', 3, NULL, 1200),
-    (103, 5, 'user', NULL, 4, 1300),
-    (104, 5, 'bot', NULL, NULL, 1400),
-    (200, 6, 'user', NULL, NULL, 2100),
-    (201, 6, 'bot', NULL, NULL, 2200)`);
+    (100, 5, 'user', NULL, NULL, NULL, 900),
+    (101, 5, 'user', NULL, NULL, NULL, 1100),
+    (102, 5, 'user', 3, NULL, NULL, 1200),
+    (103, 5, 'user', NULL, 4, NULL, 1300),
+    (104, 5, 'bot', NULL, NULL, NULL, 1400),
+    (200, 6, 'user', NULL, NULL, NULL, 2100),
+    (201, 6, 'bot', NULL, NULL, NULL, 2200)`);
 
 function unanswered({ session_id, job_id }: { session_id: number; job_id: number }) {
     const condition = unansweredMessageSql({ session_id, job_id });
@@ -51,9 +51,9 @@ describe("unansweredMessageSql", () => {
         expect(unanswered({ session_id: 5, job_id: 10 })).toBe(false);
 
         db.run(`INSERT INTO bot_messages VALUES
-            (101, 5, 'user', NULL, NULL, 1100),
-            (102, 5, 'user', 3, NULL, 1200),
-            (103, 5, 'user', NULL, 4, 1300)`);
+            (101, 5, 'user', NULL, NULL, NULL, 1100),
+            (102, 5, 'user', 3, NULL, NULL, 1200),
+            (103, 5, 'user', NULL, 4, NULL, 1300)`);
     });
 
     test("a crew message is never the user's words", () => {
@@ -61,7 +61,15 @@ describe("unansweredMessageSql", () => {
 
         expect(unanswered({ session_id: 5, job_id: 10 })).toBe(false);
 
-        db.run(`INSERT INTO bot_messages VALUES (101, 5, 'user', NULL, NULL, 1100)`);
+        /**
+         * How a request to the coordinator ended is a crew message too.
+         */
+        db.run(`INSERT INTO bot_messages VALUES (105, 5, 'user', NULL, NULL, 7, 1350)`);
+
+        expect(unanswered({ session_id: 5, job_id: 10 })).toBe(false);
+
+        db.run(`DELETE FROM bot_messages WHERE id = 105`);
+        db.run(`INSERT INTO bot_messages VALUES (101, 5, 'user', NULL, NULL, NULL, 1100)`);
     });
 
     test("a step queued with no message counts what the user wrote after it", () => {
@@ -71,7 +79,7 @@ describe("unansweredMessageSql", () => {
 
         expect(unanswered({ session_id: 6, job_id: 11 })).toBe(false);
 
-        db.run(`INSERT INTO bot_messages VALUES (200, 6, 'user', NULL, NULL, 2100)`);
+        db.run(`INSERT INTO bot_messages VALUES (200, 6, 'user', NULL, NULL, NULL, 2100)`);
     });
 
     test("a job queued after the session's messages counts none of them", () => {

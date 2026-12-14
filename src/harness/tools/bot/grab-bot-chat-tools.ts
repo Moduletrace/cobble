@@ -30,6 +30,10 @@ import askableBots from "@/src/functions/backend/db/asks/askable-bots";
 import handOverTaskTool from "./hand-over-task-tool";
 import setWorkspaceInstructionsTool from "./set-workspace-instructions-tool";
 import sendReplyTool from "./send-reply-tool";
+import requestCoordinatorTool from "./request-coordinator-tool";
+import answerCoordinatorRequestTool from "./answer-coordinator-request-tool";
+import grabOpenCoordinatorRequests from "@/src/functions/backend/db/coordinator-requests/grab-open-coordinator-requests";
+import grabCrewRole from "@/src/functions/backend/db/access/grab-crew-role";
 import computerRunDirs from "@/src/utils/computer-work-dirs";
 import type { BotRunPowers } from "@/src/functions/backend/db/bot-types/grab-bot-run-powers";
 import grabWorkspaceAdminTools, { type WorkspaceAdminTools } from "./grab-workspace-admin-tools";
@@ -224,6 +228,15 @@ export default async function grabBotChatTools({
     ];
 
     if (!powers.is_coordinator) {
+        /**
+         * What only the coordinator can do, a worker asks for on a card
+         * the super admin approves: only in the super admin's own
+         * conversations, where they follow it and the card goes up.
+         */
+        if (session_id && attended && onPropose && (await grabCrewRole({ user_id })) == "super_admin") {
+            tools.push(requestCoordinatorTool({ user_id, bot_id, session_id, workspace_id, computers, onPropose }));
+        }
+
         if (workspace_id && powers.is_workspace_admin) {
             const admin = await grabWorkspaceAdminTools({ bot, user_id, workspace_id, powers, session_id, scopes, onTask });
 
@@ -264,6 +277,14 @@ export default async function grabBotChatTools({
      * super admin again when it runs.
      */
     tools.push(...(await grabCoordinatorExtensionTools({ user_id, bot_id, session_id, workspace_id, onPropose })));
+
+    /**
+     * Workers' requests the super admin approved into this conversation,
+     * still owed an answer.
+     */
+    const approved = session_id ? await grabOpenCoordinatorRequests({ session_id }) : [];
+
+    if (approved.length) tools.push(answerCoordinatorRequestTool({ session_id, requests: approved }));
 
     /**
      * Knowledgebases are the coordinator's too: it lists them wherever it

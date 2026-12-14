@@ -67,6 +67,13 @@ export const HookProposalRefHrefPrefix = "#hook-proposal-";
 export const InfraProposalRefHrefPrefix = "#infra-proposal-";
 
 /**
+ * The link target a worker's request to the coordinator
+ * (`coordinatorRequestRef`) becomes, e.g. `#coordinator-request-4`: the
+ * card the super admin approves it from.
+ */
+export const CoordinatorRequestRefHrefPrefix = "#coordinator-request-";
+
+/**
  * The link target a secret ref (`secretRef`) becomes, e.g. `#secret-ref-12`.
  * The chat renders it as a masked chip with Reveal and Copy.
  */
@@ -89,7 +96,7 @@ export const ConnectRefHrefPrefix = "#connect-";
  * The kinds of ref a message can carry, as written before the colon.
  */
 const RefKinds =
-    "computer|take-over|bot|workspace|media|proposal|hook-proposal|infra-proposal|secret|secret-request|question|suggestion|plan|graphic|room|task|setting|file|folder|connect";
+    "computer|take-over|bot|workspace|media|proposal|hook-proposal|infra-proposal|coordinator-request|secret|secret-request|question|suggestion|plan|graphic|room|task|setting|file|folder|connect";
 
 /**
  * A code span holding nothing but one ref (`` `[file:12]` ``): bots often

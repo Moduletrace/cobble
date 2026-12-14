@@ -104,7 +104,7 @@ export const handler: BunextAPIRouteHandler<APIResponseObject> = async ({ req, b
             await BunSQLite.sql<{ id: number }>({
                 sql: `SELECT id FROM bot_messages
                     WHERE session_id = ? AND author = 'bot'
-                        AND from_ask_id IS NULL AND from_install_request_id IS NULL
+                        AND from_ask_id IS NULL AND from_install_request_id IS NULL AND from_coordinator_request_id IS NULL
                     ORDER BY id DESC LIMIT 1`,
                 values: [Number(message.session_id)],
             })
