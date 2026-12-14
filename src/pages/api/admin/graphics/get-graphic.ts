@@ -9,7 +9,8 @@ import type { APIResponseObject, BunextAPIRouteHandler } from "@moduletrace/bune
 
 /**
  * `GET ?graphic_id=`: a graphic a bot made for the session user, as its
- * card names it. Never the HTML (`/graphics/<id>` serves that, sandboxed),
+ * card names it. Never the HTML (`/graphics/<id>` serves that, sandboxed,
+ * and `get-graphic-html` gives it as text for Copy HTML),
  * and nobody else reads it.
  */
 export const handler: BunextAPIRouteHandler<APIResponseObject<BotGraphicView>> = async ({ req, query }) => {

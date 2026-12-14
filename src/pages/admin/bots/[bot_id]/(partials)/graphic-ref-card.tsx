@@ -3,6 +3,7 @@ import Button from "@moduletrace/twui/layout/Button";
 import Link from "@moduletrace/twui/layout/Link";
 import Span from "@moduletrace/twui/layout/Span";
 import { ChartColumn, Maximize2, SquareArrowOutUpRight } from "lucide-react";
+import CopyGraphicHtmlButton from "@/src/components/general/copy-graphic-html-button";
 import GraphicFrame from "@/src/components/general/graphic-frame";
 import GraphicViewerModal from "@/src/components/general/graphic-viewer-modal";
 import { AppData } from "@/src/data/app-data";
@@ -19,8 +20,8 @@ const ActionClassName =
 /**
  * A graphic a bot made (`graphicRef`), shown where the bot named it: its
  * title and the graphic itself, sized to fit (up to
- * `AppData.BotGraphicInlineMaxHeight`), with ways to open it large or on
- * its own page. Built from spans, since the ref sits in a paragraph.
+ * `AppData.BotGraphicInlineMaxHeight`), with ways to copy its HTML and open it
+ * large or on its own page. Built from spans, since the ref sits in a paragraph.
  * Anyone it wasn't made for sees its number only.
  */
 export default function GraphicRefCard({ graphic_id }: Props) {
@@ -48,6 +49,10 @@ export default function GraphicRefCard({ graphic_id }: Props) {
                 <Span className="min-w-0 grow truncate text-[13px] leading-5 font-bold text-ink">
                     {view.title}
                 </Span>
+                <CopyGraphicHtmlButton
+                    graphic_id={view.id}
+                    className={ActionClassName}
+                />
                 <Button
                     type="button"
                     variant="ghost"

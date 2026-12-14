@@ -7,6 +7,7 @@ import Stack from "@moduletrace/twui/layout/Stack";
 import { SquareArrowOutUpRight } from "lucide-react";
 import type { BotGraphicView } from "@/src/types";
 import { graphicPageHref } from "@/src/utils/graphic-url";
+import CopyGraphicHtmlButton from "./copy-graphic-html-button";
 import GraphicFrame from "./graphic-frame";
 
 type Props = {
@@ -15,7 +16,8 @@ type Props = {
 };
 
 /**
- * A graphic large, over the page, with a link to its own page.
+ * A graphic large, over the page, with Copy HTML and a link to its own
+ * page.
  */
 export default function GraphicViewerModal({ graphic, onClose }: Props) {
     return (
@@ -33,18 +35,24 @@ export default function GraphicViewerModal({ graphic, onClose }: Props) {
                     </H2>
                     <Span className="text-[13px] leading-[18px] text-ink-secondary">{`By ${graphic.bot_name}`}</Span>
                 </Stack>
-                <Link
-                    href={graphicPageHref({
-                        graphic_id: graphic.id,
-                        bot_id: graphic.bot_id,
-                    })}
-                    title="Open on its own page"
-                    aria-label="Open on its own page"
-                    className="ml-auto shrink-0 p-2 text-ink-secondary hover:text-ink rounded-default hover:bg-sunken"
-                    target="_blank"
-                >
-                    <SquareArrowOutUpRight size={16} aria-hidden />
-                </Link>
+                <Row className="ml-auto shrink-0 gap-1! flex-nowrap items-center">
+                    <CopyGraphicHtmlButton
+                        graphic_id={graphic.id}
+                        className="p-2! text-ink-secondary dark:text-ink-secondary hover:text-ink rounded-default"
+                    />
+                    <Link
+                        href={graphicPageHref({
+                            graphic_id: graphic.id,
+                            bot_id: graphic.bot_id,
+                        })}
+                        title="Open on its own page"
+                        aria-label="Open on its own page"
+                        className="shrink-0 p-2 text-ink-secondary hover:text-ink rounded-default hover:bg-sunken"
+                        target="_blank"
+                    >
+                        <SquareArrowOutUpRight size={16} aria-hidden />
+                    </Link>
+                </Row>
             </Row>
             <GraphicFrame
                 graphic_id={graphic.id}
