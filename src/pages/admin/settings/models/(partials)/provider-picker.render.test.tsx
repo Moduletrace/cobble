@@ -5,17 +5,15 @@ import HarnessProviderSelect from "./harness-provider-select";
 import { HarnessProviderKinds } from "@/src/dict/harness-provider-dict";
 import { ProviderIcon } from "@/src/components/general/provider-icon";
 
-test("new providers start on the CLI tab with in-app sign-in", () => {
+test("new providers start on the API tab, with the CLI tab beside it", () => {
     const html = renderToStaticMarkup(<ProviderForm cli_available onSaved={() => {}} onCancel={() => {}} />);
     expect(html).toContain('role="combobox"');
     expect(html).toContain("twui-input-wrapper");
     expect(html).toContain("twui-img");
-    expect(html.indexOf('title="CLI"')).toBeLessThan(html.indexOf('title="API"'));
-    expect(html).toContain('value="Claude Code"');
-    expect(html).toContain("Connect Claude Code");
-    expect(html).toContain("Check connection");
-    expect(html).not.toContain("docker exec");
-    expect(html).not.toContain("API address");
+    expect(html.indexOf('title="API"')).toBeLessThan(html.indexOf('title="CLI"'));
+    expect(html).toContain('value="OpenRouter"');
+    expect(html).toContain("API address");
+    expect(html).not.toContain("Connect Claude Code");
 });
 
 test("an install without the companion offers only API providers", () => {

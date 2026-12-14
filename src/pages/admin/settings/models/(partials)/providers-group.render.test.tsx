@@ -40,12 +40,13 @@ test("guided setup keeps the complete list", () => {
     expect(render(6)).not.toContain("View all API providers");
 });
 
-test("CLI accounts get a section of their own above the API providers, every one shown", () => {
+test("CLI accounts get a section of their own below the API providers, every one shown", () => {
     const accounts = Array.from({ length: 6 }, (_, index) => ({ ...claude, id: 30 + index, name: `Claude ${index + 1}` }));
     const html = render(6, 5, accounts);
-    expect(html.indexOf("CLI accounts")).toBeLessThan(html.indexOf("API providers"));
-    expect(html.indexOf("Edit Claude 6")).toBeLessThan(html.indexOf("API providers"));
     expect(html.indexOf("API providers")).toBeLessThan(html.indexOf("Edit Example 1"));
+    expect(html.indexOf("Edit Example 5")).toBeLessThan(html.indexOf("CLI accounts"));
+    expect(html.indexOf("CLI accounts")).toBeLessThan(html.indexOf("Edit Claude 1"));
+    expect(html).toContain("Edit Claude 6");
     expect(html).toContain("Edit Example 5");
     expect(html).not.toContain("Edit Example 6");
     expect(html).toContain("View all API providers (6)");
@@ -55,8 +56,7 @@ test("CLI accounts get a section of their own above the API providers, every one
 test("Add offers another account of a CLI already added, and Edit keeps the saved provider", () => {
     const props = { cli_available: true, onSaved: () => {}, onCancel: () => {} };
     const add = renderToStaticMarkup(<ProviderForm {...props} />);
-    expect(add).toContain("Connect Claude Code");
-    expect(add).toContain("Name each account");
+    expect(add).toContain('title="CLI"');
     const edit = renderToStaticMarkup(<ProviderForm {...props} provider={claude} />);
     expect(edit).toContain("Team Claude");
     expect(edit).toContain("Save provider");

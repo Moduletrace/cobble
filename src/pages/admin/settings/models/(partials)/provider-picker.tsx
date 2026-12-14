@@ -41,12 +41,12 @@ export default function ProviderPicker({
     const current = options.find((option) => option.value === value);
     const groups = [
         {
-            title: "CLI",
-            items: options.filter((o) => !o.shared && isCliProvider(o.kind)),
-        },
-        {
             title: "API",
             items: options.filter((o) => !o.shared && !isCliProvider(o.kind)),
+        },
+        {
+            title: "CLI",
+            items: options.filter((o) => !o.shared && isCliProvider(o.kind)),
         },
     ].filter((group) => group.items.length);
     const selected = groups.find((group) =>

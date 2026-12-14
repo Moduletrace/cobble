@@ -11,8 +11,8 @@ type Props = {
 };
 
 /**
- * One kind of provider under its label: the CLI accounts, or the providers
- * reached by API. Nothing renders while it has none.
+ * One kind of provider under its label: the providers reached by API, or
+ * the CLI accounts. Nothing renders while it has none.
  */
 export default function ProvidersSection({ title, providers, onChanged, onError }: Props) {
     if (!providers.length) return null;

@@ -46,7 +46,7 @@ export default function ProviderForm({ provider, cli_available = false, onSaved,
     // A CLI can be added more than once: each sign-in is an account of its own.
     const choices = HarnessProviderKinds.filter(({ value }) => !isCliProvider(value) || cli_available);
     const [kind, setKind] = useState<HarnessProviderKind>(
-        provider?.kind ?? choices.find(p => isCliProvider(p.value))?.value ?? "openrouter",
+        provider?.kind ?? "openrouter",
     );
     const preset = HarnessProviderKinds.find((p) => p.value == kind)!;
     const [name, setName] = useState(provider?.name || "");

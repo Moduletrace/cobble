@@ -40,8 +40,8 @@ export default function ProvidersGroup({ providers, previewLimit, cli_available,
     const failed = (msg: string) => setStatus({ error: true, msg });
     const sections = (api_shown: PublicHarnessProvider[]) => (
         <Stack className="w-full gap-4! items-stretch">
-            <ProvidersSection title="CLI accounts" providers={cli} onChanged={changed} onError={failed} />
             <ProvidersSection title="API providers" providers={api_shown} onChanged={changed} onError={failed} />
+            <ProvidersSection title="CLI accounts" providers={cli} onChanged={changed} onError={failed} />
         </Stack>
     );
 
@@ -82,7 +82,7 @@ export default function ProvidersGroup({ providers, previewLimit, cli_available,
                     open
                     setOpen={(next) => !next && setAdding(false)}
                     title="Add a provider"
-                    description="Choose a CLI account or connect a provider by API."
+                    description="Connect a provider by API or choose a CLI account."
                 >
                     <Stack className="w-full items-stretch pt-4">
                         <ProviderForm
