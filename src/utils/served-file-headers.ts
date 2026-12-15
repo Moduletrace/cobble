@@ -35,17 +35,30 @@ export function isActiveContentType({ content_type }: Params) {
 }
 
 /**
+ * The policy an HTML file is served with: its scripts run (a bot's report
+ * or teardown page is a document with charts and tabs), but never with the
+ * app's origin (no `allow-same-origin`, so no cookies, storage or API), no
+ * top navigation, popups or forms, and no network calls from its script
+ * (`connect-src`, `form-action`), so nothing in it can send what it reads
+ * anywhere.
+ */
+const HtmlPolicy = "sandbox allow-scripts; connect-src 'none'; form-action 'none'";
+
+/**
  * The headers every user or bot file is served with: never sniffed into
  * another type, and an active one (HTML, SVG, XML, scripts) sandboxed, so
- * it still opens but runs no script and gets an origin of its own instead
- * of the app's. Other types (images, PDFs, audio) are left alone, since a
- * sandbox stops the browser's PDF viewer.
+ * it still opens but gets an origin of its own instead of the app's. Only
+ * HTML may run script (`HtmlPolicy`); SVG, XML and scripts run none. Other
+ * types (images, PDFs, audio) are left alone, since a sandbox stops the
+ * browser's PDF viewer.
  */
 export default function servedFileHeaders({ content_type }: Params): Record<string, string> {
     const headers: Record<string, string> = { "X-Content-Type-Options": "nosniff" };
 
     if (isActiveContentType({ content_type })) {
-        headers["Content-Security-Policy"] = "sandbox";
+        const type = (content_type || "").split(";")[0]!.trim().toLowerCase();
+
+        headers["Content-Security-Policy"] = type === "text/html" ? HtmlPolicy : "sandbox";
     }
 
     return headers;

@@ -31,10 +31,20 @@ describe("servedFileHeaders", () => {
         });
     });
 
-    test("an active file is sandboxed", () => {
-        expect(servedFileHeaders({ content_type: "text/html" })).toEqual({
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "sandbox",
-        });
+    test("an HTML file runs its scripts in an isolated sandbox with no network", () => {
+        const policy = servedFileHeaders({ content_type: "text/html; charset=utf-8" })["Content-Security-Policy"]!;
+
+        expect(policy).toContain("sandbox allow-scripts");
+        expect(policy).not.toContain("allow-same-origin");
+        expect(policy).toContain("connect-src 'none'");
+    });
+
+    test("other active files are sandboxed without scripts", () => {
+        for (const content_type of ["image/svg+xml", "application/xml", "text/javascript"]) {
+            expect(servedFileHeaders({ content_type })).toEqual({
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "sandbox",
+            });
+        }
     });
 });

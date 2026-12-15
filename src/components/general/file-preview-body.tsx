@@ -18,8 +18,8 @@ type Props = {
  * the page (`FilePreviewText`). Nothing here runs the file: an SVG shows
  * through `<img>`, which runs no script, and an HTML page in a frame
  * sandboxed twice (the attribute here and the `sandbox` CSP the media
- * server sends with it, `servedFileHeaders`): no script, no forms, an
- * origin of its own.
+ * server sends with it, `servedFileHeaders`): its scripts run, but with an
+ * origin of its own (never `allow-same-origin`), no forms and no network.
  */
 export default function FilePreviewBody({ kind, name, url, size }: Props) {
     if (kind == "image") {
@@ -41,7 +41,7 @@ export default function FilePreviewBody({ kind, name, url, size }: Props) {
             <iframe
                 src={url}
                 title={name}
-                sandbox=""
+                sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
                 className="block grow w-full border-0 bg-paper"
             />
