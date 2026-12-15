@@ -17,6 +17,16 @@ export const ReadImagePrompt = `Describe this image for someone who can't see it
 - Don't guess at what you can't see. Plain text only, no preamble.`;
 
 /**
+ * What the summarizing model is asked when it condenses text for the text
+ * model that is working from it (a long tool result, an old part of a run).
+ */
+export const SummarizeTextPrompt = `Condense the text below for a bot that is in the middle of a task and will work from your version instead of the original.
+- Keep every name, number, path, URL, id, error message, command and reference (such as [file:12] or [task:3]) exactly as written.
+- Keep what was found, what was done and what is still open. Drop repetition, boilerplate and noise.
+- Never add anything that isn't in the text, and never guess at what was cut.
+- Plain text, no preamble, at most the requested length.`;
+
+/**
  * What a model that takes video is asked when it watches one for a text
  * model that can't: the scene, the speech and every piece of on-screen
  * text, in the order they happen.

@@ -145,7 +145,7 @@ export type HarnessWireParams = Record<
  * The harnesses whose models are chat models, so the only ones the
  * generation settings apply to.
  */
-export const HarnessParameterHarnesses = ["text", "vision", "video_reading"] as const;
+export const HarnessParameterHarnesses = ["text", "vision", "video_reading", "summarize"] as const;
 
 export const HarnessParameterKeys = HarnessParameters.map((parameter) => parameter.key);
 
@@ -164,6 +164,7 @@ export const HarnessParameterDefaults: Partial<
     text: { temperature: 0.3 },
     vision: { temperature: 0 },
     video_reading: { temperature: 0 },
+    summarize: { temperature: 0 },
 };
 
 /**

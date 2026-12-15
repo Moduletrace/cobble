@@ -58,6 +58,9 @@ import describeToolUses from "./describe-tool-uses";
 import dropOldToolImages from "./drop-old-tool-images";
 import fitTranscriptToContext from "./fit-transcript-to-context";
 import generateText from "./generate-text";
+import summarizeOldToolResults from "./summarize-old-tool-results";
+import summarizeText from "./summarize-text";
+import summarizeToolResult from "./summarize-tool-result";
 import pushUserTurn from "./push-user-turn";
 import supersedeToolOutputs from "./supersede-tool-outputs";
 import toolImagesTurn from "./tool-images-turn";
@@ -193,6 +196,10 @@ type Params = {
      */
     workspace_id?: number | string | null;
     generate?: typeof generateText;
+    /**
+     * Condenses text with the summarizing model (null when it can't).
+     */
+    summarize?: typeof summarizeText;
     resolveCandidates?: () => Promise<HarnessCandidate[]>;
 };
 
@@ -466,6 +473,7 @@ export default async function runTextLoop({
     bot_id,
     workspace_id,
     generate = generateText,
+    summarize = summarizeText,
     resolveCandidates = () => resolveHarnessCandidates({ harness: "text", bot_id, workspace_id }),
 }: Params): Promise<TextLoopResult> {
     const candidates = await resolveCandidates();
@@ -1014,6 +1022,31 @@ export default async function runTextLoop({
             context_budget,
         });
 
+        /**
+         * With a summarizing model picked, the oldest large tool results are
+         * condensed first, so the trim below has less to cut (and with none
+         * picked this changes nothing).
+         */
+        const summarized = await summarizeOldToolResults({
+            system: run_system,
+            transcript,
+            working_tokens: working.tokens,
+            tools_chars: JSON.stringify(definitions).length,
+            summarize,
+            signal,
+            bot_id,
+            workspace_id,
+        });
+
+        if (summarized > 0) {
+            await traced({
+                kind: "event",
+                index,
+                name: "summarized",
+                text: `${summarized} earlier tool result${summarized == 1 ? "" : "s"} condensed by the summarizing model to fit the working context.`,
+            });
+        }
+
         const fit = fitTranscriptToContext({
             system: run_system,
             transcript,
@@ -1521,8 +1554,30 @@ export default async function runTextLoop({
                 break;
             }
 
-            const { text: content, images } = result;
+            const { images } = result;
             const ok = result.ok;
+
+            /**
+             * A very long command output is condensed as it arrives when a
+             * summarizing model is picked, so the run doesn't carry it in
+             * every later turn. Not kept for repeat answers: the same call
+             * again runs for real (the note says to narrow it), since an
+             * answer pointing back at a summary would never show the text.
+             */
+            const condensed =
+                already_read === undefined && !give_up
+                    ? await summarizeToolResult({
+                          name: call.name,
+                          arguments: call.arguments,
+                          text: result.text,
+                          ok,
+                          summarize,
+                          signal,
+                          bot_id,
+                          workspace_id,
+                      })
+                    : null;
+            const content = condensed ?? result.text;
 
             /**
              * A deferred tool called without loading it ran all the same;
@@ -1587,7 +1642,7 @@ export default async function runTextLoop({
 
             transcript.push(tool_message);
 
-            if (repeat_key && already_read === undefined && ok) {
+            if (repeat_key && already_read === undefined && ok && condensed === null) {
                 repeated_reads.set(repeat_key, { step: index, message: tool_message });
             }
 

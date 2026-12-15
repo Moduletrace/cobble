@@ -935,6 +935,28 @@ export const AppData = {
     HarnessToolMaxImages: 4,
     HarnessToolImagesKept: 3,
     /**
+     * The most characters handed to the summarizing model in one call;
+     * longer text is cut in the middle first (its start and end are kept).
+     */
+    SummarizeMaxInputChars: 200000,
+    /**
+     * The summary's room, as a share of the text it replaces, and the
+     * floor in tokens, so a short text still gets a usable one.
+     */
+    SummarizeOutputShare: 0.25,
+    SummarizeOutputMinTokens: 300,
+    /**
+     * A tool result is only worth a summarizing call from this many
+     * characters, and a pass summarizes at most this many at once.
+     */
+    SummarizeMinResultChars: 8000,
+    SummarizeMaxPerPass: 6,
+    /**
+     * A result is condensed as it arrives only from this many characters
+     * (about ten thousand tokens): below that the run reads it as it is.
+     */
+    SummarizeIntakeMinChars: 30000,
+    /**
      * Steps left when a run is told, once, that it's nearly out, so it
      * saves its report before the wrap up ends it (two runs in a row once
      * ran out with the report unwritten). Only in runs of at least

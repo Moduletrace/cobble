@@ -34,6 +34,14 @@ export const Harnesses = [
         install_wide: false,
     },
     {
+        title: "Summarizing",
+        value: "summarize",
+        automatic: false,
+        description: `Condenses long tool output and old parts of a run for the text model, so a run stays small. A cheap, fast model works best. Until a model is picked here, nothing is summarized and long output is trimmed to its start and end.`,
+        required: false,
+        install_wide: false,
+    },
+    {
         title: "Transcription",
         value: "transcription",
         automatic: false,

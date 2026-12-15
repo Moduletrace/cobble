@@ -126,6 +126,10 @@ describe("rankAutoModels", () => {
         expect(rankAutoModels({ models, harness: "speech" })).toEqual([]);
     });
 
+    test("never picks for summarizing: no model picked means nothing is summarized", () => {
+        expect(rankAutoModels({ models: [model("deepseek/deepseek-chat:free")], harness: "summarize" })).toEqual([]);
+    });
+
     test("drops retired and unscored small models from other vendors", () => {
         const ranked = rankAutoModels({
             models: [

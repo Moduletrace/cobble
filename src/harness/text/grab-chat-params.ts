@@ -8,7 +8,7 @@ import grabHarnessSetting from "@/src/functions/backend/db/harness/grab-harness-
 import type { HarnessModelInfo } from "../types";
 
 type Params = {
-    harness: "text" | "vision" | "video_reading";
+    harness: "text" | "vision" | "video_reading" | "summarize";
     bot_id?: number | string;
     workspace_id?: number | string | null;
 };

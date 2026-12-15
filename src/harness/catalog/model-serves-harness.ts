@@ -13,6 +13,7 @@ type Params = {
  * Whether a model can do a harness's job:
  * - text: reads and writes text, and calls tools (bots work through tools)
  * - vision: reads images, writes text
+ * - summarize: reads text, writes text (no tools needed; a small cheap model)
  * - transcription: a speech-to-text model (never a chat model that hears
  *   audio: free ones often drop it)
  * - speech: a text-to-speech model
@@ -35,6 +36,9 @@ export default function modelServesHarness({ model, harness }: Params) {
 
         case "vision":
             return input.has("image") && output.has("text");
+
+        case "summarize":
+            return input.has("text") && output.has("text") && !output.has("embeddings");
 
         case "transcription":
             return output.has("transcription");

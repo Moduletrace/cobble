@@ -236,6 +236,7 @@ export type HarnessUsage = {
 export type HarnessUsageKind =
     | "text"
     | "vision"
+    | "summarize"
     | "transcription"
     | "speech"
     | "image"

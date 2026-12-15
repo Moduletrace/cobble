@@ -1,4 +1,6 @@
 import type { HarnessMessage } from "../types";
+import { CharsPerToken, estimateTokens, messageTokens } from "./estimate-transcript-tokens";
+import toolCallNames from "./tool-call-names";
 
 type Params = {
     system: string;
@@ -42,15 +44,7 @@ export type OverBudgetCause = "static" | "request";
  * one block, rather than one message each turn, keeps the start of the
  * prompt the same for many turns, which is what providers cache.
  */
-const TrimToShare = 0.6;
-/**
- * Rough characters per token, on the low side so the estimate errs high.
- */
-const CharsPerToken = 3;
-/**
- * What an image or audio part is counted as, in tokens.
- */
-const MediaTokens = 1500;
+export const TrimToShare = 0.6;
 /**
  * Characters of a trimmed tool result that are kept at each end. A trimmed
  * result used to be replaced whole, with a note telling the model to call
@@ -58,7 +52,7 @@ const MediaTokens = 1500;
  * same `cat`, re-run and resent. Keeping the start and the end (the command
  * and its totals, as `truncate` does) is usually all the run still needs.
  */
-const TrimmedKeepChars = 500;
+export const TrimmedKeepChars = 500;
 /**
  * A result no longer than this is kept whole. Cutting it saved nothing
  * worth a note, and a short result used to be replaced by the note alone:
@@ -110,7 +104,7 @@ export default function fitTranscriptToContext({
 
     const target = Math.floor(budget * TrimToShare);
     const trimmable = transcript.length - keep_last;
-    const names = toolNames({ transcript });
+    const names = toolCallNames({ transcript });
     /**
      * Everything after the newest user turn is what the run is working
      * from right now. Cutting it is the last resort, not the first: it is
@@ -225,49 +219,10 @@ export default function fitTranscriptToContext({
     };
 }
 
-/**
- * The tool each call id went to, for the note that replaces its result.
- */
-function toolNames({ transcript }: { transcript: HarnessMessage[] }) {
-    const names = new Map<string, string>();
-
-    for (const message of transcript) {
-        if (message.role != "assistant") continue;
-
-        for (const call of message.tool_calls || []) names.set(call.id, call.name);
-    }
-
-    return names;
-}
-
 function isTrimmed({ text }: { text: string }) {
     // A result cut to its start and end keeps the head in front, so the
     // marker sits in the middle, not at the start: `startsWith` missed it
     // and the next pass cut the kept ends away into a bare stub, counting
     // the same message twice (M4). The marker anywhere means already cut.
     return text.includes("[Trimmed:");
-}
-
-function messageTokens({ message }: { message: HarnessMessage }) {
-    let tokens = 4;
-
-    if (typeof message.content == "string") {
-        tokens += estimateTokens({ text: message.content });
-    } else if (Array.isArray(message.content)) {
-        for (const part of message.content) {
-            tokens += part.type == "text" ? estimateTokens({ text: part.text }) : MediaTokens;
-        }
-    }
-
-    if (message.role == "assistant" && message.tool_calls) {
-        for (const call of message.tool_calls) {
-            tokens += estimateTokens({ text: call.name + call.arguments });
-        }
-    }
-
-    return tokens;
-}
-
-function estimateTokens({ text }: { text: string }) {
-    return Math.ceil(text.length / CharsPerToken);
 }

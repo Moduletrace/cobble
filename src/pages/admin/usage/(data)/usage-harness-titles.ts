@@ -5,6 +5,7 @@
 export const UsageHarnessTitles: Record<string, string> = {
     text: "Chat and tasks",
     vision: "Reading media",
+    summarize: "Summarizing",
     transcription: "Transcription",
     speech: "Speech",
     image: "Image generation",
