@@ -1666,6 +1666,11 @@ export type McpServerRecord = {
      * When its settings last changed (an edit or who gets it), not a run or check.
      */
     updated_at: number | null;
+    /**
+     * When it reached the bot of the run reading it (`botExtensionsSql`), in
+     * ms; only on a run's own read.
+     */
+    added_at?: number | null;
 };
 
 export type CustomToolHttpConfig = {
@@ -1703,6 +1708,11 @@ export type CustomToolRecord = {
      * When its settings last changed (an edit or who gets it), not a run or check.
      */
     updated_at: number | null;
+    /**
+     * When it reached the bot of the run reading it (`botExtensionsSql`), in
+     * ms; only on a run's own read.
+     */
+    added_at?: number | null;
 } & (
     | { kind: "http"; config: CustomToolHttpConfig }
     | { kind: "script"; config: CustomToolScriptConfig }
@@ -1724,6 +1734,11 @@ export type SkillRecord = {
      * When its settings last changed (an edit or who gets it), not a run or check.
      */
     updated_at: number | null;
+    /**
+     * When it reached the bot of the run reading it (`botExtensionsSql`), in
+     * ms; only on a run's own read.
+     */
+    added_at?: number | null;
 };
 
 /**

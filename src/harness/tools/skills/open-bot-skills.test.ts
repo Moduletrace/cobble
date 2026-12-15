@@ -85,4 +85,21 @@ describe("openBotSkills", () => {
 
         expect(output).toContain("is empty");
     });
+
+    test("lists the newest first, each with the day it reached the bot", () => {
+        const opened = openBotSkills({
+            skills: [
+                skill({ slug: "old", id: 1, added_at: Date.UTC(2026, 0, 2, 12) }),
+                skill({ slug: "gsap", id: 2, added_at: Date.UTC(2026, 11, 14, 12) }),
+                skill({ slug: "undated", id: 3 }),
+            ],
+            shown_chars,
+        });
+        const description = opened.tools[0]!.description;
+
+        expect(description.indexOf("- gsap (added Dec 14, 2026):")).toBeGreaterThan(-1);
+        expect(description.indexOf("- gsap")).toBeLessThan(description.indexOf("- old (added Jan 2, 2026):"));
+        expect(description.indexOf("- old")).toBeLessThan(description.indexOf("- undated:"));
+    });
 });
+

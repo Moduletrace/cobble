@@ -1217,6 +1217,13 @@ export const AppData = {
      * `SkillBodyLimitMax`.
      */
     SkillBodyMaxChars: 60000,
+    /**
+     * An MCP server or custom tool that reached a bot this many days ago or
+     * less is named in the run's prompt as recently added
+     * (`recentExtensionsNote`), so "the new tools you got" has an answer.
+     * Skills carry their date on every line instead.
+     */
+    ExtensionRecentDays: 14,
     SkillBodyShownChars: 30000,
     SkillBodyLimitMax: 1000000,
     SkillDescriptionMaxChars: 300,

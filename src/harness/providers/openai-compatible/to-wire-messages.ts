@@ -1,5 +1,6 @@
 import type { HarnessProviderKind } from "@/src/dict/harness-provider-dict";
 import type { HarnessContentPart, HarnessMessage } from "../../types";
+import wireToolArguments from "./wire-tool-arguments";
 
 type Params = {
     messages: HarnessMessage[];
@@ -49,7 +50,7 @@ export default function toWireMessages({ messages, kind }: Params) {
                                   type: "function",
                                   function: {
                                       name: call.name,
-                                      arguments: call.arguments,
+                                      arguments: wireToolArguments({ text: call.arguments }),
                                   },
                                   ...(keep_extra_content && call.extra_content
                                       ? { extra_content: call.extra_content }

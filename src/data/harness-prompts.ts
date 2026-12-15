@@ -273,11 +273,22 @@ ${
  */
 export const SkillsNote = `# Skills
 
-You have runbooks (skills): load_skill lists them, with the one line each says about when it applies.
+You have runbooks (skills): load_skill lists them, newest first, with the day each reached you and the one line each says about when it applies.
 
 - A skill's steps are the way that job is done here. Before you start work one covers, call load_skill with its slug and follow it: don't work from memory or guess what it says.
 - Load one only when it applies to what you're doing; loading everything fills your context with instructions you don't need.
+- When the user talks about skills you got recently ("the new skills"), go by those dates, not by which names sound related to your role: list the newest ones before you load anything.
 - If a skill turns out to be wrong or out of date for the job, follow it as written and tell the user in your reply, so they can fix it in Settings, under Skills.`;
+
+/**
+ * Added to a run whose bot got MCP servers or custom tools in the last
+ * `AppData.ExtensionRecentDays` days (`openBotExtensions`): which ones and
+ * when, so "the new tools you got" names them. Empty when none.
+ */
+export const recentExtensionsNote = ({ lines }: { lines: string[] }) =>
+    lines.length
+        ? `# Recently added to you\n\nThese reached you in the last few days, newest first. When the user talks about your new tools, these are the ones:\n${lines.join("\n")}`
+        : "";
 
 /**
  * Added to every run that reaches a connector (`openBotConnectors`): the
@@ -667,7 +678,7 @@ export const stuckToolNote = ({ name, repeats }: { name: string; repeats: number
  * the links", went on to list its tasks, and the user was sent the list
  * alone (Nov 2026).
  */
-export const answerNotSentNote = `The message you wrote before these tool results was never sent: a run sends only its final message, and you went on to call a tool after writing that one. If the user still needs any of it, write it again in your last message. Don't send work in progress as an answer and then carry on.`;
+export const answerNotSentNote = `The message you wrote before these tool results was never sent: a run sends only its final message, and you went on to call a tool after writing that one. If the user still needs any of it, write it again in your last message. Don't send work in progress as an answer and then carry on. The user never saw the unsent text, so write the message as if for the first time: never tell them an earlier reply didn't send or that you are sending it again.`;
 export const repeatedAnswerNote = `This is the message the app just sent back, word for word: nothing has changed since, so it will not go out either. Write it again from what the app's record shows. Take out what that record cannot support, and if the work still needs doing, call the tool that does it now rather than saying it is under way.`;
 
 /**
@@ -708,7 +719,7 @@ export const closingNoTextNote = `The card you just put up has no message beside
  * never queued. Bounded by `AppData.HarnessReplyDraftsMax`; past it the
  * draft is checked as a "done" message and sent only if it passes.
  */
-export const replyDraftNote = `That message was not sent: a reply ends with send_reply, and text on its own is a draft. Write the whole message again in the same turn as send_reply, beside it or as its message argument: status "done" when nothing is running after it, "working" with work (or after a run you already started) when something is, or "blocked" when it can't go on. In that same turn, and only then, call suggest_next_steps or ask_user when one of them belongs with the answer. The text beside the call is what the user reads, so finish every table, list and code fence before you send it.`;
+export const replyDraftNote = `That message was not sent: a reply ends with send_reply, and text on its own is a draft. Write the whole message again in the same turn as send_reply, beside it or as its message argument: status "done" when nothing is running after it, "working" with work (or after a run you already started) when something is, or "blocked" when it can't go on. In that same turn, and only then, call suggest_next_steps or ask_user when one of them belongs with the answer. The text beside the call is what the user reads, so finish every table, list and code fence before you send it. The user never saw the unsent text, so write the message as if for the first time: never tell them an earlier reply didn't send or that you are sending it again.`;
 
 /**
  * The second draft's note: the same message again with no call. The next
@@ -721,7 +732,7 @@ export const replyDraftRepeatNote = `That message still was not sent: it came ba
  * Told when `send_reply` worked but the turn said nothing beside it: the
  * user would get an empty line, and the status alone is not a message.
  */
-export const replyNoTextNote = `The send_reply call went through, but there is no message beside it, so nothing was sent. Nothing written in an earlier turn is sent in its place: write the whole message again beside send_reply, or pass it as its message argument, and call it again with status "done", "working" (with work, or after a run you started) or "blocked". suggest_next_steps or ask_user may share that turn when one of them belongs with the answer. Finish every table, list and code fence in the text you write there.`;
+export const replyNoTextNote = `The send_reply call went through, but there is no message beside it, so nothing was sent. Nothing written in an earlier turn is sent in its place: write the whole message again beside send_reply, or pass it as its message argument, and call it again with status "done", "working" (with work, or after a run you started) or "blocked". suggest_next_steps or ask_user may share that turn when one of them belongs with the answer. Finish every table, list and code fence in the text you write there. The user never saw the unsent text, so write the message as if for the first time: never tell them an earlier reply didn't send or that you are sending it again.`;
 
 /**
  * Told when a turn tried to end without `send_reply` at all: a card alone or

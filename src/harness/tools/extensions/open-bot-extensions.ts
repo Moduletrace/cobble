@@ -3,6 +3,8 @@ import grabComputerEnvs from "@/src/functions/backend/db/envs/grab-computer-envs
 import grabRunEnvs from "@/src/functions/backend/db/extensions/grab-run-envs";
 import type { KnowledgebaseRecord, SkillRecord } from "@/src/types";
 import mcpToolName from "@/src/utils/mcp-tool-name";
+import recentExtensionLines from "@/src/utils/recent-extension-lines";
+import { recentExtensionsNote } from "@/src/data/harness-prompts";
 import redactSecrets from "@/src/utils/redact-secrets";
 import mcpHarnessTool from "../../mcp/mcp-harness-tool";
 import openMcpServer from "../../mcp/open-mcp-server";
@@ -38,8 +40,9 @@ type Params = {
 export type OpenBotExtensions = {
     tools: HarnessTool[];
     /**
-     * For the system prompt, only when something's wrong (an MCP server
-     * with no tools listed), so the bot can say so. Empty otherwise.
+     * For the system prompt: the MCP servers and tools that reached the bot
+     * lately, and anything wrong (an MCP server with no tools listed), so
+     * the bot can say so. Empty otherwise.
      */
     note: string;
     /**
@@ -144,13 +147,18 @@ export default async function openBotExtensions({
         }
     }
 
+    const recent = recentExtensionsNote({
+        lines: recentExtensionLines({ servers, tools, now: Date.now() }),
+    });
+    const broken = notes.length
+        ? `These MCP servers were set up for you but you can't use them right now; if the user needs them, say so (an admin fixes them in Settings, under MCPs):\n${notes.join("\n")}`
+        : "";
+
     return {
         tools: result,
         skills,
         knowledgebases,
-        note: notes.length
-            ? `These MCP servers were set up for you but you can't use them right now; if the user needs them, say so (an admin fixes them in Settings, under MCPs):\n${notes.join("\n")}`
-            : "",
+        note: [recent, broken].filter(Boolean).join("\n\n"),
         close: async () => {
             await Promise.all(opened.map((open) => open.close()));
         },

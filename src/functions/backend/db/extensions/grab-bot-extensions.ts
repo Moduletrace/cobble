@@ -10,6 +10,7 @@ import parseKnowledgebaseRow from "../knowledgebases/parse-knowledgebase-row";
 import parseCustomToolRow from "./parse-custom-tool-row";
 import parseMcpServerRow from "./parse-mcp-server-row";
 import parseSkillRow from "./parse-skill-row";
+import readAddedAt from "./read-added-at";
 
 type Params = {
     bot_id: number | string;
@@ -31,9 +32,9 @@ export default async function grabBotExtensions({ bot_id, workspace_id }: Params
     ]);
 
     return {
-        servers: (servers.payload || []).map((row) => parseMcpServerRow({ row })),
-        tools: (tools.payload || []).map((row) => parseCustomToolRow({ row })),
-        skills: (skills.payload || []).map((row) => parseSkillRow({ row })),
+        servers: (servers.payload || []).map((row) => ({ ...parseMcpServerRow({ row }), added_at: readAddedAt({ row }) })),
+        tools: (tools.payload || []).map((row) => ({ ...parseCustomToolRow({ row }), added_at: readAddedAt({ row }) })),
+        skills: (skills.payload || []).map((row) => ({ ...parseSkillRow({ row }), added_at: readAddedAt({ row }) })),
         knowledgebases: (knowledgebases.payload || []).map((row) => parseKnowledgebaseRow({ row })),
     };
 }
