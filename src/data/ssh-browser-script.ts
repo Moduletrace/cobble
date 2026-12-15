@@ -41,6 +41,7 @@ MCP_VERSION=${AppData.SshBrowserMcpVersion}
 NODE_VERSION=${AppData.SshBrowserNodeVersion}
 NODE_MIN=${AppData.SshBrowserNodeMinMajor}
 START_WAIT=${Math.ceil(AppData.SshBrowserStartTimeoutMs / 1000)}
+CONNECT_ATTEMPT_MS=${AppData.SshBrowserConnectAttemptMs}
 export PLAYWRIGHT_BROWSERS_PATH="$DIR/ms-playwright"
 
 report() {
@@ -61,6 +62,16 @@ stop_mcp() {
             kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
         fi
         rm -f "$DIR/mcp.pid"
+    fi
+}
+
+# Node gives each address only 250 ms to connect, so a slow link (or an
+# advertised IPv6 that goes nowhere) fails every one of them where curl
+# gets through. A Node too old for the flag is left as it is.
+node_network_options() {
+    flag="--network-family-autoselection-attempt-timeout=$CONNECT_ATTEMPT_MS"
+    if "$NODE" "$flag" -e 0 >/dev/null 2>&1; then
+        export NODE_OPTIONS="$flag\${NODE_OPTIONS:+ $NODE_OPTIONS}"
     fi
 }
 
@@ -87,6 +98,7 @@ fi
 if [ "$MODE" = check ] || [ "$MODE" = start ]; then
     if [ ! -f "$DIR/env.sh" ]; then report none "The browser isn't set up on this server."; fi
     . "$DIR/env.sh"
+    node_network_options
 fi
 
 if [ "$MODE" = start ]; then
@@ -156,6 +168,7 @@ if [ "$MODE" = install ]; then
         NODE="$DIR/node/bin/node"; NPM="$DIR/node/bin/npm"
     fi
     export PATH="$(dirname "$NODE"):$PATH"
+    node_network_options
 
     have=$("$NODE" -p 'require(process.argv[1]).version' "$DIR/mcp/node_modules/@playwright/mcp/package.json" 2>/dev/null || true)
     if [ "$have" != "$MCP_VERSION" ]; then

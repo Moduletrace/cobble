@@ -139,6 +139,14 @@ export const AppData = {
     SshBrowserNodeVersion: "22.21.1",
     SshBrowserNodeMinMajor: 20,
     /**
+     * How long Node gives each address to connect while the SSH browser's
+     * script runs npm, Playwright's download and the MCP
+     * (`--network-family-autoselection-attempt-timeout`). Node's own 250 ms
+     * failed every address on a server whose IPv6 was advertised but dead
+     * and whose IPv4 took 0.6-0.85 s, so npm timed out where curl worked.
+     */
+    SshBrowserConnectAttemptMs: 2_000,
+    /**
      * How long `ensureSshBrowser` waits for a browser it started to answer.
      */
     SshBrowserStartTimeoutMs: 20_000,

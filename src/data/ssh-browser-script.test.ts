@@ -30,6 +30,34 @@ describe("sshBrowserScript", () => {
         expect(script).not.toContain("0.0.0.0");
     });
 
+    test("gives Node longer than its default 250 ms to connect, when it takes the flag", () => {
+        const script = sshBrowserScript({ mode: "install" });
+        const helper = script.match(/^node_network_options\(\) \{[\s\S]*?^\}$/m)?.[0];
+
+        expect(helper).toBeTruthy();
+
+        const probe = `CONNECT_ATTEMPT_MS=${AppData.SshBrowserConnectAttemptMs}\n${helper}\n`;
+        const run = (node: string) =>
+            Bun.spawnSync(["bash", "-c", `${probe}NODE=${node}; node_network_options; printf %s "\${NODE_OPTIONS:-}"`], {
+                env: { PATH: process.env.PATH, NODE_OPTIONS: "--max-old-space-size=512" },
+            })
+                .stdout.toString()
+                .trim();
+
+        const node = Bun.which("node");
+
+        if (node) {
+            expect(run(node)).toBe(
+                `--network-family-autoselection-attempt-timeout=${AppData.SshBrowserConnectAttemptMs} --max-old-space-size=512`,
+            );
+        }
+
+        expect(run("false")).toBe("--max-old-space-size=512");
+        // Once where install finds its Node, once where check and start
+        // read it back from env.sh.
+        expect(script.match(/^\s+node_network_options$/gm)?.length).toBe(2);
+    });
+
     test("check and start report a server with nothing set up as not set up", () => {
         for (const mode of ["check", "start"] as const) {
             const home = Bun.spawnSync(["mktemp", "-d"]).stdout.toString().trim();
