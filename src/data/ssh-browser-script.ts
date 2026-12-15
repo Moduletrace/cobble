@@ -1,48 +1,76 @@
+import { SshBrowserCommands } from "@/src/dict/computer-dict";
+import shellQuote from "@/src/utils/shell-quote";
 import { AppData } from "./app-data";
 
-export type SshBrowserScriptMode = "install" | "check" | "start" | "stop" | "remove";
+export type SshBrowserScriptMode = "probe" | "install" | "check" | "start" | "stop" | "remove";
 
 type Params = {
     /**
-     * `install` sets the browser up (idempotent: what is already there is
-     * kept), `check` only tests that it launches, `start` runs Playwright
-     * MCP when it isn't answering yet, `stop` ends it, `remove` ends it
-     * and deletes its folder, profile included.
+     * `probe` lists the server's installed browsers and whether it has the
+     * virtual screen, changing nothing. `install` sets the browser up with
+     * `binary` (idempotent: what is already there is kept) and starts it,
+     * `check` and `start` start whatever of it isn't running, `stop` ends
+     * it, `remove` ends it and deletes its folder, profiles included.
      */
     mode: SshBrowserScriptMode;
+    /**
+     * For `install`: the browser to run, an absolute path `probe` found.
+     */
+    binary?: string;
 };
 
 /**
- * The bash script behind an SSH computer's headless browser, run over SSH
- * as the computer's user (`bash -c`, `runSshBrowserScript`). Everything
- * lives in `~/<AppData.SshBrowserDir>`: Node (the server's own when it is
- * new enough and has npm, else nodejs.org's build checked against its
- * `SHASUMS256.txt`), Playwright MCP, Playwright's Chromium
- * (`PLAYWRIGHT_BROWSERS_PATH`), the profile, Playwright MCP's output and
- * `env.sh`, which tells `start` where Node and the MCP are.
+ * The bash script behind an SSH computer's browser, run over SSH as the
+ * computer's user (`bash -c`, `runSshBrowserScript`). It uses a browser
+ * already installed on the server (`SshBrowserCommands`, picked by the
+ * super admin from `probe`) and runs it with a window, as a person would,
+ * on a virtual screen of its own: TigerVNC's Xvnc, listening only on a Unix
+ * socket only this user can open (`vnc.sock`, which the app reaches over
+ * SSH for the computer's view) and with its own X cookie. The browser is
+ * launched by the script, never by automation (no automation flags, so
+ * sign-ins treat it as an ordinary browser), with its DevTools port on the
+ * server's loopback (`AppData.SshBrowserCdpPort`), and Playwright MCP
+ * attaches to it there, so bots and the user share one browser and its
+ * logins. Each browser keeps its own profile (`profiles/`).
  *
- * Nothing needs root but Chromium's system libraries: `install` tries
- * `sudo -n` for them and otherwise reports `needs_root` with the command a
- * root user runs (`COBBLE_BROWSER_ROOT`). It ends with `KEY=value` lines
- * prefixed `COBBLE_BROWSER_` (`parseSshBrowserReport`): `STATE` and
- * `MESSAGE`, plus `ROOT` when root is needed.
+ * Everything else lives in `~/<AppData.SshBrowserDir>` too: Node (the
+ * server's own when it is new enough and has npm, else nodejs.org's build
+ * checked against its `SHASUMS256.txt`), Playwright MCP, its output and
+ * `env.sh`, which tells the other modes what to run. Only the browser and
+ * the screen need root, so the script never installs them: `probe` and
+ * `install` report `needs_root` with the command a root user runs
+ * (`COBBLE_BROWSER_ROOT`).
+ *
+ * It ends with `KEY=value` lines prefixed `COBBLE_BROWSER_`
+ * (`parseSshBrowserReport`): `STATE` and `MESSAGE`, plus `ROOT` when root is
+ * needed. `probe` prints `FOUND` (path, tab, version), `XVNC` and `XAUTH`
+ * lines first (`parseSshBrowserProbe`).
  *
  * Playwright MCP listens on the server's loopback only
  * (`AppData.SshBrowserMcpPort`), reached through an SSH tunnel, and only
  * answers a `Host` naming that address (`--allowed-hosts`), so a page in
- * any browser on that server can't reach it by name.
+ * any browser on that server can't reach it by name. The DevTools port has
+ * no such guard: another account on the same server could drive the
+ * browser through it.
  */
-export default function sshBrowserScript({ mode }: Params) {
+export default function sshBrowserScript({ mode, binary = "" }: Params) {
+    const screen = AppData.SshBrowserScreen;
+
     return `set -u
 MODE=${mode}
+BINARY=${shellQuote({ text: binary })}
 DIR="$HOME/${AppData.SshBrowserDir}"
 PORT=${AppData.SshBrowserMcpPort}
+CDP=${AppData.SshBrowserCdpPort}
 MCP_VERSION=${AppData.SshBrowserMcpVersion}
 NODE_VERSION=${AppData.SshBrowserNodeVersion}
 NODE_MIN=${AppData.SshBrowserNodeMinMajor}
 START_WAIT=${Math.ceil(AppData.SshBrowserStartTimeoutMs / 1000)}
 CONNECT_ATTEMPT_MS=${AppData.SshBrowserConnectAttemptMs}
-export PLAYWRIGHT_BROWSERS_PATH="$DIR/ms-playwright"
+SCREEN_W=${screen.width}
+SCREEN_H=${screen.height}
+DISPLAY_FIRST=${AppData.SshBrowserDisplayFirst}
+BROWSER_COMMANDS="${SshBrowserCommands.join(" ")}"
 
 report() {
     printf '\\nCOBBLE_BROWSER_STATE=%s\\n' "$1"
@@ -52,17 +80,82 @@ report() {
 }
 
 port_open() {
-    (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null
+    (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
 }
 
-stop_mcp() {
-    if [ -f "$DIR/mcp.pid" ]; then
-        pid=$(cat "$DIR/mcp.pid" 2>/dev/null || true)
+alive() {
+    [ -f "$DIR/$1" ] && kill -0 "$(cat "$DIR/$1" 2>/dev/null)" 2>/dev/null
+}
+
+stop_pid() {
+    if [ -f "$DIR/$1" ]; then
+        pid=$(cat "$DIR/$1" 2>/dev/null || true)
         if [ -n "$pid" ]; then
             kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
         fi
-        rm -f "$DIR/mcp.pid"
+        rm -f "$DIR/$1"
     fi
+}
+
+stop_all() {
+    stop_pid mcp.pid
+    stop_pid browser.pid
+    stop_pid xvnc.pid
+    rm -f "$DIR/vnc.sock"
+}
+
+# Waits for a check to pass, up to START_WAIT seconds.
+wait_for() {
+    i=0
+    while [ "$i" -lt "$((START_WAIT * 4))" ]; do
+        if "$@"; then return 0; fi
+        sleep 0.25
+        i=$((i + 1))
+    done
+    return 1
+}
+
+socket_up() {
+    [ -S "$DIR/vnc.sock" ]
+}
+
+cdp_up() {
+    port_open "$CDP"
+}
+
+cdp_down() {
+    ! port_open "$CDP"
+}
+
+mcp_up() {
+    port_open "$PORT"
+}
+
+# Stops the browser and waits for its DevTools port to close, so the next
+# check doesn't find the old one still answering.
+stop_browser() {
+    stop_pid browser.pid
+    wait_for cdp_down || true
+}
+
+# Xvnc, as TigerVNC names it; only one that can listen on a Unix socket
+# will do, since a TCP port would let anyone on the server watch.
+find_xvnc() {
+    for name in Xvnc Xtigervnc; do
+        path=$(command -v "$name" 2>/dev/null) || continue
+        if "$path" -help 2>&1 | grep -q rfbunixpath; then printf %s "$path"; return 0; fi
+    done
+    return 1
+}
+
+# What root must install for the browser to run: a browser when the server
+# has none, the virtual screen and xauth when they're missing.
+root_packages() {
+    packages=""
+    if [ "$1" = 0 ]; then packages="chromium"; fi
+    if ! find_xvnc >/dev/null; then packages="$packages tigervnc-standalone-server"; fi
+    if ! command -v xauth >/dev/null 2>&1; then packages="$packages xauth"; fi
+    printf %s "$packages" | sed 's/^ *//'
 }
 
 # Node gives each address only 250 ms to connect, so a slow link (or an
@@ -75,60 +168,53 @@ node_network_options() {
     fi
 }
 
-launch_test() {
-    (cd "$DIR/mcp" && "$NODE" -e '
-require("playwright").chromium
-    .launch({ channel: "chrome-for-testing", headless: true })
-    .then((browser) => browser.close())
-    .then(() => process.exit(0), (error) => { console.error(String(error && error.message || error).slice(0, 2000)); process.exit(1); });
-' 2>&1)
-}
+LAUNCH=nohup
+if command -v setsid >/dev/null 2>&1; then LAUNCH="setsid nohup"; fi
+
+if [ "$MODE" = probe ]; then
+    seen=" "
+    count=0
+    for name in $BROWSER_COMMANDS; do
+        path=$(command -v "$name" 2>/dev/null) || continue
+        real=$(readlink -f "$path" 2>/dev/null || printf %s "$path")
+        case "$real" in /snap/*) continue ;; esac
+        if [ "$(head -c 2 "$real" 2>/dev/null)" = "#!" ] && grep -q "/snap/" "$real" 2>/dev/null; then continue; fi
+        case "$seen" in *" $real "*) continue ;; esac
+        seen="$seen$real "
+        version=$(timeout 15 "$path" --version 2>/dev/null | head -n 1 | tr '\\t' ' ')
+        printf 'COBBLE_BROWSER_FOUND=%s\\t%s\\n' "$path" "$version"
+        count=$((count + 1))
+    done
+    printf 'COBBLE_BROWSER_XVNC=%s\\n' "$(find_xvnc || true)"
+    printf 'COBBLE_BROWSER_XAUTH=%s\\n' "$(command -v xauth 2>/dev/null || true)"
+    missing=$(root_packages "$count")
+    if [ -n "$missing" ]; then
+        report needs_root "This server is missing: $missing." "apt-get install -y $missing"
+    fi
+    report none "Found $count browser(s)."
+fi
 
 if [ "$MODE" = stop ]; then
-    stop_mcp
+    stop_all
     report none "The browser was stopped."
 fi
 
 if [ "$MODE" = remove ]; then
-    stop_mcp
+    stop_all
     rm -rf "$DIR"
     report none "The browser was removed."
 fi
 
-if [ "$MODE" = check ] || [ "$MODE" = start ]; then
-    if [ ! -f "$DIR/env.sh" ]; then report none "The browser isn't set up on this server."; fi
-    . "$DIR/env.sh"
-    node_network_options
-fi
-
-if [ "$MODE" = start ]; then
-    if port_open; then report ready "The browser is running."; fi
-    stop_mcp
-    rm -f "$DIR/profile/SingletonLock" "$DIR/profile/SingletonSocket" "$DIR/profile/SingletonCookie"
-    mkdir -p "$DIR/output" "$DIR/profile"
-    LAUNCH=nohup
-    if command -v setsid >/dev/null 2>&1; then LAUNCH="setsid nohup"; fi
-    cd "$HOME" || exit 1
-    $LAUNCH "$NODE" "$MCP_CLI" \\
-        --headless --browser chromium \\
-        --user-data-dir "$DIR/profile" \\
-        --host 127.0.0.1 --port "$PORT" --allowed-hosts "127.0.0.1:$PORT" \\
-        --ignore-roots --allow-unrestricted-file-access \\
-        --codegen none --no-webmcp \\
-        --output-dir "$DIR/output" --output-max-size 268435456 --file-paths absolute \\
-        >"$DIR/mcp.log" 2>&1 </dev/null &
-    echo $! >"$DIR/mcp.pid"
-    i=0
-    while [ "$i" -lt "$((START_WAIT * 4))" ]; do
-        if port_open; then report ready "The browser started."; fi
-        sleep 0.25
-        i=$((i + 1))
-    done
-    report failed "The browser didn't start: $(tail -c 1500 "$DIR/mcp.log" 2>/dev/null)"
-fi
-
 if [ "$MODE" = install ]; then
-    mkdir -p "$DIR/mcp" "$DIR/profile" "$DIR/output" "$PLAYWRIGHT_BROWSERS_PATH" || report failed "Couldn't make $DIR."
+    if [ -z "$BINARY" ] || [ ! -x "$BINARY" ]; then
+        report failed "$BINARY isn't an installed browser on this server. Look for browsers again."
+    fi
+    missing=$(root_packages 1)
+    if [ -n "$missing" ]; then
+        report needs_root "This server is missing: $missing." "apt-get install -y $missing"
+    fi
+
+    mkdir -p "$DIR/mcp" "$DIR/profiles" "$DIR/output" || report failed "Couldn't make $DIR."
 
     fetch_to() {
         if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"
@@ -177,34 +263,110 @@ if [ "$MODE" = install ]; then
     fi
 
     MCP_CLI="$DIR/mcp/node_modules/@playwright/mcp/cli.js"
-    PW_CLI="$DIR/mcp/node_modules/playwright/cli.js"
-    if [ ! -f "$PW_CLI" ]; then PW_CLI="$DIR/mcp/node_modules/@playwright/mcp/node_modules/playwright/cli.js"; fi
-    if [ ! -f "$MCP_CLI" ] || [ ! -f "$PW_CLI" ]; then report failed "Playwright MCP was installed without its Playwright."; fi
+    if [ ! -f "$MCP_CLI" ]; then report failed "Playwright MCP wasn't installed."; fi
 
-    echo "Installing Chromium ..."
-    "$NODE" "$PW_CLI" install chromium || report failed "Playwright couldn't download Chromium."
+    # What older versions set up: Playwright's own headless Chromium and its
+    # profile, neither used any more.
+    rm -rf "$DIR/ms-playwright" "$DIR/profile"
 
-    printf 'NODE=%q\\nMCP_CLI=%q\\nPW_CLI=%q\\n' "$NODE" "$MCP_CLI" "$PW_CLI" >"$DIR/env.sh"
+    real=$(readlink -f "$BINARY" 2>/dev/null || printf %s "$BINARY")
+    PROFILE="$DIR/profiles/$(printf %s "$real" | tr -c 'A-Za-z0-9._-' '_')"
+    XVNC=$(find_xvnc)
+
+    # Another browser picked: stop the one running, so the next start
+    # launches the new one.
+    if [ -f "$DIR/env.sh" ] && ! grep -qF "BROWSER=$(printf %q "$BINARY")" "$DIR/env.sh"; then
+        stop_pid mcp.pid
+        stop_browser
+    fi
+
+    printf 'NODE=%q\\nMCP_CLI=%q\\nBROWSER=%q\\nPROFILE=%q\\nXVNC=%q\\n' "$NODE" "$MCP_CLI" "$BINARY" "$PROFILE" "$XVNC" >"$DIR/env.sh"
 fi
 
-ROOT_COMMAND="PLAYWRIGHT_BROWSERS_PATH='$PLAYWRIGHT_BROWSERS_PATH' '$NODE' '$PW_CLI' install-deps chromium"
-
-if out=$(launch_test); then
-    report ready "Chromium launches."
+# check, start, and the end of install: start whatever isn't running.
+if [ ! -f "$DIR/env.sh" ]; then report none "The browser isn't set up on this server."; fi
+. "$DIR/env.sh"
+if [ -z "\${BROWSER:-}" ]; then
+    report none "This server's browser was set up by an older version. Set it up again to pick one of its own browsers."
 fi
-echo "$out"
+if [ ! -x "$BROWSER" ]; then
+    report failed "$BROWSER is no longer installed on this server. Look for browsers again and pick another, or reinstall it."
+fi
+if [ -z "\${XVNC:-}" ] || [ ! -x "$XVNC" ]; then
+    missing=$(root_packages 1)
+    report needs_root "This server is missing: \${missing:-tigervnc-standalone-server}." "apt-get install -y \${missing:-tigervnc-standalone-server}"
+fi
+node_network_options
+mkdir -p "$DIR/output" "$PROFILE"
+cd "$HOME" || exit 1
 
-if [ "$MODE" = install ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    echo "Installing Chromium's system libraries with sudo ..."
-    sudo -n env "PATH=$PATH" "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" "$NODE" "$PW_CLI" install-deps chromium || report failed "Installing Chromium's system libraries with sudo failed."
-    if out=$(launch_test); then report ready "Chromium launches."; fi
-    report failed "Chromium still doesn't launch: $out"
+# The screen: a display number nobody uses, its own X cookie, and VNC on a
+# socket only this account can open.
+if alive xvnc.pid && socket_up && [ -f "$DIR/display" ]; then
+    n=$(cat "$DIR/display")
+else
+    stop_pid xvnc.pid
+    rm -f "$DIR/vnc.sock"
+    n=$DISPLAY_FIRST
+    while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do
+        n=$((n + 1))
+        if [ "$n" -gt "$((DISPLAY_FIRST + 100))" ]; then report failed "No free X display number on this server."; fi
+    done
+    auth=""
+    if command -v xauth >/dev/null 2>&1; then
+        cookie=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')
+        rm -f "$DIR/Xauthority"
+        xauth -f "$DIR/Xauthority" add ":$n" . "$cookie" >/dev/null 2>&1 && auth="$DIR/Xauthority"
+    fi
+    $LAUNCH "$XVNC" ":$n" -geometry "\${SCREEN_W}x\${SCREEN_H}" -depth 24 \\
+        -rfbunixpath "$DIR/vnc.sock" -rfbunixmode 0600 -SecurityTypes None \\
+        -AlwaysShared -nolisten tcp -desktop Cobble \${auth:+-auth "$auth"} \\
+        >"$DIR/xvnc.log" 2>&1 </dev/null &
+    echo $! >"$DIR/xvnc.pid"
+    echo "$n" >"$DIR/display"
+    wait_for socket_up || report failed "The virtual screen didn't start: $(tail -c 1500 "$DIR/xvnc.log" 2>/dev/null)"
+    # A new screen: the browser on the old one is gone with it.
+    stop_browser
+fi
+export DISPLAY=":$n"
+if [ -f "$DIR/Xauthority" ]; then export XAUTHORITY="$DIR/Xauthority"; fi
+
+# The browser, launched as a person would, its window filling the screen.
+restarted=0
+if ! cdp_up; then
+    stop_browser
+    rm -f "$PROFILE/SingletonLock" "$PROFILE/SingletonSocket" "$PROFILE/SingletonCookie"
+    $LAUNCH "$BROWSER" \\
+        --user-data-dir="$PROFILE" \\
+        --remote-debugging-port="$CDP" \\
+        --password-store=basic \\
+        --no-first-run --no-default-browser-check --hide-crash-restore-bubble \\
+        --window-position=0,0 --window-size="$SCREEN_W,$SCREEN_H" \\
+        --disk-cache-size=536870912 \\
+        --ignore-gpu-blocklist --disable-gpu-compositing \\
+        about:blank \\
+        >"$DIR/browser.log" 2>&1 </dev/null &
+    echo $! >"$DIR/browser.pid"
+    wait_for cdp_up || report failed "The browser didn't start: $(tail -c 1500 "$DIR/browser.log" 2>/dev/null)"
+    restarted=1
 fi
 
-if [ "$(id -u)" = 0 ] || ! printf %s "$out" | grep -qiE 'missing (system )?dependencies|missing libraries|shared libraries|install-deps'; then
-    report failed "Chromium doesn't launch: $out"
+# Playwright MCP, attached to that browser. A browser started again means
+# the MCP's hold on the old one is gone, so it starts again too.
+if [ "$restarted" = 1 ] || ! mcp_up; then
+    stop_pid mcp.pid
+    $LAUNCH "$NODE" "$MCP_CLI" \\
+        --cdp-endpoint "http://127.0.0.1:$CDP" \\
+        --host 127.0.0.1 --port "$PORT" --allowed-hosts "127.0.0.1:$PORT" \\
+        --shared-browser-context \\
+        --ignore-roots --allow-unrestricted-file-access \\
+        --codegen none --no-webmcp \\
+        --output-dir "$DIR/output" --output-max-size 268435456 --file-paths absolute \\
+        >"$DIR/mcp.log" 2>&1 </dev/null &
+    echo $! >"$DIR/mcp.pid"
+    wait_for mcp_up || report failed "Playwright MCP didn't start: $(tail -c 1500 "$DIR/mcp.log" 2>/dev/null)"
 fi
 
-report needs_root "Chromium needs system libraries only root can install." "$ROOT_COMMAND"
+report ready "The browser is running."
 `;
 }

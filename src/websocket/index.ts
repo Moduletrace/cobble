@@ -10,6 +10,7 @@ import type { WebSocketDataType } from "@/src/types";
 import { wsSendData } from "./(functions)/ws-send-data";
 import checkSessionAccess from "./(functions)/check-session-access";
 import { computerProxySocket } from "@/src/functions/server/computers/computer-proxy-socket";
+import { sshDesktopSocket } from "@/src/functions/server/computers/ssh-desktop-socket";
 import { sshTerminalSocket } from "@/src/functions/server/computers/ssh-terminal-socket";
 import touchUserPresence from "@/src/functions/backend/db/push/touch-user-presence";
 
@@ -31,6 +32,7 @@ export const websocket = {
     open(ws: ServerWebSocket<WebSocketSession>) {
         if (ws.data.proxy) return computerProxySocket.open(ws);
         if (ws.data.ssh_terminal) return sshTerminalSocket.open(ws);
+        if (ws.data.ssh_desktop) return sshDesktopSocket.open(ws);
 
         const { user } = ws.data;
 
@@ -55,6 +57,7 @@ export const websocket = {
     ) {
         if (ws.data.proxy) return computerProxySocket.message(ws, message);
         if (ws.data.ssh_terminal) return sshTerminalSocket.message(ws, message);
+        if (ws.data.ssh_desktop) return sshDesktopSocket.message(ws, message);
 
         /**
          * Every keepalive counts, including twui's raw ping string, so
@@ -85,11 +88,14 @@ export const websocket = {
     close(ws: ServerWebSocket<WebSocketSession>) {
         if (ws.data.proxy) return computerProxySocket.close(ws);
         if (ws.data.ssh_terminal) return sshTerminalSocket.close(ws);
+        if (ws.data.ssh_desktop) return sshDesktopSocket.close(ws);
 
         leaveAllRooms(ws);
     },
 
-    drain(ws: ServerWebSocket<WebSocketSession>) {},
+    drain(ws: ServerWebSocket<WebSocketSession>) {
+        if (ws.data.ssh_desktop) return sshDesktopSocket.drain(ws);
+    },
     broadcast,
     joinRoom,
     leaveRoom,

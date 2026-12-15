@@ -14,7 +14,8 @@ type Props = {
     onClose: () => void;
     computer_id: number;
     /**
-     * An SSH server has its terminal alone and nothing to restart.
+     * An SSH server has its browser's screen and terminal, and nothing to
+     * restart.
      */
     connection?: ComputerConnection | "";
     /**

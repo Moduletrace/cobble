@@ -11,6 +11,10 @@ type Params = {
         computer_id?: number;
     };
     mode: SshBrowserScriptMode;
+    /**
+     * For `install`: the server's browser to run.
+     */
+    binary?: string;
     signal?: AbortSignal;
 };
 
@@ -32,8 +36,8 @@ export type SshBrowserRun = {
  * and download output would otherwise fill `runSshCommand`'s cap, which
  * keeps the start and would drop the report at the end.
  */
-export default async function runSshBrowserScript({ computer, mode, signal }: Params): Promise<SshBrowserRun> {
-    const script = shellQuote({ text: sshBrowserScript({ mode }) });
+export default async function runSshBrowserScript({ computer, mode, binary, signal }: Params): Promise<SshBrowserRun> {
+    const script = shellQuote({ text: sshBrowserScript({ mode, binary }) });
     const command = [
         'log=$(mktemp 2>/dev/null || echo "/tmp/cobble-browser-$$.log")',
         `bash -c ${script} >"$log" 2>&1 </dev/null`,
@@ -47,8 +51,8 @@ export default async function runSshBrowserScript({ computer, mode, signal }: Pa
         timeout_ms:
             mode == "install"
                 ? AppData.SshBrowserInstallTimeoutMs
-                : mode == "start"
-                  ? AppData.SshBrowserStartTimeoutMs + 15_000
+                : mode == "start" || mode == "check"
+                  ? AppData.SshBrowserStartTimeoutMs * 3 + 15_000
                   : 120_000,
         signal,
     });

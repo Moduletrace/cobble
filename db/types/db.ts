@@ -1938,7 +1938,7 @@ export type BUN_SQLITE_COBBLE_COMPUTERS = {
      */
     ssh_fingerprint?: string;
     /** 
-     * An SSH computer's headless browser (SshBrowserStates): none until set up from its settings page; runs get browser tools only while ready
+     * An SSH computer's browser (SshBrowserStates): none until set up from its settings page; runs get browser tools, and its view a Browser tab, only while ready
      */
     ssh_browser_state?: "none" | "installing" | "needs_root" | "ready" | "failed" | "";
     /** 
@@ -1946,7 +1946,11 @@ export type BUN_SQLITE_COBBLE_COMPUTERS = {
      */
     ssh_browser_log?: string;
     /** 
-     * While ssh_browser_state is needs_root: the command a root user runs on the server to install the browser's system libraries
+     * The installed browser on the SSH server the browser runs (its absolute path, picked from the setup's probe)
+     */
+    ssh_browser_binary?: string;
+    /** 
+     * While ssh_browser_state is needs_root: the command a root user runs on the server to install what the browser needs (a browser, the virtual screen)
      */
     ssh_browser_root_command?: string;
     /** 

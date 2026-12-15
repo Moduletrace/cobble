@@ -13,6 +13,11 @@ export type WebSocketSession = {
      * server opened, never the app's own `/ws`.
      */
     ssh_terminal?: SshTerminalSession;
+    /**
+     * Set on a socket that is one SSH computer's screen: its browser's
+     * virtual display, bridged over SSH to the VNC socket there.
+     */
+    ssh_desktop?: SshDesktopSession;
 };
 /**
  * A websocket bridged to a computer (`computerProxySocket`): the address
@@ -20,6 +25,10 @@ export type WebSocketSession = {
  * `pending` are filled once it opens.
  */
 export type SshTerminalSession = {
+    computer_id: number;
+};
+
+export type SshDesktopSession = {
     computer_id: number;
 };
 

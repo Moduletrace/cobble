@@ -121,21 +121,31 @@ export const AppData = {
      */
     SshConnectTimeoutMs: 10_000,
     /**
-     * An SSH computer's optional headless browser (Settings > Computers >
-     * its page > Browser): Playwright MCP and Playwright's Chromium,
-     * installed under the SSH user's home (`SshBrowserDir`, relative to
-     * it) by `sshBrowserInstallScript`, started on demand by
-     * `ensureSshBrowser` on the server's loopback at `SshBrowserMcpPort`
-     * and reached through an SSH tunnel (`openSshTunnel`). The MCP version
-     * is the computer image's (`PLAYWRIGHT_MCP_VERSION` in
-     * `computer/Dockerfile`, pinned by a test), so both kinds of computer
-     * offer the same tools. Node is the server's own when it is at least
-     * `SshBrowserNodeMinMajor`, else `SshBrowserNodeVersion` is downloaded
-     * from nodejs.org into that folder.
+     * An SSH computer's optional browser (Settings > Computers > its page >
+     * Browser): one of the server's own installed browsers
+     * (`SshBrowserCommands`, picked by the super admin), run with a window on
+     * a virtual screen of its own (TigerVNC's Xvnc, listening only on a Unix
+     * socket in `SshBrowserDir`), so the user sees and uses it in the
+     * computer's view while bots drive it through Playwright MCP, which
+     * attaches over the browser's DevTools port (`SshBrowserCdpPort`) on the
+     * server's loopback and listens at `SshBrowserMcpPort`. All of it is
+     * started on demand by `ensureSshBrowser` and reached through SSH
+     * (`openSshTunnel`, `openSshDesktop`). The MCP version is the computer
+     * image's (`PLAYWRIGHT_MCP_VERSION` in `computer/Dockerfile`, pinned by
+     * a test), so both kinds of computer offer the same tools. Node is the
+     * server's own when it is at least `SshBrowserNodeMinMajor`, else
+     * `SshBrowserNodeVersion` is downloaded from nodejs.org into that folder.
      */
     SshBrowserDir: ".cobble/browser",
     SshBrowserMcpVersion: "0.0.84",
     SshBrowserMcpPort: 8931,
+    SshBrowserCdpPort: 9337,
+    /**
+     * The SSH browser's virtual screen, its window filling it (there is no
+     * window manager), and the first X display number tried for it.
+     */
+    SshBrowserScreen: { width: 1440, height: 900 },
+    SshBrowserDisplayFirst: 90,
     SshBrowserNodeVersion: "22.21.1",
     SshBrowserNodeMinMajor: 20,
     /**
@@ -147,12 +157,13 @@ export const AppData = {
      */
     SshBrowserConnectAttemptMs: 2_000,
     /**
-     * How long `ensureSshBrowser` waits for a browser it started to answer.
+     * How long `ensureSshBrowser` waits for each piece it starts (the
+     * screen, the browser, Playwright MCP) to answer.
      */
     SshBrowserStartTimeoutMs: 20_000,
     /**
-     * The longest an install over SSH may take (Node, npm, Chromium's
-     * download and its system libraries).
+     * The longest an install over SSH may take (Node and Playwright MCP's
+     * download, then the first start).
      */
     SshBrowserInstallTimeoutMs: 15 * 60_000,
     /**

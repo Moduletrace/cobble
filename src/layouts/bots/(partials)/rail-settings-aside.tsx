@@ -129,10 +129,13 @@ export default function RailSettingsAside({ pathname }: Props) {
         if (!computer?.id) return <RailSettingsList pathname={pathname} />;
 
         title = computer.name || `Computer ${computer.id}`;
+        // An SSH server has no container, so no CPU or memory of ours to show.
         subtitle = [
             computerStatusLabel({ computer }),
-            computerResourcesLabel({ computer }),
-        ].join(" · ");
+            computer.connection == "ssh" ? null : computerResourcesLabel({ computer }),
+        ]
+            .filter(Boolean)
+            .join(" · ");
         avatar = <ComputerIconTile connection={computer.connection} />;
     }
 

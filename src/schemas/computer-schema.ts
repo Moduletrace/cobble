@@ -51,6 +51,17 @@ export const ComputerIdRequestSchema = z.object({
 
 export type ComputerIdRequest = z.infer<typeof ComputerIdRequestSchema>;
 
+/**
+ * Setting an SSH computer's browser up with one of the server's own
+ * browsers: an absolute path its probe found.
+ */
+export const SetupSshBrowserRequestSchema = ComputerIdRequestSchema.extend({
+    binary: z
+        .string()
+        .trim()
+        .regex(/^\/[A-Za-z0-9._+\/-]+$/, "Pick one of the server's browsers"),
+});
+
 export const SaveSshKeyRequestSchema = z.object({
     private_key: z.string().trim().min(1, "Paste a private key"),
     passphrase: z.string().optional(),

@@ -24,10 +24,11 @@ export const ComputerConnections = [
 export type ComputerConnection = (typeof ComputerConnections)[number]["value"];
 
 /**
- * Where an SSH computer's headless browser stands (`computers.ssh_browser_state`):
- * not set up, being installed, waiting on the system libraries only root can
- * install (`ssh_browser_root_command`), working, or failed to install
- * (`ssh_browser_log`). Runs get `browser_*` tools on it only while `ready`.
+ * Where an SSH computer's browser stands (`computers.ssh_browser_state`):
+ * not set up, being installed, waiting on what only root can install (a
+ * browser, the virtual screen: `ssh_browser_root_command`), working, or
+ * failed to install (`ssh_browser_log`). Runs get `browser_*` tools on it,
+ * and the computer's view its Browser tab, only while `ready`.
  */
 export const SshBrowserStates = [
     { title: "Not set up", value: "none" },
@@ -163,13 +164,42 @@ export const ComputerViewModes = [
 ] as const;
 
 /**
- * An SSH computer has one mode: its shell, in the app
- * (`SshTerminal`), since there is no browser or agent there.
+ * An SSH computer's browser: the screen of the server's own virtual display
+ * (Xvnc), drawn by noVNC in the app (`SshDesktop`) over the app's socket to
+ * it (`/computers/<id>/ssh-desktop`). The same value as a Docker
+ * computer's Browser, so a take-over opens it on either kind.
+ */
+export const SshBrowserViewMode = {
+    title: "Browser",
+    value: "browser",
+    crew_only: false,
+} as const;
+
+/**
+ * An SSH computer's shell, in the app (`SshTerminal`): as the SSH user,
+ * so for crew managers only, like a Docker computer's.
  */
 export const SshTerminalViewMode = {
     title: "Terminal",
     value: "ssh_terminal",
+    crew_only: true,
 } as const;
+
+/**
+ * The browsers an SSH computer's setup looks for on the server's `PATH`,
+ * in this order (`sshBrowserScript`'s `probe`); one is picked and run with
+ * a window on its virtual screen. A Snap build is left out: it can't use a
+ * profile in a hidden folder of the home.
+ */
+export const SshBrowserCommands = [
+    "google-chrome-stable",
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+    "microsoft-edge-stable",
+    "microsoft-edge",
+    "brave-browser",
+] as const;
 
 export type ComputerViewMode = (typeof ComputerViewModes)[number]["value"] | typeof SshTerminalViewMode["value"];
 

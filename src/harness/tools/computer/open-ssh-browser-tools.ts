@@ -32,9 +32,9 @@ export type SshBrowserTools = {
 };
 
 /**
- * An SSH computer's headless browser as `browser_*` tools, like a Docker
- * computer's: Playwright MCP is started on the server when it isn't running
- * (`ensureSshBrowser`) and reached through an SSH tunnel kept open for the
+ * An SSH computer's browser as `browser_*` tools, like a Docker computer's:
+ * the server's own browser on its virtual screen, with Playwright MCP
+ * attached to it, started when they aren't running (`ensureSshBrowser`), and reached through an SSH tunnel kept open for the
  * run (`openSshTunnel`), naming the server's own loopback address since
  * that is the only `Host` it answers. A session it loses (Playwright MCP
  * restarted on the server) is connected again, starting it first. Never

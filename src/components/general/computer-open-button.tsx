@@ -17,7 +17,8 @@ const ComputerViewerModal = lazy(() => import("./computer-viewer-modal"));
 type Props = {
     computer_id: number;
     /**
-     * An SSH server opens its terminal alone.
+     * An SSH server opens its browser's screen (and terminal) through the
+     * app's own sockets.
      */
     connection?: ComputerConnection | "";
     /**

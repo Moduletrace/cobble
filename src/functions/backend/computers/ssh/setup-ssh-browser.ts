@@ -14,6 +14,11 @@ type Params = {
      * and deletes its folder.
      */
     mode: Extract<SshBrowserScriptMode, "install" | "check" | "remove">;
+    /**
+     * For `install`: the server's browser to run (a path `probeSshBrowser`
+     * found).
+     */
+    binary?: string;
     user_id: number;
 };
 
@@ -27,7 +32,7 @@ type Params = {
  * check or a removal that couldn't reach the server leaves the state as it
  * was).
  */
-export default async function setupSshBrowser({ computer_id, mode, user_id }: Params) {
+export default async function setupSshBrowser({ computer_id, mode, binary, user_id }: Params) {
     if (sshBrowserLock.busy({ key: computer_id })) {
         throw new AppError("The browser on this server is already being set up or checked. Wait for it to finish.");
     }
@@ -43,12 +48,15 @@ export default async function setupSshBrowser({ computer_id, mode, user_id }: Pa
                 }
 
                 if (mode == "install") {
-                    await saveSshBrowserState({ computer_id, state: "installing" });
+                    if (!binary) throw new AppError("Pick one of the server's browsers.");
+
+                    await saveSshBrowserState({ computer_id, state: "installing", binary });
                 }
 
                 const { report, output } = await runSshBrowserScript({
                     computer: { ssh: target.ssh, computer_id },
                     mode,
+                    binary,
                 });
 
                 if (!report) {
@@ -60,6 +68,7 @@ export default async function setupSshBrowser({ computer_id, mode, user_id }: Pa
                     state: mode == "remove" ? "none" : report.state,
                     log: report.state == "ready" ? null : output,
                     root_command: report.root_command,
+                    binary: mode == "remove" ? null : undefined,
                 });
 
                 await logEvent({

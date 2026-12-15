@@ -39,7 +39,7 @@ export type ComputerAddress =
           name: string;
           ssh: SshTarget;
           /**
-           * Its headless browser (`SshBrowserStates`): runs get browser
+           * Its browser (`SshBrowserStates`): runs get browser
            * tools only while `ready`.
            */
           browser_state: SshBrowserState;

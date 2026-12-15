@@ -11,6 +11,11 @@ type Params = {
      */
     log?: string | null;
     root_command?: string | null;
+    /**
+     * The server's browser it runs (`ssh_browser_binary`): set when an
+     * install picks one, cleared with null on removal, kept when left out.
+     */
+    binary?: string | null;
 };
 
 /**
@@ -18,7 +23,7 @@ type Params = {
  * everyone who sees it (`server:computer-updated`), so its settings page
  * follows an install without polling.
  */
-export default async function saveSshBrowserState({ computer_id, state, log = null, root_command = null }: Params) {
+export default async function saveSshBrowserState({ computer_id, state, log = null, root_command = null, binary }: Params) {
     await BunSQLite.sql({
         sql: `UPDATE computers SET ssh_browser_state = ?, ssh_browser_log = ?, ssh_browser_root_command = ?, ssh_browser_checked_at = ? WHERE id = ? AND connection = 'ssh'`,
         values: [
@@ -29,6 +34,13 @@ export default async function saveSshBrowserState({ computer_id, state, log = nu
             Number(computer_id),
         ],
     });
+
+    if (binary !== undefined) {
+        await BunSQLite.sql({
+            sql: `UPDATE computers SET ssh_browser_binary = ? WHERE id = ? AND connection = 'ssh'`,
+            values: [binary, Number(computer_id)],
+        });
+    }
 
     await pushComputerUpdate({ computer_id }).catch(() => {});
 }

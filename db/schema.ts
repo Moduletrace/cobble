@@ -3086,7 +3086,7 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 },
                 {
                     fieldName: "ssh_browser_state",
-                    fieldDescription: `An SSH computer's headless browser (SshBrowserStates): none until set up from its settings page; runs get browser tools only while ready`,
+                    fieldDescription: `An SSH computer's browser (SshBrowserStates): none until set up from its settings page; runs get browser tools, and its view a Browser tab, only while ready`,
                     dataType: "TEXT",
                     options: SshBrowserStates.map((state) => state.value),
                     defaultValue: "none",
@@ -3097,8 +3097,13 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     dataType: "TEXT",
                 },
                 {
+                    fieldName: "ssh_browser_binary",
+                    fieldDescription: `The installed browser on the SSH server the browser runs (its absolute path, picked from the setup's probe)`,
+                    dataType: "TEXT",
+                },
+                {
                     fieldName: "ssh_browser_root_command",
-                    fieldDescription: `While ssh_browser_state is needs_root: the command a root user runs on the server to install the browser's system libraries`,
+                    fieldDescription: `While ssh_browser_state is needs_root: the command a root user runs on the server to install what the browser needs (a browser, the virtual screen)`,
                     dataType: "TEXT",
                 },
                 {

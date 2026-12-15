@@ -10,8 +10,12 @@ describe("computerViewModesFor", () => {
         expect(computerViewModesFor({ can_manage_crew: true }).map((mode) => mode.value)).toEqual(["browser", "terminal"]);
     });
 
-    test("an SSH server has its terminal alone, for anyone", () => {
+    test("an SSH server has its browser for anyone and its terminal for crew managers", () => {
         expect(computerViewModesFor({ can_manage_crew: false, connection: "ssh" }).map((mode) => mode.value)).toEqual([
+            "browser",
+        ]);
+        expect(computerViewModesFor({ can_manage_crew: true, connection: "ssh" }).map((mode) => mode.value)).toEqual([
+            "browser",
             "ssh_terminal",
         ]);
         expect(computerViewModesFor({ can_manage_crew: true, connection: "docker" }).map((mode) => mode.value)).toEqual([

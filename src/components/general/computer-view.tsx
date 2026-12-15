@@ -17,14 +17,17 @@ import ComputerViewFrame from "./computer-view-frame";
 import ComputerViewModeButton from "./computer-view-mode-button";
 
 /**
- * The terminal itself (xterm and its socket) loads with the view.
+ * An SSH computer's terminal (xterm and its socket) and screen (noVNC)
+ * load with the view, each only when shown.
  */
 const SshTerminal = lazy(() => import("./ssh-terminal"));
+const SshDesktop = lazy(() => import("./ssh-desktop"));
 
 type Props = {
     computer_id: number;
     /**
-     * An SSH server shows its terminal alone, with no frame or proxy.
+     * An SSH server shows its browser's screen and its terminal through the
+     * app's own sockets, with no frame or proxy.
      */
     connection?: ComputerConnection | "";
     /**
@@ -97,7 +100,11 @@ export default function ComputerView({ computer_id, connection, name, default_mo
             <Stack className="relative grow min-h-0 gap-0! items-stretch bg-sunken">
                 {connection == "ssh" ? (
                     <Suspense fallback={null}>
-                        <SshTerminal computer_id={computer_id} name={name} />
+                        {mode == "browser" ? (
+                            <SshDesktop key={mode} computer_id={computer_id} name={name} />
+                        ) : (
+                            <SshTerminal key={mode} computer_id={computer_id} name={name} />
+                        )}
                     </Suspense>
                 ) : (
                     <ComputerViewFrame key={mode} computer_id={computer_id} name={name} mode={mode} />
