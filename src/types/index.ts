@@ -2088,6 +2088,8 @@ export type RunLimitsOverview = {
     /**
      * The limit a routine run or hook call uses right now.
      */
+    unattended_run_tokens: RunLimit;
+    unattended_context_tokens: RunLimit;
     unattended_steps: RunLimit;
     /**
      * The prompt tokens one run may spend right now.
@@ -2906,7 +2908,7 @@ export type DataBackup = {
  * one (`restore`), or restore a database snapshot (`db_restore`). Both
  * restores end in a restart.
  */
-export type DataBackupRunKind = "archive" | "restore" | "db_restore";
+export type DataBackupRunKind = "db_backup" | "archive" | "restore" | "db_restore";
 
 /**
  * The whole-data archive or restore this process last started

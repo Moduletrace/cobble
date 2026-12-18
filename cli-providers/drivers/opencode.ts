@@ -84,7 +84,7 @@ export const opencode: Driver = {
         };
     },
     watch(stderr) {
-        const line = stderr.split("\n").find(entry => /level=ERROR/.test(entry) && /stream error|APICallError/i.test(entry));
+        const line = stderr.split("\n").find(entry => /level=ERROR/.test(entry) && /stream error|APICallError|ModelNotFoundError/i.test(entry));
         return line ? failure(line) : undefined;
     },
     parse(stdout) {

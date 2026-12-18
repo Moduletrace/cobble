@@ -20,6 +20,10 @@ type Slot<Value> = {
 export type GlobalCacheName =
     | "cobble.grabAllEnvs.cache"
     | "cobble.grabAppSettings.cache"
+    | "cobble.backupRun"
+    | "cobble.backupLock"
+    | "cobble.sshBrowserLock"
+    | "cobble.sshBrowserStarts"
     | "cobble.harnessCooldowns"
     | "cobble.harnessVideoRefusals";
 

@@ -5,11 +5,31 @@ import {
     HarnessMaxToolStepsSettingKey,
     HarnessModelRestSettingKey,
     RunMaxPromptTokensSettingKey,
+    UnattendedRunTokensSettingKey,
+    UnattendedContextTokensSettingKey,
     UnattendedMaxToolStepsSettingKey,
 } from "@/src/dict/harness-dict";
 import type { RunLimitsOverview } from "@/src/types";
 import readRunLimit from "@/src/utils/read-run-limit";
 import grabAppSetting from "./grab-app-setting";
+
+export async function grabUnattendedRunTokens() {
+    return readRunLimit({
+        saved: await grabAppSetting({ key: UnattendedRunTokensSettingKey }),
+        fallback: AppData.UnattendedRunTokens,
+        min: AppData.RunMaxPromptTokensMin,
+        max: AppData.RunMaxPromptTokensMax,
+    });
+}
+
+export async function grabUnattendedContextTokens() {
+    return readRunLimit({
+        saved: await grabAppSetting({ key: UnattendedContextTokensSettingKey }),
+        fallback: AppData.UnattendedContextTokens,
+        min: AppData.HarnessContextBudgetMinTokens,
+        max: AppData.HarnessContextBudgetMaxTokens,
+    });
+}
 
 export type { RunLimitsOverview };
 
@@ -102,13 +122,15 @@ export async function grabModelRestSeconds() {
  * number or `"unlimited"`.
  */
 export default async function grabRunLimitsOverview() {
-    const [task_steps, reply_steps, unattended_steps, run_tokens, context_tokens, model_rest_seconds] =
+    const [task_steps, reply_steps, unattended_steps, run_tokens, context_tokens, unattended_run_tokens, unattended_context_tokens, model_rest_seconds] =
         await Promise.all([
             grabHarnessMaxToolSteps(),
             grabReplyMaxToolSteps(),
             grabUnattendedMaxToolSteps(),
             grabRunMaxPromptTokens(),
             grabContextBudgetTokens(),
+            grabUnattendedRunTokens(),
+            grabUnattendedContextTokens(),
             grabModelRestSeconds(),
         ]);
 
@@ -118,6 +140,8 @@ export default async function grabRunLimitsOverview() {
         unattended_steps,
         run_tokens,
         context_tokens,
+        unattended_run_tokens,
+        unattended_context_tokens,
         model_rest_seconds,
         task_default: AppData.HarnessMaxToolSteps,
         reply_default: AppData.BotReplyMaxToolSteps,

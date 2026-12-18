@@ -1,3 +1,4 @@
+import safeBrowserRead from "./safe-browser-read";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { AppData } from "@/src/data/app-data";
 import type { HarnessTool } from "../types";
@@ -40,8 +41,8 @@ type Params = {
  * (screenshots) handed back for the run to show the model, or have read
  * (and the reading redacted) for one that can't see.
  *
- * A call that fails because the session is gone is reconnected and made
- * once more: a session the server does not know has nothing left to run.
+ * Browser actions can succeed even when a connection drops before the
+ * response. Only known read operations are safe to retry automatically.
  */
 export default function mcpHarnessTool({
     name,
@@ -51,14 +52,17 @@ export default function mcpHarnessTool({
     image_focus,
     redact = (text) => text,
 }: Params): HarnessTool {
+    const browser = tool.name.startsWith("browser_");
+    const timeout = !browser ? AppData.McpToolTimeoutMs :
+        ["browser_wait_for", "browser_file_upload", "browser_download"].includes(tool.name) ? 120_000 : 40_000;
     const call = async ({ args, signal }: { args: Record<string, unknown>; signal: AbortSignal }) => {
         const connected = typeof client == "function" ? await client() : client;
 
         const { text, images } = mcpResultToText({
             result: await connected.callTool({ name: tool.name, arguments: args }, undefined, {
                 signal,
-                timeout: AppData.McpToolTimeoutMs,
-                resetTimeoutOnProgress: true,
+                timeout,
+                resetTimeoutOnProgress: !browser,
             }),
         });
 
@@ -82,9 +86,15 @@ export default function mcpHarnessTool({
             try {
                 return await call({ args, signal });
             } catch (error: unknown) {
-                if (!reconnect || !isLostMcpSession({ text: messageOf(error) })) throw redacted({ error, redact });
+                const text = messageOf(error);
+                const stalled = browser && /Request timed out|initializeServer: Timeout|browserBackend\.callTool: Timeout|MCP error -32001/i.test(text);
+                if (signal.aborted || !reconnect || !(stalled || isLostMcpSession({ text }))) throw redacted({ error, redact });
 
                 await reconnect().catch(() => null);
+                if (browser && !safeBrowserRead({ name: tool.name, args })) {
+                    throw new Error(redact(text) + " The action may have taken effect. Check the current page before attempting it again.");
+                }
+                signal.throwIfAborted();
 
                 try {
                     return await call({ args, signal });

@@ -179,7 +179,7 @@ export const AppData = {
      * `computer/` (the release workflow builds that tag), and bump
      * `ComputerWorkspaceLayout` too when existing computers must move to it.
      */
-    ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.6",
+    ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.7",
     ComputerContainerPrefix: `${SiteData["SiteSlug"]}-computer`,
     /**
      * Only a computer's workspace (`ComputerWorkspaceDir` in its
@@ -784,6 +784,8 @@ export const AppData = {
      * lower it.
      */
     UnattendedMaxToolSteps: UnlimitedLimit,
+    UnattendedRunTokens: 3_000_000,
+    UnattendedContextTokens: 64_000,
     /**
      * Prompt tokens one run may spend in all (every turn resends the
      * prompt): past it the next turn is the wrap up. The one bound that

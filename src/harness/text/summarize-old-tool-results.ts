@@ -66,7 +66,7 @@ export default async function summarizeOldToolResults({
 
         if (message.role != "tool" || typeof message.content != "string") continue;
         if (message.content.length < AppData.SummarizeMinResultChars) continue;
-        if (message.content.includes("[Trimmed:") || message.content.includes("[Summarized:")) continue;
+        if (message.content.startsWith("[Condensed research.") || message.content.includes("[Trimmed:") || message.content.includes("[Summarized:")) continue;
 
         picked.push(index);
         // Assume the summary saves most of it; the real figure is counted below.

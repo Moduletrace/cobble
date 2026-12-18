@@ -170,7 +170,9 @@ test("opencode retrying a refused call forever is stopped as soon as it logs the
     const dir = await mkdtemp("/tmp/cobble-fake-");
     try {
         await Bun.write(dir + "/opencode", `#!${process.execPath}
-console.error("level=ERROR service=llm stream error: Free usage limit reached");
+process.stderr.write("level=ERROR service=llm stream error: ");
+await Bun.sleep(100);
+console.error("Free usage limit reached. Free models work in OpenCode (https://opencode.ai)");
 await Bun.sleep(60000);
 `);
         await chmod(dir + "/opencode", 0o700);
@@ -180,7 +182,7 @@ await Bun.sleep(60000);
             await turn({ provider: "opencode", account: ${JSON.stringify("e".repeat(32))}, model: "opencode/free", messages: [],
                 tools: [], signal: new AbortController().signal, deadline: Date.now() + 30000 }).catch(error => console.log(error.message));
         `], { env: { PATH: dir, HOME: dir }, stdout: "pipe", stderr: "pipe" });
-        expect((await new Response(child.stdout).text()).trim()).toBe("rate_limit");
+        expect((await new Response(child.stdout).text()).trim()).toBe("opencode_free_restricted");
         expect(Date.now() - started).toBeLessThan(15000);
     } finally {
         await rm(dir, { recursive: true, force: true });

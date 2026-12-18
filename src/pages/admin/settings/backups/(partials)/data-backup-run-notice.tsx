@@ -5,8 +5,7 @@ import type { DataBackupRunKind } from "@/src/types";
 
 type Props = {
     /**
-     * True under the database snapshots, which show only a snapshot
-     * restore; the data archives show the rest.
+     * True for database snapshots and their restores.
      */
     database?: boolean;
 };
@@ -20,9 +19,10 @@ export default function DataBackupRunNotice({ database }: Props) {
     const { run, error, error_kind } = useContext(DataBackupRunContext);
 
     const isMine = (kind?: DataBackupRunKind) =>
-        database ? kind == "db_restore" : kind != "db_restore";
+        Boolean(database) === (kind == "db_restore" || kind == "db_backup");
 
     if (run && isMine(run.kind)) {
+        if (run.kind == "db_backup") return <Tag color="gray">Creating and verifying database backup…</Tag>;
         if (run.kind == "archive") {
             return <Tag color="gray">Archiving, this can take a while...</Tag>;
         }

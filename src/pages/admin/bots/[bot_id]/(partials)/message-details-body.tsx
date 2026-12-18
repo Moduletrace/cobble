@@ -42,6 +42,7 @@ type Props = {
 export default function MessageDetailsBody({ details, tool_log, jobs, trace_loading }: Props) {
     const { totals, models, calls, failures, failed_calls, job } = details;
     const { providers, model_names, first_at, job_kind, job_took } = messageDetailsFacts({ details });
+    const cached = calls.reduce((sum, call) => sum + call.cached_tokens, 0);
     const [open_call, set_open_call] = useState<number>();
     const entries = useMemo(() => (jobs ? callTurnEntries({ calls, jobs }) : {}), [calls, jobs]);
     const opened = open_call == undefined ? -1 : calls.findIndex((call) => call.id == open_call);
@@ -60,7 +61,7 @@ export default function MessageDetailsBody({ details, tool_log, jobs, trace_load
             <MessageDetailRow label={model_names.length > 1 ? "Models" : "Model"} value={model_names.join(", ") || "-"} />
             <MessageDetailRow
                 label="Tokens"
-                value={`${formatTokens({ tokens: totals.total_tokens })} (${totals.prompt_tokens.toLocaleString()} in, ${totals.completion_tokens.toLocaleString()} out)`}
+                value={`${formatTokens({ tokens: totals.total_tokens })} (${totals.prompt_tokens.toLocaleString()} in including ${cached.toLocaleString()} cached and ${Math.max(0, totals.prompt_tokens - cached).toLocaleString()} uncached, ${totals.completion_tokens.toLocaleString()} out)`}
                 title={`${totals.total_tokens.toLocaleString()} tokens`}
             />
             <MessageDetailRow label="Cost" value={costLabel({ cost: totals.cost })} />

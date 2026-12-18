@@ -3,7 +3,7 @@ import { AppData } from "@/src/data/app-data";
 import { HookRunnerProtocol, HookRunnerScript, HookRunnerVersion } from "@/src/data/hook-runner-script";
 import runComputerCommand from "@/src/functions/backend/computers/run-computer-command";
 import writeComputerFile from "@/src/functions/backend/computers/write-computer-file";
-import { logError } from "@/src/functions/backend/logger";
+import logEvent, { logError } from "@/src/functions/backend/logger";
 import composeComputerEnvFiles from "@/src/harness/tools/computer/compose-computer-env-files";
 import type { HookRunnerSync } from "@/src/types";
 import computerNotReadyMessage from "@/src/utils/computer-not-ready-message";
@@ -298,6 +298,13 @@ async function runGroup({
 
         if (result.running && result.pid) {
             sync.running += 1;
+            if (hook.runner_last_error) {
+                await logEvent({
+                    title: "Hook runner recovered", category: "hook", user_id: Number(hook.user_id),
+                    plain_text: "The runner for hook #" + id + " is running again.",
+                    metadata: { hook_id: id, computer_id: group.computer_id },
+                }).catch(() => {});
+            }
             if (Number(result.started_at) != Number(hook.runner_started_at) || !hook.runner_pid) sync.started += 1;
 
             await BunSQLite.sql({
@@ -336,7 +343,7 @@ async function recordRunnerFailure({ hook, sync, error }: { hook: HookRow; sync:
         values: [Date.now(), message, Number(hook.id)],
     });
 
-    if (hook.runner_last_error == message) return;
+    if (hook.runner_last_error) return;
 
     await logError({
         title: `"${hook.title || `Hook ${hook.id}`}" runner isn't running`,

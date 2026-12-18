@@ -1,7 +1,7 @@
 import { isUnlimitedLimit, type RunLimit } from "@/src/utils/run-limit";
 
 /**
- * The six limits the run limits form saves, and what each is called.
+ * The limits the run limits form saves, and what each is called.
  */
 export type RunLimitFieldKey =
     | "task_steps"
@@ -9,6 +9,8 @@ export type RunLimitFieldKey =
     | "unattended_steps"
     | "run_tokens"
     | "context_tokens"
+    | "unattended_run_tokens"
+    | "unattended_context_tokens"
     | "model_rest_seconds";
 
 export const RunLimitFieldLabels: Record<RunLimitFieldKey, string> = {
@@ -17,6 +19,8 @@ export const RunLimitFieldLabels: Record<RunLimitFieldKey, string> = {
     unattended_steps: "Tool steps per routine or hook call",
     run_tokens: "Tokens per run",
     context_tokens: "Working context",
+    unattended_run_tokens: "Tokens per routine or hook call",
+    unattended_context_tokens: "Working context per routine or hook call",
     model_rest_seconds: "Model rest after a failure",
 };
 

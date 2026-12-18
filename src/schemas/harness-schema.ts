@@ -194,6 +194,8 @@ const tokenLimit = ({ min, max, label }: { min: number; max: number; label: stri
 export const SaveRunLimitsRequestSchema = z.object({
     task_steps: stepLimit(),
     reply_steps: stepLimit(),
+    unattended_run_tokens: tokenLimit({ min: AppData.RunMaxPromptTokensMin, max: AppData.RunMaxPromptTokensMax, label: "Tokens per routine or hook call" }).optional(),
+    unattended_context_tokens: tokenLimit({ min: AppData.HarnessContextBudgetMinTokens, max: AppData.HarnessContextBudgetMaxTokens, label: "Working context per routine or hook call" }).optional(),
     unattended_steps: stepLimit().default(0),
     run_tokens: tokenLimit({
         min: AppData.RunMaxPromptTokensMin,

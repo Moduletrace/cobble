@@ -140,3 +140,13 @@ describe("fitTranscriptToContext names what is over the working context", () => 
         expect(result.over_budget).toBe(false);
     });
 });
+
+test("keeps a research URL even when it falls between the retained excerpts", () => {
+    const url = "https://example.org/source";
+    const messages: HarnessMessage[] = [{
+        role: "tool", tool_call_id: "r", content: "[Condensed research. Details]\n" + "a".repeat(2000) + "\n" + url + "\n" + "b".repeat(2000),
+    }];
+    fitTranscriptToContext({ ...params, transcript: messages });
+    expect(messages[0]!.content).toContain(url);
+    expect(messages[0]!.content).toContain("[Trimmed:");
+});

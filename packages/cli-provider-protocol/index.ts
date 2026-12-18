@@ -68,11 +68,15 @@ export const status = z.object({
 });
 export const errors = {
     authentication: "Sign in to the CLI in the companion container.",
+    opencode_free_restricted: "OpenCode refused this free model with native tools disabled. Choose a different model or add a fallback in Models.",
     rate_limit: "The CLI account has reached its usage limit. Try again after it resets.",
     invalid_output: "The CLI returned an invalid structured reply.",
     context_overflow: "The conversation is too long for this CLI model's context window. Start a new session, or work in smaller pieces.",
     native_action: "The CLI attempted a native action. Check its version and configuration.",
-    process: "The CLI process failed. Check its installation and selected model.",
+    startup: "The companion could not start the CLI or read its version. Check the companion image and available resources.",
+    discovery: "The CLI returned no model catalog. Check the service connection and refresh models.",
+    model_unavailable: "The selected model is unavailable for this CLI account. Refresh models and choose an available model.",
+    process: "The CLI exited before returning a reply. Check the companion and selected model.",
     timeout: "The CLI generation timed out.",
     cancelled: "CLI generation stopped.",
     output_limit: "The CLI exceeded the response size limit.",

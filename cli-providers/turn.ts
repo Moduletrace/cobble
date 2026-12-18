@@ -117,13 +117,18 @@ async function generateTurn({ provider, account, model, messages, tools = [], si
                     onText(text);
                 }
             }
-            return Buffer.concat(chunks).toString();
+            const full = Buffer.concat(chunks).toString();
+            if (stream === child.stderr && driver.watch && full && !full.endsWith("\n")) {
+                const problem = driver.watch(full + "\n");
+                if (problem) stop(problem);
+            }
+            return full;
         }
         try {
             const [code, stdout, stderr] = await Promise.all([
                 child.exited,
                 read(child.stdout, driver.complete && (text => { if (driver.complete!(text)) stop(); })),
-                read(child.stderr, driver.watch && (text => { const found = driver.watch!(text); if (found) stop(found); })),
+                read(child.stderr, driver.watch && (text => { const found = driver.watch!(text.slice(0, text.lastIndexOf("\n") + 1)); if (found) stop(found); })),
             ]);
             if (stopped) throw stopped;
             if (code !== 0 && !answered) {

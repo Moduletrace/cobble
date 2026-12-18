@@ -98,6 +98,13 @@ Do not run the dev helper alongside an installed companion.
    settings. Try a short message and a tool request. Check the message
    details for the model, tool calls and reported tokens.
 
+**OpenCode Free** can list a model but refuse a request when native tools
+are disabled. Cobble keeps those tools disabled. If OpenCode says its free
+models only work in OpenCode, Cobble tries the next configured fallback
+and skips the refused model for the rest of that run. Without a fallback,
+the run stops after one refusal. Choose another model or add a fallback
+under **Text**. Ordinary usage limits still follow the usual retry rules.
+
 Codex, OpenCode, Pi and Antigravity list the models the account reaches
 (Codex its visible entries, with their windows where the CLI states them).
 Qwen Code and MiniMax Code ship a fixed list per companion release, like

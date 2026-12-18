@@ -39,6 +39,8 @@ const changeLimitsLine = [
     `${generalSettingsRef({ section: "run-limits", field: "reply_steps" })} per chat reply,`,
     `${generalSettingsRef({ section: "run-limits", field: "unattended_steps" })} per routine or hook call,`,
     `${generalSettingsRef({ section: "run-limits", field: "run_tokens" })} tokens per run,`,
+    generalSettingsRef({ section: "run-limits", field: "unattended_run_tokens" }) + " routine and hook prompt budget,",
+    generalSettingsRef({ section: "run-limits", field: "unattended_context_tokens" }) + " routine and hook context,",
     `${generalSettingsRef({ section: "run-limits", field: "context_tokens" })} working context.`,
 ].join(" ");
 
@@ -58,7 +60,11 @@ const contextToday = (value: RunLimit | null) => {
 };
 
 const todayLine = ({ current }: { current: CurrentRunLimits }) =>
-    `Today's settings: ${limitText({ value: current.task_steps, none: "an unrecorded number of" })} steps per task, ${limitText({ value: current.reply_steps, none: "an unrecorded number of" })} per reply, ${limitText({ value: current.unattended_steps, none: "an unrecorded number of" })} per routine or hook call, ${limitText({ value: current.run_tokens, none: "an unrecorded number of" })} prompt tokens per run, ${contextToday(current.context_tokens)} of working context per turn.`;
+    `Today's settings: ${limitText({ value: current.task_steps, none: "an unrecorded number of" })} steps per task, ${limitText({ value: current.reply_steps, none: "an unrecorded number of" })} per reply, ${limitText({ value: current.unattended_steps, none: "an unrecorded number of" })} per routine or hook call, ${limitText({ value: current.run_tokens, none: "an unrecorded number of" })} prompt tokens per run, ${contextToday(current.context_tokens)} of working context per turn.` +
+    (current.unattended_run_tokens && current.unattended_context_tokens
+        ? " Routines and hooks also have " + limitText({ value: current.unattended_run_tokens, none: "unrecorded" }) +
+          " prompt tokens per run and " + contextToday(current.unattended_context_tokens) + " of working context. The smaller limits apply."
+        : "");
 
 /**
  * What one run spent, in the shape a bot reports it: what it cost, the

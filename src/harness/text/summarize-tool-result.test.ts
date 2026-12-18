@@ -36,3 +36,17 @@ describe("summarizeToolResult", () => {
         ).toBeNull();
     });
 });
+
+test("research keeps original references with and without a summarizing model", async () => {
+    const url = "https://example.org/article";
+    const text = JSON.stringify({ request_id: "abc", results: [{ url, title: "Headline", content: long }] });
+    for (const summary of [null, "Short summary."]) {
+        const out = await summarizeToolResult({
+            name: "tavily_search__tavily_search", arguments: "{}", text, ok: true, unattended: true, summarize: async () => summary,
+        });
+        expect(out).toContain(url);
+        expect(out).toContain("abc");
+        expect(out).toContain(summary ?? "Headline");
+        expect(out!.length).toBeLessThan(4000);
+    }
+});

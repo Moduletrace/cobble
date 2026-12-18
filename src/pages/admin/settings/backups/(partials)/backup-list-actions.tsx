@@ -15,7 +15,7 @@ import { DataBackupRunContext } from "../(data)/data-backup-run-context";
 export default function BackupListActions() {
     const { loading, setLoading, status, setStatus } = useStatus();
     const [uploading, setUploading] = useState(false);
-    const { run } = useContext(DataBackupRunContext);
+    const { run, track } = useContext(DataBackupRunContext);
 
     const create_backup = async () => {
         setStatus(undefined);
@@ -23,8 +23,9 @@ export default function BackupListActions() {
 
         const res = await createBackup();
 
-        if (res.success) {
-            window.location.reload();
+        if (res.run) {
+            track(res.run);
+            setLoading(false);
             return;
         }
 
@@ -43,7 +44,7 @@ export default function BackupListActions() {
                 variant="outlined"
                 color="gray"
                 beforeIcon={<Upload />}
-                disabled={Boolean(run)}
+                disabled={loading || Boolean(run)}
                 onClick={() => {
                     setUploading(true);
                 }}
@@ -54,7 +55,7 @@ export default function BackupListActions() {
                 title="Create Backup"
                 beforeIcon={<DatabaseBackup />}
                 loading={loading}
-                disabled={Boolean(run)}
+                disabled={loading || Boolean(run)}
                 onClick={() => {
                     create_backup();
                 }}

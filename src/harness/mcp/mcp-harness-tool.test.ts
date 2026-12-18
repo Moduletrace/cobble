@@ -77,3 +77,22 @@ describe("mcpHarnessTool", () => {
         expect(broken.calls).toBe(2);
     });
 });
+
+test("never replay browser actions on ambiguous timeouts or resets", async () => {
+    for (const name of ["browser_click", "browser_tabs", "browser_file_upload", "browser_evaluate", "browser_type"]) {
+        for (const error of ["ECONNRESET", "MCP error -32001: Request timed out"]) {
+            const broken = fakeClient({ fail: () => error });
+            const call = mcpHarnessTool({ tool: { ...tool, name }, client: broken as unknown as Client, reconnect: async () => {} });
+            await expect(call.run({ args: { action: "close" }, signal: new AbortController().signal })).rejects.toThrow("may have taken effect");
+            expect(broken.calls).toBe(1);
+        }
+    }
+});
+
+test("a read can recover when Playwright stalls after connecting", async () => {
+    let calls = 0;
+    const client = fakeClient({ fail: () => ++calls === 1 ? "async initializeServer: Timeout 30000ms exceeded" : null });
+    const call = mcpHarnessTool({ tool, client: client as unknown as Client, reconnect: async () => {} });
+    expect(await call.run({ args: {}, signal: new AbortController().signal })).toBe("The page.");
+    expect(calls).toBe(2);
+});

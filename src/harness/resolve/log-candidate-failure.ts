@@ -30,13 +30,13 @@ export default async function logCandidateFailure({ harness, candidate, error, r
         ? " It stays benched until the run limits change or the app restarts."
         : rests_until
           ? ` It rests for ${Math.max(1, Math.round((rests_until - Date.now()) / 1000))} seconds.`
-          : " It isn't benched; the next model takes this call.";
+          : "";
 
     try {
         await logEvent({
             title: "Model failed",
             category: "llm",
-            plain_text: `${candidate.model.slug} on ${provider} failed a ${harness} call (${candidate.source} pick): ${error.message}.${rest}`,
+            plain_text: `${candidate.model.slug} on ${provider} failed a ${harness} call (${candidate.source} pick): ${error.message.replace(/\.$/, "")}.${rest}`,
             details: [
                 { label: "Model", value: candidate.model.slug },
                 { label: "Provider", value: provider },
@@ -47,6 +47,7 @@ export default async function logCandidateFailure({ harness, candidate, error, r
                 harness,
                 candidate_key: candidate.key,
                 source: candidate.source,
+                code: error.code,
                 status: error.status,
                 retryable: error.retryable,
                 provider_wide: error.provider_wide,

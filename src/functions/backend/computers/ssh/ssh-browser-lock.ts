@@ -1,3 +1,4 @@
+import globalCache from "@/src/utils/global-cache";
 import createKeyLock from "@/src/utils/create-key-lock";
 
 /**
@@ -6,6 +7,8 @@ import createKeyLock from "@/src/utils/create-key-lock";
  * two runs never start Playwright MCP side by side (the second would stop
  * the first through its pid file) and nothing starts it mid-removal.
  */
-const sshBrowserLock = createKeyLock();
+const slot = globalCache<ReturnType<typeof createKeyLock>>({ name: "cobble.sshBrowserLock" });
+const sshBrowserLock = slot.get() ?? createKeyLock();
+slot.set(sshBrowserLock);
 
 export default sshBrowserLock;

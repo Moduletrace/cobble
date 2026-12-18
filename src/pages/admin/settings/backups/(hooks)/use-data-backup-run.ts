@@ -6,8 +6,7 @@ import type { DataBackupRun, DataBackupRunKind, DataBackupStatus } from "@/src/t
 import type { DataBackupRunState } from "../(data)/data-backup-run-context";
 
 /**
- * Follows a whole-data archive or restore, or a database snapshot
- * restore, which run in the background on the server, by polling `data-status` every `AppData.DataBackupPollMs`.
+ * Follows snapshots, archives and restores, which run in the background on the server, by polling `data-status` every `AppData.DataBackupPollMs`.
  * An archive reloads the page once it is written. A restore restarts the
  * app, so failed polls are expected and the page reloads once the status
  * comes from a new boot (or after `AppData.DataRestoreWaitMs` anyway).
@@ -30,6 +29,7 @@ export default function useDataBackupRun(): DataBackupRunState {
         const deadline = Date.now() + AppData.DataRestoreWaitMs;
         let timeout: ReturnType<typeof setTimeout> | undefined;
         let stopped = false;
+        let failures = 0;
 
         const fail = (msg: string) => {
             setError(msg);
@@ -40,18 +40,18 @@ export default function useDataBackupRun(): DataBackupRunState {
         const poll = async () => {
             const res = await adminFetchHandler({
                 url: "/api/admin/backups/data-status",
-            });
+            }).catch(() => null);
 
             if (stopped) return;
 
-            const current = res.success
+            const current = res?.success
                 ? (res.singleRes as DataBackupStatus | undefined)?.run
                 : undefined;
             const restarted = Boolean(
                 current && current.boot_id != active.boot_id,
             );
 
-            if (active.kind != "archive") {
+            if (active.kind == "restore" || active.kind == "db_restore") {
                 if (restarted || Date.now() > deadline) {
                     window.location.reload();
                     return;
@@ -66,19 +66,18 @@ export default function useDataBackupRun(): DataBackupRunState {
                     );
                     return;
                 }
-            } else if (current) {
+            } else if (!current) {
+                if (++failures >= 5) return fail("Lost contact with the server. Refresh to check backup status.");
+            } else {
+                failures = 0;
+                if (restarted || current.started_at !== active.started_at || current.kind !== active.kind) return fail("Backup status changed. Refresh to check the snapshot list.");
                 if (current.status == "done") {
                     window.location.reload();
                     return;
                 }
 
                 if (current.status == "failed") {
-                    fail(current.error || `Couldn't create archive`);
-                    return;
-                }
-
-                if (restarted) {
-                    fail(`The app restarted before the archive was finished`);
+                    fail(current.error || "Could not create the backup.");
                     return;
                 }
             }

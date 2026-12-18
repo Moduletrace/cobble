@@ -1,5 +1,6 @@
 import type { SshTarget } from "@/src/functions/backend/db/computers/grab-computer-target";
 import saveSshBrowserState from "@/src/functions/backend/db/computers/save-ssh-browser-state";
+import globalCache from "@/src/utils/global-cache";
 import AppError from "@/src/utils/app-error";
 import runSshBrowserScript from "./run-ssh-browser-script";
 import sshBrowserLock from "./ssh-browser-lock";
@@ -21,7 +22,32 @@ type Params = {
  * folder is gone (or was set up by an older version) is marked not set up,
  * so runs stop trying.
  */
-export default async function ensureSshBrowser({ computer, signal }: Params) {
+const slot = globalCache<Map<number, Promise<void>>>({ name: "cobble.sshBrowserStarts" });
+const starting = slot.get() ?? new Map<number, Promise<void>>();
+slot.set(starting);
+
+export default async function ensureSshBrowser(params: Params) {
+    const id = params.computer.computer_id;
+    params.signal?.throwIfAborted();
+    let pending = starting.get(id);
+    if (!pending) {
+        const started = Date.now();
+        pending = start({ computer: params.computer }).finally(() => {
+            starting.delete(id);
+            console.info("SSH browser startup", { computer_id: id, duration_ms: Date.now() - started });
+        });
+        starting.set(id, pending);
+    }
+    const { signal } = params;
+    if (!signal) return pending;
+    await new Promise<void>((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+    });
+}
+
+async function start({ computer, signal }: Params) {
     await sshBrowserLock.run({
         key: computer.computer_id,
         task: async () => {

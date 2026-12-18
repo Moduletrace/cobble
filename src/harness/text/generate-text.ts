@@ -32,6 +32,7 @@ export type GenerateTextParams = {
      * Resolved for the text harness when not given.
      */
     candidates?: HarnessCandidate[];
+    restricted_candidates?: Set<string>;
     /**
      * Tried first: the model the run already uses.
      */
@@ -102,6 +103,7 @@ export default async function generateText({
     messages,
     tools,
     candidates,
+    restricted_candidates,
     prefer_key,
     max_tokens,
     limits,
@@ -126,6 +128,7 @@ export default async function generateText({
     const { result, candidate } = await withCandidates<ChatAnswer>({
         harness: "text",
         candidates: resolved,
+        restricted_candidates,
         prefer_key,
         on_success: async ({ candidate: answered, result: answer, failed, resting }): Promise<void> =>
             await recordHarnessUsage({

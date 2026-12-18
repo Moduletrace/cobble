@@ -80,14 +80,17 @@ export default function toHarnessError({
           ? `\n${provider_name}'s content filter refused this run: something in the conversation or what its tools read was flagged, not necessarily your message. Run it again with a narrower request, or use a model from another provider under Settings > Models.`
           : "";
 
-    const retryable = !filtered && ([408, 409, 425, 429].includes(status) || status >= 500);
+    const rate_limited = status === 429 || /temporarily rate[- ]limited upstream|rate limit exceeded/i.test(detail);
+    const retry_seconds = rate_limited && detail.match(/retry (?:after|in) (\d{1,6})\s*s(?:econds?)?\b/i);
+    const retryable = !filtered && (rate_limited || [408, 409, 425].includes(status) || status >= 500);
 
     return new HarnessError({
         message: `${redactProviderError({ text: `${provider_name}: ${detail}${address}${hint}` }).slice(0, overflow || filtered ? 320 : 400)}${advice}`,
         status,
         retryable,
         fatal: overflow || filtered,
-        retry_at: retryable && headers ? parseRetryAt({ headers }) : undefined,
+        retry_at: retryable ? (headers && parseRetryAt({ headers })) ??
+            (retry_seconds ? Date.now() + Number(retry_seconds[1]) * 1000 : undefined) : undefined,
         provider_wide: status == 401 || status == 402,
         candidate_key,
         method,

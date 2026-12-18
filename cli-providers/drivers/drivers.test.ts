@@ -51,6 +51,16 @@ test("Claude: the schema's StructuredOutput call is the answer, read from the re
     expect(() => parseTurn("claude-code", lines({ type: "result", subtype: "error_max_turns", is_error: false }))).toThrow("invalid_output");
 });
 
+test("opencode keeps native tools disabled and distinguishes its free model restriction from quota", () => {
+    const message = "Free usage limit reached. Free models work in OpenCode (https://opencode.ai)";
+    expect(JSON.parse(drivers.opencode.env("/tmp/account").OPENCODE_CONFIG_CONTENT!).permission).toBe("deny");
+    expect(() => parseTurn("opencode", lines({ type: "error", error: { data: { message } } }))).toThrow(/^opencode_free_restricted$/);
+    expect(drivers.opencode.watch!('level=ERROR message="stream error" error.error="AI_APICallError: ' + message + '"')?.kind)
+        .toBe("opencode_free_restricted");
+    expect(drivers.opencode.watch!("level=ERROR stream error: Free usage limit reached. Try again tomorrow.")?.kind)
+        .toBe("rate_limit");
+});
+
 test("opencode: text parts make the reply, steps add up the usage, a tool is refused", () => {
     const out = lines(
         { type: "step_start" },

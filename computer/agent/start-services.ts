@@ -1,3 +1,4 @@
+import { watchBrowser } from "./browser-watchdog";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { AgentState } from "./agent-state";
@@ -131,12 +132,13 @@ export default async function startServices({ parking }: { parking: BrowserParki
         },
     });
 
+    const startupDeadline = Date.now() + 30000;
     await waitUntil({
-        check: () => isPortAnswering({ url: `http://127.0.0.1:${AgentConfig.CdpPort}/json/version` }),
+        check: async () => Date.now() >= startupDeadline || isPortAnswering({ url: `http://127.0.0.1:${AgentConfig.CdpPort}/json/version` }),
         every_ms: 500,
     });
 
-    log({ name: "browser", message: `DevTools answers on ${AgentConfig.CdpPort}` });
+    log({ name: "browser", message: `Starting browser tools for DevTools on ${AgentConfig.CdpPort}` });
 
     const mcp = superviseProcess({
         name: "mcp",
@@ -199,7 +201,7 @@ export default async function startServices({ parking }: { parking: BrowserParki
         gid,
     });
 
-    return [terminal, mcp, browser, bus, display];
+    return [watchBrowser({ browser, mcp, cdp_port: AgentConfig.CdpPort, mcp_port: AgentConfig.McpPort }), terminal, mcp, browser, bus, display];
 }
 
 /**

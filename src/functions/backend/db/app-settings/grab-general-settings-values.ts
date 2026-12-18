@@ -53,6 +53,8 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
         "run-limits": {
             task_steps: run_limits?.task_steps ?? null,
             reply_steps: run_limits?.reply_steps ?? null,
+            unattended_run_tokens: run_limits?.unattended_run_tokens ?? null,
+            unattended_context_tokens: run_limits?.unattended_context_tokens ?? null,
             unattended_steps: run_limits?.unattended_steps ?? null,
             run_tokens: run_limits?.run_tokens ?? null,
             context_tokens: run_limits?.context_tokens ?? null,

@@ -6,6 +6,8 @@ import RunLimitsForm from "./run-limits-form";
 const limits: RunLimitsOverview = {
     task_steps: "unlimited",
     reply_steps: "unlimited",
+    unattended_run_tokens: 3000000,
+    unattended_context_tokens: 64000,
     unattended_steps: "unlimited",
     run_tokens: 250_000,
     context_tokens: 120_000,

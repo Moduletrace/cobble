@@ -106,11 +106,10 @@ stop_all() {
 
 # Waits for a check to pass, up to START_WAIT seconds.
 wait_for() {
-    i=0
-    while [ "$i" -lt "$((START_WAIT * 4))" ]; do
+    local deadline=$((SECONDS + START_WAIT))
+    while [ "$SECONDS" -lt "$deadline" ]; do
         if "$@"; then return 0; fi
         sleep 0.25
-        i=$((i + 1))
     done
     return 1
 }
@@ -120,7 +119,10 @@ socket_up() {
 }
 
 cdp_up() {
-    port_open "$CDP"
+    port_open "$CDP" && "$NODE" -e '
+        fetch("http://127.0.0.1:" + process.argv[1] + "/json/version", {signal: AbortSignal.timeout(2500)})
+            .then(r => r.json()).then(data => process.exit(data.webSocketDebuggerUrl ? 0 : 1)).catch(() => process.exit(1))
+    ' "$CDP"
 }
 
 cdp_down() {
@@ -128,7 +130,19 @@ cdp_down() {
 }
 
 mcp_up() {
-    port_open "$PORT"
+    port_open "$PORT" && "$NODE" -e '
+        const url = "http://127.0.0.1:" + process.argv[1] + "/mcp"
+        fetch(url, {method: "POST", signal: AbortSignal.timeout(3000),
+            headers: {"Content-Type":"application/json", Accept:"application/json, text/event-stream"},
+            body: JSON.stringify({jsonrpc:"2.0", id:1, method:"initialize",
+                params:{protocolVersion:"2025-03-26", capabilities:{}, clientInfo:{name:"health", version:"1"}}})
+        }).then(async r => {
+            const id = r.headers.get("mcp-session-id")
+            const ok = r.ok && (await r.text()).includes("protocolVersion")
+            if (id) await fetch(url, {method:"DELETE", headers:{"mcp-session-id":id}, signal:AbortSignal.timeout(1500)}).catch(()=>{})
+            process.exit(ok ? 0 : 1)
+        }).catch(() => process.exit(1))
+    ' "$PORT"
 }
 
 # Stops the browser and waits for its DevTools port to close, so the next
@@ -320,7 +334,7 @@ else
     fi
     $LAUNCH "$XVNC" ":$n" -geometry "\${SCREEN_W}x\${SCREEN_H}" -depth 24 \\
         -rfbunixpath "$DIR/vnc.sock" -rfbunixmode 0600 -SecurityTypes None \\
-        -AlwaysShared -nolisten tcp -desktop Cobble \${auth:+-auth "$auth"} \\
+        -AlwaysShared -FrameRate 20 -nolisten tcp -desktop Cobble \${auth:+-auth "$auth"} \\
         >"$DIR/xvnc.log" 2>&1 </dev/null &
     echo $! >"$DIR/xvnc.pid"
     echo "$n" >"$DIR/display"
@@ -333,7 +347,7 @@ if [ -f "$DIR/Xauthority" ]; then export XAUTHORITY="$DIR/Xauthority"; fi
 
 # The browser, launched as a person would, its window filling the screen.
 restarted=0
-if ! cdp_up; then
+if ! cdp_up && ! cdp_up; then
     stop_browser
     rm -f "$PROFILE/SingletonLock" "$PROFILE/SingletonSocket" "$PROFILE/SingletonCookie"
     $LAUNCH "$BROWSER" \\

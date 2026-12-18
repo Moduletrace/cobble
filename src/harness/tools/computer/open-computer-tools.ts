@@ -1,3 +1,4 @@
+import closeBrowserClient from "./close-browser-client";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { ComputerApi } from "@/src/functions/backend/computers/computer-fetch";
 import { AppData } from "@/src/data/app-data";
@@ -253,7 +254,7 @@ export default async function openComputerTools({
         return client;
     };
     const reconnect = async () => {
-        await link.client?.close().catch(() => null);
+        await closeBrowserClient({ client: link.client });
         link.client = null;
     };
     const context: ComputerToolContext = {
@@ -322,11 +323,11 @@ export default async function openComputerTools({
             envs: envs.map((env) => ({ key: env.key, description: env.description })),
             redact,
             close: async () => {
-                await link.client?.close().catch(() => {});
+                await closeBrowserClient({ client: link.client });
             },
         };
     } catch (error) {
-        await link.client?.close().catch(() => {});
+        await closeBrowserClient({ client: link.client });
         throw error;
     }
 }

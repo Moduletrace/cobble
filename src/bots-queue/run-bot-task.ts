@@ -40,6 +40,8 @@ import {
     grabHarnessMaxToolSteps,
     grabRunMaxPromptTokens,
     grabUnattendedMaxToolSteps,
+    grabUnattendedRunTokens,
+    grabUnattendedContextTokens,
 } from "@/src/functions/backend/db/app-settings/grab-run-limits";
 import grabBotComputers from "@/src/functions/backend/db/computers/grab-bot-computers";
 import grabBotPrompt from "@/src/functions/backend/db/bots/grab-bot-prompt";
@@ -907,8 +909,13 @@ export default async function runBotTask({
                 ],
             }),
             max_steps,
-            max_prompt_tokens: await grabRunMaxPromptTokens(),
-            context_budget: await grabContextBudgetTokens(),
+            unattended: scheduled || hooked,
+            max_prompt_tokens: scheduled || hooked
+                ? smallerRunLimit({ a: await grabRunMaxPromptTokens(), b: await grabUnattendedRunTokens() })
+                : await grabRunMaxPromptTokens(),
+            context_budget: scheduled || hooked
+                ? smallerRunLimit({ a: await grabContextBudgetTokens(), b: await grabUnattendedContextTokens() })
+                : await grabContextBudgetTokens(),
             bot_id: bot.id,
             workspace_id,
             signal,

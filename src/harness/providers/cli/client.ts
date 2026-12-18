@@ -7,12 +7,13 @@ import HarnessError from "../../harness-error";
 import type { HarnessChatParams } from "../../types";
 
 type Failure = keyof typeof errors;
-function refusal(error: Failure) {
+export function refusal(error: Failure) {
     return new HarnessError({
-        message: errors[error], code: error === "cancelled" ? "aborted" : "provider",
+        message: errors[error],
+        code: error === "cancelled" ? "aborted" : error === "opencode_free_restricted" ? "restricted" : "provider",
         status: error === "rate_limit" ? 429 : undefined,
         timed_out: error === "timeout",
-        provider_wide: ["authentication", "rate_limit", "incompatible", "unavailable"].includes(error),
+        provider_wide: ["authentication", "rate_limit", "incompatible", "startup", "unavailable"].includes(error),
         // Another model or a retry gets the same oversized transcript.
         fatal: error === "context_overflow",
         retryable: ["busy", "rate_limit", "timeout", "unavailable"].includes(error),
@@ -67,7 +68,7 @@ export async function cliStatus(provider: Provider, refresh = false, account?: s
     if (!refresh && cached && cached.until > Date.now()) return cached.info;
     cache.delete(key);
     const query = account ? "?account=" + account : "";
-    const parsed = status.safeParse(await request("providers/" + provider + "/models" + query, AbortSignal.timeout(20000)));
+    const parsed = status.safeParse(await request("providers/" + provider + "/models" + query, AbortSignal.timeout(60000)));
     if (!parsed.success || parsed.data.provider !== provider) throw refusal("incompatible");
     if (parsed.data.installed && parsed.data.cli_version !== testedVersions[provider]) throw refusal("incompatible");
     cache.set(key, { until: Date.now() + 15000, info: parsed.data });
@@ -76,8 +77,9 @@ export async function cliStatus(provider: Provider, refresh = false, account?: s
 
 export async function cliModels(provider: Provider, refresh = false, account?: string) {
     const info = await cliStatus(provider, refresh, account);
-    if (!info.installed || !info.models.length) throw refusal("process");
+    if (!info.installed) throw refusal("startup");
     if (!info.authenticated) throw refusal("authentication");
+    if (!info.models.length) throw refusal("discovery");
     return info.models.map(slug => ({
         slug,
         name: (provider === "copilot" && copilotFusion.find(option => option.slug === slug)?.name) || slug + " (CLI)",

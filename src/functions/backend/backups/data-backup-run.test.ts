@@ -97,3 +97,13 @@ describe("startDataBackupRun", () => {
         expect(isBackupRunning()).toBe(false);
     });
 });
+
+test("snapshot creation is asynchronous and exclusive with restores", async () => {
+    const task = deferred();
+    const run = startDataBackupRun({ kind: "db_backup", task: () => task.promise });
+    expect(run.status).toBe("running");
+    expect(() => startDataBackupRun({ kind: "db_restore", task: async () => "unexpected" })).toThrow(AppError);
+    task.resolve("snapshot");
+    await settle();
+    expect(grabDataBackupRun()).toMatchObject({ name: "snapshot", status: "done", kind: "db_backup" });
+});

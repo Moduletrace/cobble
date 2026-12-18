@@ -100,6 +100,7 @@ type Params = {
      * Unlimited or left out, only the run's other bounds end it.
      */
     max_prompt_tokens?: RunLimit;
+    unattended?: boolean;
     /**
      * A tighter cap on the working context (`grabContextBudgetTokens`),
      * when the install set one: the most each turn sends before old tool
@@ -458,6 +459,7 @@ export default async function runTextLoop({
     tools = [],
     max_steps = AppData.HarnessMaxToolSteps,
     max_prompt_tokens,
+    unattended = false,
     context_budget,
     signal = new AbortController().signal,
     stop_signal,
@@ -552,6 +554,8 @@ export default async function runTextLoop({
     ];
     const run_system = defer ? `${system}\n\n${deferredToolsNote({ tools: deferrable })}` : system;
     const media_cache = new Map<string, string>();
+    const restricted_candidates = new Set<string>();
+    const edits = new Map<string, number>();
     const transcript: HarnessMessage[] = [...messages];
 
     /**
@@ -899,6 +903,10 @@ export default async function runTextLoop({
         return { verdict: "sent_back" as const };
     };
 
+    // Reserve room for the current turn and the saving and reporting turns.
+    const wrapReserve = unattended && typeof max_prompt_tokens === "number"
+        ? Math.min(Math.floor(max_prompt_tokens / 4), start_context.tokens * (WrapUpSavingTurns + 2))
+        : 0;
     for (let index = 0; index <= step_ceiling + 1 + WrapUpSavingTurns; index++) {
         if (signal.aborted) {
             throw new HarnessError({ message: `Cancelled.`, code: "aborted" });
@@ -908,7 +916,7 @@ export default async function runTextLoop({
         const out_of_tokens = Boolean(
             typeof max_prompt_tokens == "number" &&
                 max_prompt_tokens > 0 &&
-                usage.prompt_tokens >= max_prompt_tokens,
+                usage.prompt_tokens + wrapReserve >= max_prompt_tokens,
         );
         /**
          * A stop is the run's own wrap up: no more work, one turn to say
@@ -1119,6 +1127,7 @@ export default async function runTextLoop({
                 messages: [{ role: "system", content: run_system }, ...transcript],
                 tools: definitions.length ? definitions : undefined,
                 candidates,
+                restricted_candidates,
                 prefer_key,
                 signal: callSignal(),
                 media_cache,
@@ -1139,7 +1148,7 @@ export default async function runTextLoop({
         }
 
         prefer_key = answer.candidate.key;
-        usage.prompt_tokens += answer.usage?.prompt_tokens || 0;
+        usage.prompt_tokens += answer.usage?.prompt_tokens || (unattended ? fit.estimated_tokens : 0);
         usage.completion_tokens += answer.usage?.completion_tokens || 0;
         usage.cost += answer.usage?.cost || 0;
 
@@ -1568,6 +1577,7 @@ export default async function runTextLoop({
                 already_read === undefined && !give_up
                     ? await summarizeToolResult({
                           name: call.name,
+                          unattended,
                           arguments: call.arguments,
                           text: result.text,
                           ok,
@@ -1577,7 +1587,17 @@ export default async function runTextLoop({
                           workspace_id,
                       })
                     : null;
-            const content = condensed ?? result.text;
+            let content = condensed ?? result.text;
+            if (ok && call.name === "computer_edit_file") {
+                const path = result.text.match(/^Edited (.+) \(/)?.[1];
+                if (path) {
+                    const count = (edits.get(path) ?? 0) + 1;
+                    edits.set(path, count);
+                    if (count === 3 || count % 8 === 0) {
+                        content += "\nYou have edited this file repeatedly. Batch the remaining changes in one script, verify the result once, then finish.";
+                    }
+                }
+            }
 
             /**
              * A deferred tool called without loading it ran all the same;
@@ -2002,7 +2022,7 @@ export default async function runTextLoop({
          * (`wrapUpPrompt`) than either note below.
          */
         const spent_out =
-            typeof max_prompt_tokens == "number" && max_prompt_tokens > 0 && usage.prompt_tokens >= max_prompt_tokens;
+            typeof max_prompt_tokens == "number" && max_prompt_tokens > 0 && usage.prompt_tokens + wrapReserve >= max_prompt_tokens;
 
         /**
          * Something produced, or a quarter of the budget gone without it:

@@ -1,3 +1,4 @@
+import closeBrowserClient from "./close-browser-client";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { AppData } from "@/src/data/app-data";
 import { ComputerMcpExcludedTools, ComputerMcpPath } from "@/src/dict/computer-dict";
@@ -47,7 +48,7 @@ export default async function openSshBrowserTools({ computer, home, redact, sign
     const link: { client: Client | null; restart: boolean } = { client: null, restart: false };
 
     const close = async () => {
-        await link.client?.close().catch(() => {});
+        await closeBrowserClient({ client: link.client });
         link.client = null;
         await tunnel?.close().catch(() => {});
         tunnel = null;
@@ -71,8 +72,7 @@ export default async function openSshBrowserTools({ computer, home, redact, sign
     };
 
     const reconnect = async () => {
-        await link.client?.close().catch(() => null);
-        link.client = null;
+        await close();
         link.restart = true;
     };
 

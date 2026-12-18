@@ -489,3 +489,18 @@ describe("prepareMessagesForModel", () => {
         });
     });
 });
+
+test("a rejected image is remembered only for this run", async () => {
+    let reads = 0;
+    const run = (cache: Map<string, string>) => prepareMessagesForModel({
+        messages, cache, signal, model: { input_modalities: ["text"] },
+        read_image: async () => { reads++; throw new Error("media could not be screened"); },
+        transcribe: async () => "ok",
+    });
+    const cache = new Map<string, string>();
+    await run(cache);
+    await run(cache);
+    expect(reads).toBe(1);
+    await run(new Map());
+    expect(reads).toBe(2);
+});

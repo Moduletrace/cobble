@@ -1,3 +1,4 @@
+import binaryVersion from "./binary-version";
 import { z } from "zod";
 import { chmod, rm } from "node:fs/promises";
 import { account as accountSchema, generation, kind, model, maxBytes, socketPath, testedVersions, version, type Provider } from "../packages/cli-provider-protocol";
@@ -17,14 +18,8 @@ const json = (body: object, status = 200) => Response.json({ version, ...body },
 async function inspect(provider: Provider, discover = false, account?: string) {
     const driver = drivers[provider];
     const identity = await accountFor(provider, account);
-    let cli_version = "";
-    let authenticated = false;
-    try {
-        const check = Bun.spawn([driver.binary, "--version"], { stdout: "pipe", stderr: "ignore", timeout: 5000, env: identity.env });
-        const output = await new Response(check.stdout).text();
-        cli_version = output.match(/\d+\.\d+\.\d+/)?.[0] ?? "";
-        if (await check.exited === 0 && cli_version) authenticated = await driver.status(identity);
-    } catch { /* Missing binary or inaccessible login state. */ }
+    const cli_version = await binaryVersion({ provider, env: identity.env });
+    const authenticated = !!cli_version && await driver.status(identity).catch(() => false);
     const configured = process.env[driver.modelsEnv];
     const listed = configured ? configured.split(",") : driver.defaultModels(identity);
     const models = [...new Set(listed.map(s => s.trim()).filter(s => model.safeParse(s).success))];
@@ -113,11 +108,11 @@ export async function handle(req: Request) {
         const answer = await enqueue(key, signal, async () => {
             queue_ms = Date.now() - started;
             const info = await inspect(input.provider, false, input.account);
-            if (!info.installed) throw new CliFailure("process");
+            if (!info.installed) throw new CliFailure("startup");
             if (info.cli_version !== testedVersions[input.provider]) throw new CliFailure("incompatible");
             if (!info.authenticated) throw new CliFailure("authentication");
             const curated = drivers[input.provider].curated(await accountFor(input.provider, input.account));
-            if (curated && !info.models.includes(input.model)) throw new CliFailure("process");
+            if (curated && !info.models.includes(input.model)) throw new CliFailure("model_unavailable");
             const params = { ...input, signal, deadline: started + input.timeout_ms };
             try {
                 return await turn(params);

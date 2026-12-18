@@ -4,7 +4,7 @@ import { AppData } from "@/src/data/app-data";
 import { ServiceKeeperProtocol, ServiceKeeperScript, ServiceKeeperVersion } from "@/src/data/service-keeper-script";
 import runComputerCommand from "@/src/functions/backend/computers/run-computer-command";
 import writeComputerFile from "@/src/functions/backend/computers/write-computer-file";
-import { logError } from "@/src/functions/backend/logger";
+import logEvent, { logError } from "@/src/functions/backend/logger";
 import composeComputerEnvFiles from "@/src/harness/tools/computer/compose-computer-env-files";
 import computerNotReadyMessage from "@/src/utils/computer-not-ready-message";
 import computerRunDirs, { type ComputerRunDirs } from "@/src/utils/computer-work-dirs";
@@ -303,14 +303,22 @@ async function runGroup({
                 Number(result.restarts) || 0,
                 result.healthy_at ? Number(result.healthy_at) : null,
                 result.health_output ? String(result.health_output).slice(0, AppData.ServiceErrorChars) : null,
-                error,
+                result.status === "starting" && !error ? row.last_error ?? null : error,
                 versions.get(id) || null,
                 Date.now(),
                 id,
             ],
         });
 
-        if (error && error != row.last_error && ["failed", "unhealthy", "backoff"].includes(result.status || "")) {
+        if (!error && row.last_error && result.pid && result.status === "running") {
+            await logEvent({
+                title: "Service recovered", category: "system", user_id: Number(row.user_id) || undefined,
+                plain_text: "Service " + (row.name || id) + " is running again.",
+                metadata: { service_id: id, computer_id: group.computer_id },
+            }).catch(() => {});
+        }
+
+        if (error && !row.last_error && ["failed", "unhealthy", "backoff"].includes(result.status || "")) {
             await logError({
                 title: `Service "${row.name || id}" isn't healthy`,
                 category: "system",
@@ -334,7 +342,7 @@ async function recordFailure({ row, error }: { row: ServiceRow; error: string })
         values: [Date.now(), message, Number(row.id)],
     });
 
-    if (row.last_error == message) return;
+    if (row.last_error) return;
 
     await logError({
         title: `Service "${row.name || row.id}" isn't running`,

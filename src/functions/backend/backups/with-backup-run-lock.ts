@@ -1,4 +1,7 @@
-let is_running = false;
+import globalCache from "@/src/utils/global-cache";
+
+// Creation, polling and restore routes can live in separate bundles.
+const lock = globalCache<boolean>({ name: "cobble.backupLock" });
 
 type Params<T> = {
     task: () => Promise<T>;
@@ -9,7 +12,7 @@ type Params<T> = {
  * background run can be refused before it starts.
  */
 export function isBackupRunning() {
-    return is_running;
+    return lock.get() === true;
 }
 
 /**
@@ -19,15 +22,15 @@ export function isBackupRunning() {
  * returned.
  */
 export default async function withBackupRunLock<T>({ task }: Params<T>) {
-    if (is_running) {
+    if (isBackupRunning()) {
         throw new Error(`Another backup or restore is already running`);
     }
 
-    is_running = true;
+    lock.set(true);
 
     try {
         return await task();
     } finally {
-        is_running = false;
+        lock.clear();
     }
 }

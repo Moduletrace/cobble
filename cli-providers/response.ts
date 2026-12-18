@@ -14,8 +14,8 @@ export const schema = JSON.stringify(z.toJSONSchema(envelope));
 export const claudeSchema = JSON.stringify(z.toJSONSchema(envelope, { target: "draft-7" }));
 
 export class CliFailure extends Error {
-    constructor(readonly kind: "authentication" | "rate_limit" | "invalid_output" | "context_overflow" | "native_action" |
-        "process" | "timeout" | "cancelled" | "output_limit" | "busy" | "incompatible" | "invalid_request" | "prompt_too_large",
+    constructor(readonly kind: "authentication" | "opencode_free_restricted" | "rate_limit" | "invalid_output" | "context_overflow" | "native_action" |
+        "startup" | "model_unavailable" | "process" | "timeout" | "cancelled" | "output_limit" | "busy" | "incompatible" | "invalid_request" | "prompt_too_large",
         readonly prompt_bytes?: number) {
         super(kind);
     }
@@ -23,12 +23,17 @@ export class CliFailure extends Error {
 
 // Never echo CLI diagnostics. They can contain credentials or the entire input.
 export function failure(message: string) {
+    // The gateway uses the same opening words for ordinary usage limits.
+    if (/free usage limit reached\.\s+free models work in opencode\b/i.test(message))
+        return new CliFailure("opencode_free_restricted");
     if (/not logged in|not signed in|please (log|sign) in|sign in required|authentication required|unauthorized|authentication failed|invalid api key|token expired|\b401\b/i.test(message))
         return new CliFailure("authentication");
     if (/prompt is too long|context.length.exceeded|maximum context length|exceeds? the (model's )?context window|input is too long/i.test(message))
         return new CliFailure("context_overflow");
     if (/rate.limit|usage.limit|quota exceeded|free usage limit|resource.exhausted|\b429\b/i.test(message))
         return new CliFailure("rate_limit");
+    if (/ModelNotFoundError|model.{0,80}(not found|does not exist|not available|unavailable)|unknown model/i.test(message))
+        return new CliFailure("model_unavailable");
     return new CliFailure("process");
 }
 

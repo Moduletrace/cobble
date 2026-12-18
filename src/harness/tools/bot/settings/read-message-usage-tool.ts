@@ -55,6 +55,8 @@ Long runs cost more than the work suggests because every turn resends the prompt
             const current_limits: CurrentRunLimits = {
                 task_steps: limits?.task_steps ?? limits?.task_default ?? 0,
                 reply_steps: limits?.reply_steps ?? limits?.reply_default ?? 0,
+                unattended_run_tokens: limits?.unattended_run_tokens,
+                unattended_context_tokens: limits?.unattended_context_tokens,
                 unattended_steps: limits?.unattended_steps ?? limits?.unattended_default ?? 0,
                 run_tokens: limits?.run_tokens ?? limits?.run_tokens_default ?? 0,
                 context_tokens: limits?.context_tokens ?? limits?.context_tokens_default ?? 0,

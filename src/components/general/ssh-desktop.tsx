@@ -43,6 +43,7 @@ export default function SshDesktop({ computer_id, name, className }: Props) {
     const host = useRef<HTMLDivElement>(null);
     const [phase, setPhase] = useState<Phase>("starting");
     const [error, setError] = useState("");
+    const retries = useRef(0);
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
@@ -54,6 +55,15 @@ export default function SshDesktop({ computer_id, name, className }: Props) {
 
         if (!element) return;
 
+        const started = performance.now();
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        let stable: ReturnType<typeof setTimeout> | undefined;
+        let handshake: ReturnType<typeof setTimeout> | undefined;
+        let restoreCanvas: (() => void) | undefined;
+        const reconnect = () => {
+            if (cancelled || retries.current >= 3) return;
+            retry = setTimeout(() => setAttempt(n => n + 1), 1000 * 2 ** retries.current++);
+        };
         setPhase("starting");
         setError("");
 
@@ -102,6 +112,7 @@ export default function SshDesktop({ computer_id, name, className }: Props) {
 
             if (!res?.success) {
                 setPhase("closed");
+                if (!res) reconnect();
                 setError(res?.msg || "Couldn't start the server's browser.");
                 return;
             }
@@ -111,15 +122,36 @@ export default function SshDesktop({ computer_id, name, className }: Props) {
             const protocol = location.protocol == "https:" ? "wss:" : "ws:";
 
             rfb = new RFB(element, `${protocol}//${location.host}/computers/${computer_id}/ssh-desktop`, { shared: true });
+            rfb.qualityLevel = 5;
+            rfb.compressionLevel = 5;
+            handshake = setTimeout(() => rfb?.disconnect(), 20000);
+            // noVNC copies each completed update to its visible canvas.
+            const canvas = element.querySelector("canvas")?.getContext("2d");
+            if (canvas) {
+                const draw = canvas.drawImage;
+                restoreCanvas = () => { canvas.drawImage = draw; };
+                canvas.drawImage = (...args: unknown[]) => {
+                    Reflect.apply(draw, canvas, args);
+                    restoreCanvas?.();
+                    performance.measure("SSH browser first frame", { start: started });
+                };
+            }
             rfb.scaleViewport = true;
             rfb.resizeSession = false;
             rfb.focusOnClick = true;
 
             rfb.addEventListener("connect", () => {
+                if (cancelled) return;
+                clearTimeout(handshake);
+                stable = setTimeout(() => { retries.current = 0; }, 30000);
                 setPhase("connected");
                 rfb?.focus();
             });
             rfb.addEventListener("disconnect", (event) => {
+                if (cancelled) return;
+                clearTimeout(stable);
+                clearTimeout(handshake);
+                reconnect();
                 rfb = null;
                 setPhase("closed");
                 setError((prev) =>
@@ -138,6 +170,10 @@ export default function SshDesktop({ computer_id, name, className }: Props) {
 
         return () => {
             cancelled = true;
+            clearTimeout(stable);
+            clearTimeout(handshake);
+            clearTimeout(retry);
+            restoreCanvas?.();
             element.removeEventListener("keydown", onKeyDown, true);
             element.removeEventListener("keyup", onKeyUp, true);
             rfb?.disconnect();
@@ -165,7 +201,7 @@ export default function SshDesktop({ computer_id, name, className }: Props) {
                         size="small"
                         variant="outlined"
                         color="gray"
-                        onClick={() => setAttempt((prev) => prev + 1)}
+                        onClick={() => { retries.current = 0; setAttempt((prev) => prev + 1); }}
                     >
                         Try again
                     </Button>

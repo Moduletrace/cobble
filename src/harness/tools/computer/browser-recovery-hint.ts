@@ -27,6 +27,7 @@ const SettleTimeout = /waiting for element to be visible, enabled and stable/i;
 export default function browserRecoveryHint({ name, text }: { name: string; text: string }) {
     if (!isBrowserTool({ name })) return "";
     if (!text.startsWith("Error:")) return "";
+    if (/Ref .* not found in the current page snapshot|does not match any elements/i.test(text)) return "Take a fresh browser_snapshot and use the new element reference.";
     if (SettleTimeout.test(text)) return browserSettleTimeoutNote;
     if (isLostMcpSession({ text })) return browserBridgeNote;
 

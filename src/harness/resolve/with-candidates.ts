@@ -19,6 +19,8 @@ type Params<T> = {
      */
     harness_of?: Map<string, HarnessKind>;
     candidates: HarnessCandidate[];
+    /** Models that refused this execution mode on an earlier turn of this run. */
+    restricted_candidates?: Set<string>;
     run: (candidate: HarnessCandidate) => Promise<T>;
     /**
      * The model a multi-step run already uses, so it doesn't switch models
@@ -76,6 +78,7 @@ export default async function withCandidates<T>({
     harness,
     harness_of,
     candidates,
+    restricted_candidates,
     run,
     prefer_key,
     on_success,
@@ -85,6 +88,10 @@ export default async function withCandidates<T>({
     now = Date.now,
 }: Params<T>): Promise<{ result: T; candidate: HarnessCandidate }> {
     const title = Harnesses.find((h) => h.value == harness)?.title || harness;
+
+    if (restricted_candidates?.size) {
+        candidates = candidates.filter((candidate) => !restricted_candidates.has(candidate.key));
+    }
 
     if (!candidates.length) {
         throw new HarnessError({
@@ -215,6 +222,7 @@ export default async function withCandidates<T>({
              */
             error.model_name ||= candidate.model.slug;
 
+            if (error.code === "restricted") restricted_candidates?.add(candidate.key);
             errors.push(error);
             failed.push(candidate.key);
 
@@ -277,6 +285,7 @@ export default async function withCandidates<T>({
             errors.length > 1
                 ? `${errors.length} ${title.toLowerCase()} models failed. Last error: ${last.message}`
                 : last.message,
+        code: last.code,
         status: last.status,
         retryable: errors.some((error) => error.retryable),
         retry_at: retry_ats.length ? Math.min(...retry_ats) : undefined,

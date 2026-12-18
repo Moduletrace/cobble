@@ -147,6 +147,8 @@ export const HarnessMaxToolStepsSettingKey = "harness_max_tool_steps";
  * routine run or a hook call. Unset means `AppData.UnattendedMaxToolSteps`.
  */
 export const UnattendedMaxToolStepsSettingKey = "unattended_max_tool_steps";
+export const UnattendedRunTokensSettingKey = "unattended_run_tokens";
+export const UnattendedContextTokensSettingKey = "unattended_context_tokens";
 
 /**
  * The `app_settings` key holding the prompt tokens one run may spend.

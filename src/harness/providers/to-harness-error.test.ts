@@ -216,3 +216,9 @@ describe("toHarnessError", () => {
         expect(error.retryable).toBe(true);
     });
 });
+
+test("uses a gateway's retry delay when it only appears in the message", () => {
+    const now = Date.now();
+    const error = toHarnessError({ status: 429, body: "Rate limit exceeded. Retry after 60s.", provider_name: "gateway" });
+    expect(error.retry_at).toBeGreaterThanOrEqual(now + 60000);
+});

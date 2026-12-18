@@ -13,6 +13,8 @@ type Live = {
      * What the viewer sent before the stream opened.
      */
     pending: Buffer[];
+    queued: number;
+    paused: boolean;
     closed: boolean;
 };
 
@@ -20,6 +22,14 @@ type Live = {
  * The SSH connections behind open screen sockets (`ssh_desktop`).
  */
 const live = new WeakMap<ServerWebSocket<WebSocketSession>, Live>();
+
+function flush({ entry }: { entry: Live }) {
+    while (entry.stream && !entry.closed && !entry.paused && entry.pending.length) {
+        const chunk = entry.pending.shift()!;
+        entry.queued -= chunk.length;
+        entry.paused = !entry.stream.write(chunk);
+    }
+}
 
 function end(ws: ServerWebSocket<WebSocketSession>, code?: number, reason?: string) {
     try {
@@ -38,8 +48,9 @@ function end(ws: ServerWebSocket<WebSocketSession>, code?: number, reason?: stri
 export const sshDesktopSocket = {
     async open(ws: ServerWebSocket<WebSocketSession>) {
         const computer_id = ws.data.ssh_desktop?.computer_id;
-        const entry: Live = { pending: [], closed: false };
+        const entry: Live = { pending: [], queued: 0, paused: false, closed: false };
 
+        const started = Date.now();
         live.set(ws, entry);
 
         if (!computer_id) return end(ws, 4400, "No computer for this screen.");
@@ -81,8 +92,13 @@ export const sshDesktopSocket = {
                 });
                 stream.on("close", () => end(ws));
 
-                for (const chunk of entry.pending) stream.write(chunk);
-                entry.pending = [];
+                console.info("SSH screen connected", { computer_id, duration_ms: Date.now() - started });
+                stream.on("error", () => end(ws, 4502, "Screen connection failed"));
+                stream.on("drain", () => {
+                    entry.paused = false;
+                    flush({ entry });
+                });
+                flush({ entry });
             });
         } catch (error: any) {
             end(ws, 4502, error?.message || "The SSH connection failed.");
@@ -96,8 +112,12 @@ export const sshDesktopSocket = {
 
         const chunk = typeof message == "string" ? Buffer.from(message) : message;
 
-        if (entry.stream) entry.stream.write(chunk);
-        else entry.pending.push(chunk);
+        if (entry.queued + chunk.length > 1024 * 1024 || entry.pending.length >= 1024) {
+            return end(ws, 1009, "Screen input buffer full");
+        }
+        entry.pending.push(chunk);
+        entry.queued += chunk.length;
+        flush({ entry });
     },
 
     drain(ws: ServerWebSocket<WebSocketSession>) {

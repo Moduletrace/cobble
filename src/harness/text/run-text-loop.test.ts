@@ -3167,3 +3167,33 @@ describe("runTextLoop stop", () => {
         });
     });
 });
+
+test("78-turn digest workload stays within the unattended budget and keeps source references", async () => {
+    const search = "tavily_search__tavily_search";
+    const source = "https://example.org/news";
+    const edit = "computer_edit_file";
+    const tools: HarnessTool[] = [
+        { ...glance, run: async ({ args }) => "Checked item " + args.at },
+        { ...glance, name: search, run: async () => JSON.stringify({ results: [
+            { title: "First story", url: source, content: "A".repeat(15000) },
+            { title: "Second story", url: source + "/2", content: "B".repeat(15000) },
+        ] }) },
+        { ...glance, name: edit, run: async () => "Edited digest.py (1 replacement)." },
+        { ...glance, name: "unneeded", group: "other", description: "x".repeat(96000), deferred: true },
+    ];
+    const { generate, seen } = scripted(Array.from({ length: 77 }, (_, i) => ({
+        tool_calls: [{ id: String(i), name: i < 19 ? search : i < 46 ? edit : "glance", arguments: JSON.stringify({ at: String(i) }) }],
+    })));
+    const result = await runTextLoop({
+        system: "s".repeat(27000), messages: [{ role: "user", content: "Check the sent folder before sending once." }],
+        tools, unattended: true, context_budget: AppData.UnattendedContextTokens, max_prompt_tokens: AppData.UnattendedRunTokens,
+        generate, resolveCandidates, summarize: async () => null,
+    });
+    expect(seen).toHaveLength(78);
+    expect(result.usage.prompt_tokens!).toBeGreaterThan(0);
+    expect(result.usage.prompt_tokens!).toBeLessThan(14_454_998 * 0.2);
+    const final = JSON.stringify(seen.at(-1)!.messages);
+    expect(final).toContain(source);
+    expect(final).toContain("Batch the remaining changes");
+    expect(final).toContain("before sending once");
+});

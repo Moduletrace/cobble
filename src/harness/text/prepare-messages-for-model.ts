@@ -313,6 +313,11 @@ async function readOnce({
             throw error;
         }
 
-        return `[${label}: couldn't be read. ${error instanceof Error ? error.message : String(error)}]`;
+        const failure = `[${label}: couldn't be read. ${error instanceof Error ? error.message : String(error)}]`;
+
+        // An identical rejected attachment cannot improve on the next turn.
+        // Keep this only in the run cache and let transient failures retry.
+        if (/media could not be screened|unsupported media type/i.test(failure)) cache.set(key, failure);
+        return failure;
     }
 }

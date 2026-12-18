@@ -78,11 +78,13 @@ async function route({ req, res, parking }: { req: IncomingMessage; res: ServerR
     const { pathname } = new URL(req.url || "/", "http://agent");
 
     if (pathname == "/health") {
-        const [browser, mcp] = await Promise.all([
+        const [cdp_port, mcp_port] = await Promise.all([
             isPortAnswering({ url: `http://127.0.0.1:${AgentConfig.CdpPort}/json/version` }),
             isPortAnswering({ url: `http://127.0.0.1:${AgentConfig.McpPort}/mcp` }),
         ]);
 
+        const browser = cdp_port && AgentState.cdp_responsive;
+        const mcp = mcp_port && AgentState.mcp_responsive;
         return sendJson({ res, status: browser && mcp ? 200 : 503, body: { ok: browser && mcp, browser, mcp } });
     }
 

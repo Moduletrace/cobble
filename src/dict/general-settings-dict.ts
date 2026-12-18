@@ -140,6 +140,8 @@ export const GeneralSettingsSections: GeneralSettingsSection[] = [
             { key: "unattended_steps", title: "Tool steps per routine or hook call", kind: "steps" },
             { key: "run_tokens", title: "Tokens per run", kind: "tokens" },
             { key: "context_tokens", title: "Working context", kind: "tokens" },
+            { key: "unattended_run_tokens", title: "Tokens per routine or hook call", kind: "tokens" },
+            { key: "unattended_context_tokens", title: "Working context per routine or hook call", kind: "tokens" },
             { key: "model_rest_seconds", title: "Model rest after a failure", kind: "seconds" },
         ],
     },

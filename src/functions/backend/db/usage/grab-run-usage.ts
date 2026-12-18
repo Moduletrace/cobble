@@ -31,6 +31,8 @@ export type CurrentRunLimits = {
     task_steps: RunLimit;
     reply_steps: RunLimit;
     unattended_steps: RunLimit;
+    unattended_run_tokens?: RunLimit;
+    unattended_context_tokens?: RunLimit;
     run_tokens: RunLimit;
     context_tokens: RunLimit;
 };

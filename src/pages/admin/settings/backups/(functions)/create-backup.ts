@@ -1,3 +1,4 @@
+import type { DataBackupRun } from "@/src/types";
 import adminFetchHandler from "@/src/functions/frontend/admin-fetch-handler";
 
 export default async function createBackup() {
@@ -5,13 +6,12 @@ export default async function createBackup() {
         return { success: false, cancelled: true };
     }
 
-    const res = await adminFetchHandler({
+    const res = await adminFetchHandler<DataBackupRun>({
         url: "/api/admin/backups/create",
         method: "POST",
-    });
+    }).catch(() => null);
 
-    return {
-        success: Boolean(res.success),
-        msg: res.success ? undefined : res.msg || `Couldn't create backup`,
-    };
+    if (res && !res.success && res.msg && !/json|unexpected token/i.test(res.msg)) return { success: false, msg: res.msg };
+    if (!res?.success || !res.singleRes) return { success: false, msg: "Could not confirm the backup. Refresh to check its status." };
+    return { success: true, run: res.singleRes };
 }

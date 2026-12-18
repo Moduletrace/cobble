@@ -44,6 +44,8 @@ const valuesOf = (limits?: RunLimitsOverview | null): Values => {
         unattended_steps: field(limits?.unattended_steps),
         run_tokens: field(limits?.run_tokens),
         context_tokens: field(limits?.context_tokens),
+        unattended_run_tokens: field(limits?.unattended_run_tokens),
+        unattended_context_tokens: field(limits?.unattended_context_tokens),
         model_rest_seconds: field(limits?.model_rest_seconds),
     };
 };
@@ -53,7 +55,7 @@ const valuesOf = (limits?: RunLimitsOverview | null): Values => {
  * per task, ...".
  */
 const savedMessage = (limits: RunLimitsOverview) =>
-    `Saved: ${described(limits.task_steps)} steps per task, ${described(limits.reply_steps)} per chat reply, ${described(limits.unattended_steps)} per routine or hook call, ${described(limits.run_tokens)} prompt tokens per run, ${workingContextText(limits.context_tokens)}, and ${described(limits.model_rest_seconds)} seconds of model rest.`;
+    `Saved: ${described(limits.task_steps)} steps per task, ${described(limits.reply_steps)} per chat reply, ${described(limits.unattended_steps)} per routine or hook call, ${described(limits.run_tokens)} prompt tokens per run, ${workingContextText(limits.context_tokens)}, routine and hook limits of ${described(limits.unattended_run_tokens)} tokens with ${workingContextText(limits.unattended_context_tokens)}, and ${described(limits.model_rest_seconds)} seconds of model rest.`;
 
 /**
  * A working context that is unlimited is the model's own window, not a
@@ -111,6 +113,8 @@ export default function RunLimitsForm({ limits }: Props) {
             limit: overview?.context_tokens_default,
             ceiling: overview?.context_tokens_max ?? AppData.HarnessContextBudgetMaxTokens,
         }),
+        unattended_run_tokens: AppData.UnattendedRunTokens,
+        unattended_context_tokens: AppData.UnattendedContextTokens,
         model_rest_seconds: startRunLimitNumber({
             limit: overview?.model_rest_default,
             ceiling: overview?.model_rest_max ?? AppData.HarnessModelRestMaxSeconds,
@@ -197,6 +201,8 @@ export default function RunLimitsForm({ limits }: Props) {
                     unattended_steps: sent("unattended_steps"),
                     run_tokens: sent("run_tokens"),
                     context_tokens: sent("context_tokens"),
+                    unattended_run_tokens: sent("unattended_run_tokens"),
+                    unattended_context_tokens: sent("unattended_context_tokens"),
                     model_rest_seconds: sent("model_rest_seconds"),
                 },
             },
@@ -290,6 +296,28 @@ export default function RunLimitsForm({ limits }: Props) {
                     onChange={change("context_tokens")}
                     onUnlimitedChange={changeUnlimited("context_tokens")}
                     info={`How much of the model's window a run may use per turn, once the room its answer needs is kept back (a tenth of the window, between 8,000 and 64,000 tokens, unless the model declares its own output size). What the app's instructions and tool definitions take comes out of it first, and only what is left holds the conversation. Unset, the model's own window decides; a number holds every run below it (smaller costs less per turn, larger lets a bot keep more of what it read). Between ${count(overview?.context_tokens_min)} and ${count(overview?.context_tokens_max)}; 0 puts the default back.`}
+                />
+                <RunLimitInput
+                    id="unattended_run_tokens"
+                    label="Tokens per routine or hook call"
+                    value={values.unattended_run_tokens.value}
+                    unlimited={values.unattended_run_tokens.unlimited}
+                    max={overview?.run_tokens_max}
+                    suffix="tokens"
+                    onChange={change("unattended_run_tokens")}
+                    onUnlimitedChange={changeUnlimited("unattended_run_tokens")}
+                    info={"Additional limit for routines and hooks. The smaller limit applies. Use 0 for the default of " + count(AppData.UnattendedRunTokens) + "."}
+                />
+                <RunLimitInput
+                    id="unattended_context_tokens"
+                    label="Working context per routine or hook call"
+                    value={values.unattended_context_tokens.value}
+                    unlimited={values.unattended_context_tokens.unlimited}
+                    max={overview?.context_tokens_max}
+                    suffix="tokens"
+                    onChange={change("unattended_context_tokens")}
+                    onUnlimitedChange={changeUnlimited("unattended_context_tokens")}
+                    info={"Additional limit for routines and hooks. The smaller limit applies. Use 0 for the default of " + count(AppData.UnattendedContextTokens) + "."}
                 />
                 <RunLimitInput
                     id="model_rest_seconds"

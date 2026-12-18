@@ -1,5 +1,6 @@
 import type { HarnessMessage } from "../types";
 import { CharsPerToken, estimateTokens, messageTokens } from "./estimate-transcript-tokens";
+import { researchReferences } from "./research-references";
 import toolCallNames from "./tool-call-names";
 
 type Params = {
@@ -128,6 +129,11 @@ export default function fitTranscriptToContext({
      * what it kept, rather than paying for the call again.
      */
     const trimResult = ({ content, name }: { content: string; name: string | undefined }) => {
+        if (content.startsWith("[Condensed research.")) {
+            const refs = researchReferences({ text: content }).join("\n");
+            const shorter = "[Trimmed: research references and opening excerpt]\n" + refs + "\n" + content.slice(0, TrimmedKeepChars);
+            if (shorter.length < content.length) return shorter;
+        }
         const head = content.slice(0, TrimmedKeepChars);
         const tail = content.slice(-TrimmedKeepChars);
         const cut = content.length - head.length - tail.length;

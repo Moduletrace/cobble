@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { AppData } from "@/src/data/app-data";
+import { refusal } from "../providers/cli/client";
 import HarnessError from "../harness-error";
 import type { HarnessCandidate } from "../types";
 import createCooldowns from "./create-cooldowns";
@@ -37,6 +38,52 @@ const rateLimited = (key: string, retry_at?: number) =>
     });
 
 describe("withCandidates", () => {
+    test("an OpenCode restriction tries the explicit fallback immediately and skips the refused model for this run", async () => {
+        const pinned = candidate("opencode/free", 1, "pinned");
+        pinned.provider.kind = "opencode";
+        const fallback = candidate("backup", 2, "fallback");
+        const tried: string[] = [];
+        const cooldowns = createCooldowns();
+        const restricted_candidates = new Set<string>();
+        const generate = () => withCandidates({
+            harness: "text",
+            candidates: [pinned, fallback],
+            cooldowns,
+            restricted_candidates,
+            rest_ms: 60000,
+            run: async (model) => {
+                tried.push(model.key);
+                if (model === pinned) throw refusal("opencode_free_restricted");
+                return "ok";
+            },
+        });
+
+        expect((await generate()).candidate).toBe(fallback);
+        expect((await generate()).candidate).toBe(fallback);
+        expect(tried).toEqual([pinned.key, fallback.key, fallback.key]);
+        expect(cooldowns.get({ key: pinned.key })).toBeFalsy();
+        expect(cooldowns.get({ key: "provider:1" })).toBeFalsy();
+        restricted_candidates.clear();
+        await generate();
+        expect(tried.slice(3)).toEqual([pinned.key, fallback.key]);
+    });
+
+    test("without a fallback the job stops on a restriction, while an ordinary quota can retry", async () => {
+        const pinned = candidate("opencode/free", 1, "pinned");
+        pinned.provider.kind = "opencode";
+        await expect(withCandidates({
+            harness: "text",
+            candidates: [pinned],
+            cooldowns: createCooldowns(),
+            rest_ms: 60000,
+            run: async () => { throw refusal("opencode_free_restricted"); },
+        })).rejects.toMatchObject({
+            code: "restricted", retryable: false, resting: false, model_name: pinned.model.slug,
+            message: expect.stringContaining("add a fallback"),
+        });
+        expect(refusal("rate_limit")).toMatchObject({ status: 429, retryable: true, provider_wide: true });
+    });
+
     test("falls through to the next model and cools the failed one down", async () => {
         const cooldowns = createCooldowns();
         const tried: string[] = [];

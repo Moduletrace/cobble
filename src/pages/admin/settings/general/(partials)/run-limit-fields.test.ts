@@ -7,6 +7,8 @@ const every = ({ value = "", unlimited = false }: Partial<RunLimitFieldValue>) =
     unattended_steps: { value, unlimited },
     run_tokens: { value, unlimited },
     context_tokens: { value, unlimited },
+    unattended_run_tokens: { value, unlimited },
+    unattended_context_tokens: { value, unlimited },
     model_rest_seconds: { value, unlimited },
 });
 
@@ -20,6 +22,8 @@ describe("emptyRunLimitFields", () => {
             "Tool steps per routine or hook call",
             "Tokens per run",
             "Working context",
+            "Tokens per routine or hook call",
+            "Working context per routine or hook call",
             "Model rest after a failure",
         ]);
     });
