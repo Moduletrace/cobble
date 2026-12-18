@@ -20,7 +20,7 @@ type Props = {
     options: Option[];
     value: string;
     onChange: (value: string) => void;
-    showTabs?: boolean;
+    selectFirstOnTabChange?: boolean;
 };
 
 export default function ProviderPicker({
@@ -28,7 +28,7 @@ export default function ProviderPicker({
     options,
     value,
     onChange,
-    showTabs,
+    selectFirstOnTabChange,
 }: Props) {
     const uid = useId();
     const [open, setOpen] = useState(false);
@@ -91,7 +91,7 @@ export default function ProviderPicker({
         setQuery("");
         setIndex(0);
         // Filtering a saved configuration must never reset its model or backups.
-        if (showTabs) onChange(group.items[0]!.value);
+        if (selectFirstOnTabChange) onChange(group.items[0]!.value);
         else setTab(group.title);
         setOpen(true);
     }
@@ -115,7 +115,7 @@ export default function ProviderPicker({
                 <Span id={uid + "-label"} className="text-sm font-bold">
                     Provider
                 </Span>
-                {groups.length > 1 && (showTabs || open) && (
+                {groups.length > 1 && (
                     <Row
                         className="gap-1! rounded-default bg-sunken p-1"
                         role="tablist"

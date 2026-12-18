@@ -24,10 +24,14 @@ test("an install without the companion offers only API providers", () => {
     expect(html).toContain("API address");
 });
 
-test("renamed providers retain their brand and current selection", () => {
+test("the model picker shows both tabs before focus and keeps the selected provider's name and brand", () => {
     const html = renderToStaticMarkup(<HarnessProviderSelect id="picker" provider_id={2}
         providers={[{ id: 1, name: "Account", kind: "codex" }, { id: 2, name: "Work", kind: "openai" }]}
         onChange={() => {}} />);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('title="API"');
+    expect(html).toContain('title="CLI"');
     expect(html).toContain('value="Work"');
     expect(html).toContain("/icons/providers/openai.svg");
 });

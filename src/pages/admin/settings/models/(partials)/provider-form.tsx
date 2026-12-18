@@ -132,7 +132,7 @@ export default function ProviderForm({ provider, cli_available = false, onSaved,
             {provider ? null : (
                 <ProviderPicker
                     id={`${id}-kind`}
-                    showTabs
+                    selectFirstOnTabChange
                     value={kind}
                     options={choices.map(({ value, title }) => ({
                         value, kind: value, title: title.replace(" (CLI)", ""),
