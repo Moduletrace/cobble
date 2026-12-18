@@ -17,8 +17,11 @@ import HeaderMenuItem from "./header-menu-item";
 import HeaderMetaItem from "./header-meta-item";
 import { twMerge } from "tailwind-merge";
 import useHarnessOverview from "../(hooks)/use-harness-overview";
+import Center from "@moduletrace/twui/layout/Center";
 
-const BotHarnessForm = lazy(() => import("@/src/pages/admin/settings/(partials)/bot-harness-form"));
+const BotHarnessForm = lazy(
+    () => import("@/src/pages/admin/settings/(partials)/bot-harness-form"),
+);
 
 type Props = {
     bot: BotWithLastMessage;
@@ -136,7 +139,9 @@ export default function BotModelsModal({
     const target = meta_text ? (
         <HeaderMetaItem
             icon={provider_kind ? undefined : CpuAi}
-            image={provider_kind && <ProviderIcon kind={provider_kind} compact />}
+            image={
+                provider_kind && <ProviderIcon kind={provider_kind} compact />
+            }
             label="Model"
             text={meta_text}
             title={can_edit ? title : `Model: ${meta_text}. ${title}`}
@@ -184,14 +189,20 @@ export default function BotModelsModal({
                     {edits_workspace
                         ? `Every bot working in ${workspace?.name || "this workspace"} without models of its own uses these, the coordinator too. A bot's own models, set in its models here, win.`
                         : edits_defaults
-                        ? `${name} and every bot left on the default use these. The text model chats, plans and drives computers; the others read media, transcribe, speak and make images for it. Providers are in Settings, under Models.`
-                        : in_workspace
-                          ? `${name} inherits ${workspace?.name || "this workspace"}'s models here until you pick its own, and its own win wherever it works. The text model chats, plans and drives computers; the others read media, transcribe, speak and make images for it.`
-                          : `${name} uses the default models unless you pick its own. The text model chats, plans and drives computers; the others read media, transcribe, speak and make images for it.`}
+                          ? `${name} and every bot left on the default use these. The text model chats, plans and drives computers; the others read media, transcribe, speak and make images for it. Providers are in Settings, under Models.`
+                          : in_workspace
+                            ? `${name} inherits ${workspace?.name || "this workspace"}'s models here until you pick its own, and its own win wherever it works. The text model chats, plans and drives computers; the others read media, transcribe, speak and make images for it.`
+                            : `${name} uses the default models unless you pick its own. The text model chats, plans and drives computers; the others read media, transcribe, speak and make images for it.`}
                 </Span>
             </Stack>
             {harnesses?.length ? (
-                <Suspense fallback={<Loading />}>
+                <Suspense
+                    fallback={
+                        <Center className="w-full p-10">
+                            <Loading />
+                        </Center>
+                    }
+                >
                     <BotHarnessForm
                         key={form_key}
                         bot={bot}
@@ -205,11 +216,13 @@ export default function BotModelsModal({
                     />
                 </Suspense>
             ) : error ? (
-                <Span className="py-6 text-[13px] leading-[18px] text-ink-secondary">{error}</Span>
+                <Span className="py-6 text-[13px] leading-[18px] text-ink-secondary">
+                    {error}
+                </Span>
             ) : (
-                <Stack className="w-full py-10 items-center">
+                <Center className="w-full p-10">
                     <Loading />
-                </Stack>
+                </Center>
             )}
         </Modal>
     );

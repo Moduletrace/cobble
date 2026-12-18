@@ -51,31 +51,54 @@ await migrateBotTypes().catch((error) =>
     logError({ title: "Could not migrate bot types", error }).catch(() => {}),
 );
 await migrateLlmLogs().catch((error) =>
-    logError({ title: "Could not move model failures to the LLM logs", error }).catch(() => {}),
+    logError({
+        title: "Could not move model failures to the LLM logs",
+        error,
+    }).catch(() => {}),
 );
 await clearImplicitSessionLinks().catch((error) =>
-    logError({ title: "Could not clear implicit session links", error }).catch(() => {}),
+    logError({ title: "Could not clear implicit session links", error }).catch(
+        () => {},
+    ),
 );
 await closeOrphanBotTasks().catch((error) =>
-    logError({ title: "Could not close orphaned bot tasks", error }).catch(() => {}),
+    logError({ title: "Could not close orphaned bot tasks", error }).catch(
+        () => {},
+    ),
 );
 await migrateChatroomsToAsks().catch((error) =>
-    logError({ title: "Could not delete the sessions of old chatrooms", error }).catch(() => {}),
+    logError({
+        title: "Could not delete the sessions of old chatrooms",
+        error,
+    }).catch(() => {}),
 );
 await migrateHookSilence().catch((error) =>
-    logError({ title: "Could not make the existing hooks silent", error }).catch(() => {}),
+    logError({
+        title: "Could not make the existing hooks silent",
+        error,
+    }).catch(() => {}),
 );
 await migrateFaceWorkspaces().catch((error) =>
-    logError({ title: "Could not place the existing bot faces", error }).catch(() => {}),
+    logError({ title: "Could not place the existing bot faces", error }).catch(
+        () => {},
+    ),
 );
 await adoptChattedHookSessions().catch((error) =>
-    logError({ title: "Could not hand the hooks' used threads to their users", error }).catch(() => {}),
+    logError({
+        title: "Could not hand the hooks' used threads to their users",
+        error,
+    }).catch(() => {}),
 );
 await dropStoredFileText().catch((error) =>
-    logError({ title: "Could not drop the stored file text", error }).catch(() => {}),
+    logError({ title: "Could not drop the stored file text", error }).catch(
+        () => {},
+    ),
 );
 await syncKnowledgebaseFts().catch((error) =>
-    logError({ title: "Could not sync the knowledgebase search index", error }).catch(() => {}),
+    logError({
+        title: "Could not sync the knowledgebase search index",
+        error,
+    }).catch(() => {}),
 );
 await bunext.bunextInit();
 
@@ -140,7 +163,9 @@ const server = Bun.serve({
 
             if (pwa_file) return pwa_file;
 
-            const install_icon = await handleInstallIconFile({ pathname: url.pathname });
+            const install_icon = await handleInstallIconFile({
+                pathname: url.pathname,
+            });
 
             if (install_icon) return install_icon;
 
@@ -154,7 +179,8 @@ const server = Bun.serve({
              */
             const graphic = await handleGraphicsRequest({ req, url });
 
-            if (graphic) return await compressResponse({ req, response: graphic });
+            if (graphic)
+                return await compressResponse({ req, response: graphic });
 
             const loading_page = await handlePrecacheGate({ req, url });
 
