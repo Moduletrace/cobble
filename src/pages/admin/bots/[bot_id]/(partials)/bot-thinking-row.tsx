@@ -8,7 +8,7 @@ import { ArrowRight, Bug } from "lucide-react";
 import { BotGettingMessageStatusLine } from "@/src/dict/bot-queue-dict";
 import type { BotWithLastMessage, PagePropsType } from "@/src/types";
 import conversationHref from "@/src/utils/conversation-href";
-import botBusyState from "../(utils)/bot-busy-state";
+import type { BotBusyState } from "../(utils)/bot-busy-state";
 import BotPanelTrigger from "./bot-panel-trigger";
 import StopBotButton from "./stop-bot-button";
 
@@ -20,6 +20,7 @@ const TracePanel = lazy(() => import("./trace-panel"));
 
 type Props = {
     bot: BotWithLastMessage;
+    status: BotBusyState;
     /**
      * The latest step of the bot's active task.
      */
@@ -29,28 +30,10 @@ type Props = {
      */
     reply_progress?: string | null;
     /**
-     * The thread's last message is the user's, so a reply is due here.
-     */
-    awaiting_reply?: boolean;
-    /**
-     * The user's last message is still on its way to the server, so the bot
-     * hasn't got it yet.
-     */
-    receiving?: boolean;
-    /**
-     * This session has an active task.
-     */
-    has_task?: boolean;
-    /**
      * The crew request the bot is answering for the user: its answer runs in
      * a hidden session, so this is the only sign of it in the thread.
      */
     answer_ask?: PagePropsType["answer_ask"];
-    /**
-     * Whether it's answering one right now (the request is open and the
-     * bot's face says it's working).
-     */
-    answering_ask?: boolean;
     /**
      * The session's id: the debug logs read the run it's working on.
      */
@@ -70,48 +53,39 @@ type Props = {
  * Under the last message while the bot is getting a just-sent message,
  * working on a reply or a task (or waiting for a model or its computer), so
  * slow work doesn't look like none. A task or a reply shows its latest step.
- * The bot's face is one per user, shared by all their sessions with it, so a
- * reply shows from the thread alone: every user message queues one, so while
- * the user has the last word a reply is due here, even while the bot works
- * elsewhere. Only the waits (for a model, for its computer) come from the
- * face. While it shows, a stop button pulls the plug on the bot's work, and
- * a bug button opens the run's debug logs under it (`TracePanel`).
+ * When this thread is idle, a running session's card supplies the step
+ * and the row opens that session's logs. Stop still stops the bot's work
+ * across all of the user's sessions.
  */
 export default function BotThinkingRow({
     bot,
+    status,
     progress,
     reply_progress,
-    awaiting_reply,
-    receiving,
-    has_task,
     answer_ask,
-    answering_ask,
     session_id,
     debug_open,
     on_toggle_debug,
 }: Props) {
     const name = bot.name || "The bot";
-    const { waiting, getting, thinking, working, answering, busy, stoppable } = botBusyState({
-        bot,
-        awaiting_reply,
-        receiving,
-        has_task,
-        answering_ask,
-    });
+    const { waiting, getting, thinking, working, answering, other_session_id, busy, stoppable } = status;
 
     if (!busy) return null;
 
+    const trace_session_id = other_session_id ?? session_id;
     const requester = answer_ask?.requester_name;
     const place = answer_ask?.workspace_name;
-    const label = getting
-        ? `${name} is ${BotGettingMessageStatusLine.toLowerCase()}…`
-        : answering
-          ? `${name} is answering ${requester ? `${requester}'s` : "a"} request${place ? ` in ${place}` : ""}…`
-          : thinking
-            ? `${name} is thinking…`
-            : working
-              ? `${name} is working…`
-              : `${bot.status_line}…`;
+    const label = other_session_id
+        ? `${name} is working in another session…`
+        : getting
+          ? `${name} is ${BotGettingMessageStatusLine.toLowerCase()}…`
+          : answering
+            ? `${name} is answering ${requester ? `${requester}'s` : "a"} request${place ? ` in ${place}` : ""}…`
+            : thinking
+              ? `${name} is thinking…`
+              : working
+                ? `${name} is working…`
+                : `${bot.status_line}…`;
     const detail = working ? progress : thinking ? reply_progress : null;
 
     return (
@@ -175,7 +149,7 @@ export default function BotThinkingRow({
             </Row>
             {debug_open && on_toggle_debug ? (
                 <Suspense fallback={null}>
-                    <TracePanel session_id={session_id} open={Boolean(debug_open)} />
+                    <TracePanel key={trace_session_id} session_id={trace_session_id} open={Boolean(debug_open)} />
                 </Suspense>
             ) : null}
         </Stack>

@@ -13,6 +13,29 @@ function bot(overrides: Partial<BotWithLastMessage>): BotWithLastMessage {
 }
 
 describe("botBusyState", () => {
+    test("an idle thread follows the newest running session until it finishes", () => {
+        const ember = bot({ face: "working", status_line: BotReplyJobTitle });
+        const queued = { session_id: 8, job_status: "pending" };
+        const running = { session_id: 7, job_status: "processing" };
+        const active_chats = [queued, running, { ...running, session_id: 6 }];
+
+        expect(botBusyState({ bot: ember, active_chats })).toMatchObject({
+            other_session_id: 7, busy: true, stoppable: true, thinking: false,
+        });
+        expect(botBusyState({ bot: ember, active_chats: [queued] }).busy).toBe(false);
+    });
+
+    test("work here keeps its own status and logs while another session runs", () => {
+        const ember = bot({ face: "working", status_line: "Working" });
+        const active_chats = [{ session_id: 7, job_status: "processing" }];
+
+        for (const local of [{ awaiting_reply: true }, { has_task: true }, { answering_ask: true }]) {
+            expect(botBusyState({ bot: ember, active_chats, ...local })).toMatchObject({
+                other_session_id: null, busy: true,
+            });
+        }
+    });
+
     test("answering a crew request is busy and stoppable while the thread looks idle", () => {
         const state = botBusyState({
             bot: bot({ face: "working", status_line: "Thinking" }),

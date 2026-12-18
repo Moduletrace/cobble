@@ -93,9 +93,10 @@ const server: BunextPageServerFn<PagePropsType> = async ({ req, url }) => {
             install_icon: await grabInstallIcon().catch(() => null),
             last_conversation:
                 user?.id && isPagesRailPath({ pathname: url.pathname })
-                    ? await grabLastConversation({ user_id: user.id, req }).catch(
-                          () => null,
-                      )
+                    ? await grabLastConversation({
+                          user_id: user.id,
+                          req,
+                      }).catch(() => null)
                     : null,
         },
     };

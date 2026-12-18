@@ -1,4 +1,4 @@
-import type { BotWithLastMessage } from "@/src/types";
+import type { BotActiveChat, BotWithLastMessage } from "@/src/types";
 import {
     BotComputerBusyStatusLine,
     BotReplyJobTitle,
@@ -25,6 +25,8 @@ type Params = {
      * hidden session, so the thread would otherwise look idle.
      */
     answering_ask?: boolean;
+    /** The user's other sessions with open jobs, newest first. */
+    active_chats?: Pick<BotActiveChat, "session_id" | "job_status">[];
 };
 
 export type BotBusyState = {
@@ -48,6 +50,8 @@ export type BotBusyState = {
      * The bot is answering a crew request from another bot.
      */
     answering: boolean;
+    /** When this thread is idle, the running session whose logs the row opens. */
+    other_session_id: number | null;
     /**
      * Anything of the above, so the row has something to say.
      */
@@ -77,6 +81,7 @@ export default function botBusyState({
     receiving,
     has_task,
     answering_ask,
+    active_chats,
 }: Params): BotBusyState {
     const asleep = bot.face == "asleep";
     const waiting_model =
@@ -97,6 +102,13 @@ export default function botBusyState({
         bot.status_line != BotReplyJobTitle &&
         Boolean(has_task);
 
+    // A new session leaves the previous run in its original thread. Only
+    // a running job on a visible card can supply its status and debug logs.
+    const busy_here = getting || thinking || working || waiting || answering;
+    const other_session_id = busy_here
+        ? null
+        : active_chats?.find((chat) => chat.job_status == "processing")?.session_id ?? null;
+
     /**
      * Work runs here (a reply owed, a task of this thread's) or somewhere
      * else of this user's (the face says `working`, or `asleep` on a wait
@@ -107,6 +119,7 @@ export default function botBusyState({
         thinking ||
         working ||
         answering ||
+        other_session_id != null ||
         bot.face == "working" ||
         (asleep &&
             (bot.status_line == BotWaitingStatusLine ||
@@ -118,7 +131,8 @@ export default function botBusyState({
         thinking,
         working,
         answering,
-        busy: getting || thinking || working || waiting || answering,
+        other_session_id,
+        busy: busy_here || other_session_id != null,
         stoppable,
     };
 }

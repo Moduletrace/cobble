@@ -1,5 +1,8 @@
 import sendEmail from "@/src/functions/backend/email/send-email";
-import type { APIResponseObject, BunextAPIRouteHandler } from "@moduletrace/bunext/types";
+import type {
+    APIResponseObject,
+    BunextAPIRouteHandler,
+} from "@moduletrace/bunext/types";
 import { SiteData } from "@/src/data/site-data";
 import { AppData } from "@/src/data/app-data";
 import rateLimit from "@/src/utils/rate-limit";
@@ -22,9 +25,7 @@ export const handler: BunextAPIRouteHandler<APIResponseObject> = async ({
         });
 
         if (!limit.allowed) {
-            throw new AppError(
-                `Too many messages. Please try again later.`,
-            );
+            throw new AppError(`Too many messages. Please try again later.`);
         }
 
         const { contact } = parseWithSchema({

@@ -2,6 +2,7 @@ import { useMemo, type ReactNode, type RefObject } from "react";
 import { twMerge } from "tailwind-merge";
 import Stack from "@moduletrace/twui/layout/Stack";
 import type {
+    BotActiveChat,
     BotMessageWithAttachments,
     BotWithLastMessage,
     PagePropsType,
@@ -15,7 +16,9 @@ import { SessionGalleryContext } from "../(data)/session-gallery-context";
 import { LastUserMessageContext } from "../(data)/message-answer-context";
 import groupMessages from "../(utils)/group-messages";
 import threadMessages from "../(utils)/thread-messages";
+import type { BotBusyState } from "../(utils)/bot-busy-state";
 import BotThinkingRow from "./bot-thinking-row";
+import BotActiveChats from "./bot-active-chats";
 import MessageGroupBlock from "./message-group-block";
 import OlderMessagesLoader from "./older-messages-loader";
 import UnansweredReplyRow from "./unanswered-reply-row";
@@ -26,6 +29,7 @@ import quotableText from "../(utils)/quotable-text";
 
 type Props = {
     bot: BotWithLastMessage;
+    status: BotBusyState;
     messages: BotMessageWithAttachments[];
     /**
      * The latest step of the bot's active task, shown while it works.
@@ -94,7 +98,7 @@ type Props = {
      * Shown at the very end of the thread, under the thinking row: where
      * else the bot is working for the user.
      */
-    elsewhere?: ReactNode;
+    active_chats: BotActiveChat[];
     /**
      * Quotes text selected in a message in the composer.
      */
@@ -140,6 +144,7 @@ type Props = {
  */
 export default function MessageThread({
     bot,
+    status,
     messages,
     progress,
     reply_progress,
@@ -154,7 +159,7 @@ export default function MessageThread({
     rerun_message_id,
     notice,
     opening,
-    elsewhere,
+    active_chats,
     onQuote,
     onReload,
     older,
@@ -263,13 +268,10 @@ export default function MessageThread({
                     {notice}
                     <BotThinkingRow
                         bot={bot}
+                        status={status}
                         progress={progress}
                         answer_ask={answer_ask}
-                        answering_ask={Boolean(answer_ask) && bot.face == "working"}
                         reply_progress={reply_progress}
-                        awaiting_reply={Boolean(awaiting_reply)}
-                        receiving={receiving}
-                        has_task={has_task}
                         session_id={session_id}
                         debug_open={debug_open}
                         on_toggle_debug={on_toggle_debug}
@@ -277,7 +279,7 @@ export default function MessageThread({
                     {unanswered ? (
                         <UnansweredReplyRow bot={bot} message={unanswered} />
                     ) : null}
-                    {elsewhere}
+                    <BotActiveChats bot={bot} chats={active_chats} show_heading={!status.other_session_id} />
                 </Stack>
             </Stack>
             {scroll.jump_visible ? (

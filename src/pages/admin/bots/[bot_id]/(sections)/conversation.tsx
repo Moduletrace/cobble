@@ -41,7 +41,6 @@ import useOlderMessages from "../(hooks)/use-older-messages";
 import ConversationHeader from "../(partials)/conversation-header";
 import useDebugOpen from "../(hooks)/use-debug-open";
 import MessageThread from "../(partials)/message-thread";
-import BotActiveChats from "../(partials)/bot-active-chats";
 import useBotActiveChats from "../(hooks)/use-bot-active-chats";
 import TaskThreadCard from "../(partials)/task-thread-card";
 import conversationHref from "@/src/utils/conversation-href";
@@ -586,15 +585,15 @@ export default function Conversation() {
      * row reads it: the same conditions, so the header's row is enabled
      * exactly while the thread shows the bot at work.
      */
-    const stop_state: StopBotState = {
-        ...stop_bot,
-        can_stop: botBusyState({
-            bot: live_bot,
-            awaiting_reply,
-            receiving: pending_messages.length > 0,
-            has_task: Boolean(progress.task_id),
-        }).stoppable,
-    };
+    const status = botBusyState({
+        bot: live_bot,
+        active_chats: active_chats.chats,
+        answering_ask: Boolean(pageProps?.answer_ask) && live_bot.face == "working",
+        awaiting_reply,
+        receiving: pending_messages.length > 0,
+        has_task: Boolean(progress.task_id),
+    });
+    const stop_state: StopBotState = { ...stop_bot, can_stop: status.stoppable };
 
     /**
      * The thread, kept intact so the stop control can wrap it without
@@ -668,9 +667,8 @@ export default function Conversation() {
                                             <TaskThreadCard key={session_task_id} task_id={session_task_id} />
                                         ) : null
                                     }
-                                    elsewhere={
-                                        <BotActiveChats bot={live_bot} chats={active_chats.chats} />
-                                    }
+                                    status={status}
+                                    active_chats={active_chats.chats}
                                     older={{ ...older, previous_session_href }}
                                     onReload={reload_conversation}
                                     onQuote={({ text }) =>
