@@ -8,7 +8,7 @@ import {
     composerKnowledgebasesCopy,
     composerToolsCopy,
 } from "../(data)/composer-extensions-copy";
-import BotComputerOption from "./bot-computer-option";
+import BotComputerList from "./bot-computer-list";
 import BotComputerPreview from "./bot-computer-preview";
 import BotPanelSection from "./bot-panel-section";
 import ComposerBrowserButton from "./composer-browser-button";
@@ -62,7 +62,6 @@ export default function BotToolsTab({
         computers,
         switching_id,
         error: computer_error,
-        switchComputer,
         openComputer,
     } = useContext(BotComputersContext);
 
@@ -88,40 +87,7 @@ export default function BotToolsTab({
                 title="Computer"
                 description={`A computer is a sandbox ${bot_name} works in: a shell, a browser and files of its own. Its tasks run on the checked one. Open one to use it yourself.`}
             >
-                {computers.length ? (
-                    <Stack
-                        role={can_switch_computer ? "radiogroup" : undefined}
-                        aria-label={
-                            can_switch_computer
-                                ? `${bot_name}'s computers`
-                                : undefined
-                        }
-                        className="w-full mt-2 py-1 gap-0! items-stretch rounded-default border border-solid border-hairline bg-surface"
-                    >
-                        {computers.map((computer, index) => (
-                            <BotComputerOption
-                                key={computer.id}
-                                computer={computer}
-                                current={index == 0}
-                                can_pick={can_switch_computer}
-                                onPick={async () => {
-                                    await switchComputer({
-                                        computer_id: computer.id || 0,
-                                    });
-                                }}
-                                onOpen={() => {
-                                    openComputer({
-                                        computer_id: computer.id || 0,
-                                    });
-                                }}
-                            />
-                        ))}
-                    </Stack>
-                ) : (
-                    <Span className="mt-2 text-[13px] leading-[18px] text-ink-secondary">
-                        {`No computer is set up for ${bot_name} yet.`}
-                    </Span>
-                )}
+                <BotComputerList name={bot_name} can_switch={can_switch_computer} />
                 {switching_id ? (
                     <Span className="mt-2 text-[13px] leading-[18px] text-ink-secondary">
                         Switching its computer. The tasks it has open finish

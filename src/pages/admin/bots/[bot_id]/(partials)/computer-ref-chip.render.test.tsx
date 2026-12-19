@@ -39,6 +39,7 @@ function makeComputers({ computers }: MakeComputersProps) {
 
     const value: BotComputers = {
         computers,
+        changeAccess: async () => {},
         switchComputer: async ({ computer_id }) => {
             switches.push(computer_id);
         },

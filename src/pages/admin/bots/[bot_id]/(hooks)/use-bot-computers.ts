@@ -2,6 +2,7 @@ import { useState } from "react";
 import useServerEvent from "@/src/hooks/use-server-event";
 import type { BotUpdatedData, ComputerWithStatus } from "@/src/types";
 import type { ComputerViewMode } from "@/src/dict/computer-dict";
+import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
 import setBotComputer from "../(functions)/set-bot-computer";
 
 /**
@@ -15,6 +16,11 @@ export type ComputerViewing = {
     take_over?: boolean;
 };
 
+type ComputerChange = {
+    action: "set" | "add" | "remove";
+    computer_id: number;
+};
+
 export type BotComputers = {
     /**
      * The bot's computers, the one it's on first.
@@ -24,6 +30,8 @@ export type BotComputers = {
      * The computer being switched to, while the switch runs.
      */
     switching_id?: number;
+    changing?: ComputerChange;
+    changeAccess: (params: { action: "add" | "remove"; computer_id: number }) => Promise<void>;
     error?: string;
     switchComputer: (params: { computer_id: number }) => Promise<void>;
     viewing?: ComputerViewing;
@@ -48,7 +56,7 @@ type Params = {
  */
 export default function useBotComputers({ bot_id, workspace_id, computers: initial }: Params): BotComputers {
     const [computers, setComputers] = useState(initial);
-    const [switching_id, setSwitchingId] = useState<number>();
+    const [changing, setChanging] = useState<ComputerChange>();
     const [error, setError] = useState<string>();
     const [viewing, setViewing] = useState<ComputerViewing>();
 
@@ -69,28 +77,38 @@ export default function useBotComputers({ bot_id, workspace_id, computers: initi
         },
     });
 
-    const switchComputer = async ({ computer_id }: { computer_id: number }) => {
-        if (switching_id || computers[0]?.id == computer_id) return;
+    const change = async ({ action, computer_id }: ComputerChange) => {
+        if (changing || (action == "set" && computers[0]?.id == computer_id)) return;
 
-        setSwitchingId(computer_id);
+        setChanging({ action, computer_id });
         setError(undefined);
 
-        const res = await setBotComputer({ bot_id, computer_id, workspace_id }).catch(() => null);
+        const res = await (action == "set"
+            ? setBotComputer({ bot_id, computer_id, workspace_id })
+            : postAdminApi<ComputerWithStatus>({
+                  path: `${workspace_id ? "workspaces" : "bots"}/${action}-computer`,
+                  body: workspace_id ? { workspace_id, computer_id } : { bot_id, computer_id },
+              })
+        ).catch(() => null);
 
-        if (res?.success && res.payload?.length) {
+        // Removing the last grant returns an empty list. A workspace grant
+        // can also keep a computer on the list after direct access is removed.
+        if (res?.success && res.payload) {
             setComputers(res.payload);
         } else {
-            setError(res?.msg || "Couldn't switch computers");
+            setError(res?.msg || "Couldn't update computers.");
         }
 
-        setSwitchingId(undefined);
+        setChanging(undefined);
     };
 
     return {
         computers,
-        switching_id,
+        changing,
+        switching_id: changing?.action == "set" ? changing.computer_id : undefined,
         error,
-        switchComputer,
+        switchComputer: ({ computer_id }) => change({ action: "set", computer_id }),
+        changeAccess: change,
         viewing,
         openComputer: (params) => setViewing(params),
         closeComputer: () => setViewing(undefined),

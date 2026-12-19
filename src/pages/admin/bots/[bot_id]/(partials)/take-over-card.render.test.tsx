@@ -12,6 +12,7 @@ type RenderProps = {
 
 const computers = {
     computers: [{ id: 1, name: "Main computer" } as BUN_SQLITE_COBBLE_COMPUTERS],
+    changeAccess: async () => {},
     switchComputer: async () => {},
     openComputer: () => {},
     closeComputer: () => {},

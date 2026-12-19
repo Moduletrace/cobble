@@ -164,17 +164,15 @@ export default function ConversationHeader({
                             }
                             onSaved={handleModelSaved}
                         />
-                        {computer_name ? (
-                            <BotComputersModal
-                                bot={bot}
-                                workspace_name={
-                                    workspace?.id
-                                        ? workspace.name || "This workspace"
-                                        : null
-                                }
-                                meta_text={computer_name}
-                            />
-                        ) : null}
+                        <BotComputersModal
+                            bot={bot}
+                            workspace_name={
+                                workspace?.id
+                                    ? workspace.name || "This workspace"
+                                    : null
+                            }
+                            meta_text={computer_name || "Add computer"}
+                        />
                     </Row>
                 </Row>
             </Stack>

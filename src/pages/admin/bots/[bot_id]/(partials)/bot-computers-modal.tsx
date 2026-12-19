@@ -5,9 +5,13 @@ import H2 from "@moduletrace/twui/layout/H2";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import computerIcon from "@/src/utils/computer-icon";
+import { AppContext } from "@/src/pages/__root";
+import canManageCrew from "@/src/utils/rbac/can-manage-crew";
+import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import type { BotWithLastMessage } from "@/src/types";
 import { BotComputersContext } from "../(data)/bot-computers-context";
-import BotComputerOption from "./bot-computer-option";
+import BotComputerPicker from "./bot-computer-picker";
+import BotComputerList from "./bot-computer-list";
 import HeaderIconButton from "@/src/components/general/header-icon-button";
 import HeaderMenuItem from "./header-menu-item";
 import HeaderMetaItem from "./header-meta-item";
@@ -42,10 +46,8 @@ type Props = {
 };
 
 /**
- * The header's computer icon (or its menu row, or the computer line under
- * the bot's name): opens what the bot's
- * computers are, the one it's on checked, and with more than one,
- * switches it. Each can be opened in the viewer.
+ * The conversation's computers. Crew managers can also change the bot's
+ * direct grants here, or the shared list in a workspace conversation.
  */
 export default function BotComputersModal({
     bot,
@@ -56,8 +58,8 @@ export default function BotComputersModal({
     meta_text,
     command,
 }: Props) {
-    const { computers, switching_id, error, switchComputer, openComputer } =
-        useContext(BotComputersContext);
+    const { pageProps } = useContext(AppContext);
+    const { computers, changing, error } = useContext(BotComputersContext);
     const [open, setOpen] = useState(false);
 
     useOpenOnCommand({ command, on_fire: () => setOpen(true) });
@@ -68,15 +70,26 @@ export default function BotComputersModal({
         if (open) on_open?.();
     }, [open]);
 
-    if (!current?.id) return null;
+    const user_types = pageProps?.user_types;
+    const may_write = !isReadOnlyUser({ user_types });
+    const manager = may_write && canManageCrew({ user_types });
+    const manage = manager && workspace_name
+        ? "workspace"
+        : manager && bot.kind != "coordinator"
+          ? "bot"
+          : undefined;
+    const can_switch = may_write && (!workspace_name || manager) && computers.length > 1;
+
+    if (!current?.id && !manage) return null;
 
     const name = bot.name || "This bot";
-    const can_switch = computers.length > 1;
-    const Icon = computerIcon({ connection: current.connection });
-
-    const title = can_switch
-        ? `Switch ${name}'s computer`
-        : `About ${name}'s computer`;
+    const owner = workspace_name || name;
+    const Icon = computerIcon({ connection: current?.connection });
+    const title = manage
+        ? `Manage ${owner}'s computers`
+        : can_switch
+          ? `Switch ${name}'s computer`
+          : `About ${name}'s computer`;
 
     return (
         <Modal
@@ -95,17 +108,17 @@ export default function BotComputersModal({
                         title="Computer"
                         hint={
                             menu_hint ||
-                            current.name ||
-                            `Computer ${current.id}`
+                            current?.name ||
+                            (current ? `Computer ${current.id}` : "Add computer")
                         }
                         description={title}
-                        loading={Boolean(switching_id)}
+                        loading={Boolean(changing)}
                     />
                 ) : (
                     <HeaderIconButton
                         icon={Icon}
                         title={title}
-                        loading={Boolean(switching_id)}
+                        loading={Boolean(changing)}
                     />
                 )
             }
@@ -118,45 +131,28 @@ export default function BotComputersModal({
             }}
             open={open}
             setOpen={setOpen}
-            className="max-w-lg bg-paper p-6"
+            className="max-w-lg! gap-2! bg-paper p-6"
         >
             <Stack className="w-full gap-1! items-stretch">
                 <H2 className="text-lg! leading-6! tracking-normal! font-bold text-ink">
-                    {can_switch ? `${name}'s computers` : `${name}'s computer`}
+                    {`${owner}'s computers`}
                 </H2>
                 <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                    {`A computer is a sandbox ${name} works in: a shell, a browser and files of its own. Its tasks run on the checked one. Open one to use it yourself.`}
-                </Span>
-                <Span className="text-[13px] leading-[18px] text-ink-secondary">
                     {workspace_name
-                        ? can_switch
-                            ? `These are ${workspace_name}'s computers. Picking another makes it the default for every bot working here.`
-                            : `This is ${workspace_name}'s only computer. Add more on the workspace's page.`
-                        : can_switch
-                          ? `Pick another to move ${name} there. You can also click a computer it names in a message.`
-                          : `This is the only computer ${name} can use right now.`}
+                        ? `All bots in ${workspace_name} share these computers.`
+                        : bot.kind == "coordinator"
+                          ? "The coordinator can use every computer."
+                          : `${name} can use computers assigned directly or through a workspace.`}
+                    {current ? " Tasks run on the checked computer by default." : null}
                 </Span>
             </Stack>
-            <Stack
-                role="radiogroup"
-                aria-label={`${name}'s computers`}
-                className="w-full mt-4 py-1 gap-0! items-stretch rounded-default border border-solid border-hairline bg-surface"
-            >
-                {computers.map((computer, index) => (
-                    <BotComputerOption
-                        key={computer.id}
-                        computer={computer}
-                        current={index == 0}
-                        onPick={async () => {
-                            await switchComputer({ computer_id: computer.id || 0 });
-                        }}
-                        onOpen={() => {
-                            setOpen(false);
-                            openComputer({ computer_id: computer.id || 0 });
-                        }}
-                    />
-                ))}
-            </Stack>
+            <BotComputerList
+                name={owner}
+                can_switch={can_switch}
+                manage={manage}
+                onOpen={() => setOpen(false)}
+            />
+            {open && manage ? <BotComputerPicker workspace_name={workspace_name} /> : null}
             {error ? (
                 <Span role="alert" className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
                     {error}

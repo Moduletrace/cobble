@@ -409,6 +409,8 @@ export type WorkspaceActivityItem = BUN_SQLITE_COBBLE_BOT_SESSIONS & {
  */
 export type ComputerWithStatus = BUN_SQLITE_COBBLE_COMPUTERS & {
     status?: ContainerStatus | null;
+    /** In a bot's own chat, whether it has a direct grant to remove. */
+    direct_access?: number;
     /**
      * Why setting it up failed, while `status` is `failed`.
      */

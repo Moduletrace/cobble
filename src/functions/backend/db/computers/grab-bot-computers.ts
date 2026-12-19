@@ -57,11 +57,13 @@ export default async function grabBotComputers({
         : "";
 
     const res = await BunSQLite.sql<ComputerWithStatus>({
-        sql: `SELECT c.*, co.status AS status FROM computers c
+        sql: `SELECT c.*, co.status AS status, bc.id IS NOT NULL AS direct_access
+            FROM computers c
             LEFT JOIN containers co ON co.id = c.container_id
+            LEFT JOIN bot_computers bc ON bc.computer_id = c.id AND bc.bot_id = ?
             WHERE (
                 (SELECT kind FROM bots WHERE id = ?) = 'coordinator'
-                OR c.id IN (SELECT computer_id FROM bot_computers WHERE bot_id = ?)
+                OR bc.id IS NOT NULL
                 ${workspace_computers_sql}
             )
             ORDER BY c.id = (SELECT computer_id FROM bots WHERE id = ?) DESC,

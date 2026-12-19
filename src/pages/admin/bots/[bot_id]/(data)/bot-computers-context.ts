@@ -7,6 +7,7 @@ import type { BotComputers } from "../(hooks)/use-bot-computers";
  */
 export const BotComputersContext = React.createContext<BotComputers>({
     computers: [],
+    changeAccess: async () => {},
     switchComputer: async () => {},
     openComputer: () => {},
     closeComputer: () => {},

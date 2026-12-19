@@ -20,6 +20,7 @@ import SettingsStatus from "@/src/pages/admin/settings/(partials)/settings-statu
 import { AppContext } from "@/src/pages/__root";
 import canManageCrew from "@/src/utils/rbac/can-manage-crew";
 import useBotHooks from "../(hooks)/use-bot-hooks";
+import { BotComputersContext } from "../(data)/bot-computers-context";
 import HeaderMenuItem from "./header-menu-item";
 
 type Status = { error?: boolean; success?: boolean; msg?: string };
@@ -52,6 +53,7 @@ type Props = {
  */
 export default function BotHooksModal({ bot, workspace, on_open, command }: Props) {
     const { pageProps } = useContext(AppContext);
+    const { computers } = useContext(BotComputersContext);
     const [open, set_open] = useState(false);
 
     useOpenOnCommand({ command, on_fire: () => set_open(true) });
@@ -230,7 +232,7 @@ export default function BotHooksModal({ bot, workspace, on_open, command }: Prop
                         hook={view.kind == "edit" ? view.hook : undefined}
                         bot_id={Number(bot.id)}
                         workspace_id={workspace?.id ? Number(workspace.id) : null}
-                        computers={pageProps?.bot_computers || []}
+                        computers={computers}
                         can_manage={can_manage}
                         onCancel={back}
                         onSaved={({ hook, token, watch, msg }) => {
