@@ -87,8 +87,6 @@ export const DetachTaskFileRequestSchema = z
  */
 export const UploadTaskFileRequestSchema = z.object({
     task_id: z.number().int().positive(),
-    data_url: z.string().min(1),
-    name: z.string().min(1),
     kind: z.enum(media_kind_values).optional(),
 });
 

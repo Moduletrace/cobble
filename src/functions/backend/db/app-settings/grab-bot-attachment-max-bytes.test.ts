@@ -9,6 +9,16 @@ import { botAttachmentMaxMb } from "./grab-bot-attachment-max-bytes";
  * let one upload take the server's whole body cap.
  */
 describe("botAttachmentMaxMb", () => {
+    test("uploads, computer imports and Files share a 500 MB ceiling", () => {
+        const bytes = 500 * 1024 * 1024;
+        expect(botAttachmentMaxMb({})).toBe(500);
+        expect(AppData.BotAttachmentMaxMbMax).toBe(500);
+        expect(AppData.BotAttachmentMaxBytes).toBe(bytes);
+        expect(AppData.BotFileImportMaxBytes).toBe(bytes);
+        expect(AppData.StorageBrowserReadMaxBytes).toBe(bytes);
+        expect(AppData.VideoOutputMaxBytes).toBe(bytes);
+    });
+
     test("never saved means the default", () => {
         expect(botAttachmentMaxMb({ saved: undefined })).toBe(AppData.BotAttachmentMaxMb);
         expect(botAttachmentMaxMb({ saved: null })).toBe(AppData.BotAttachmentMaxMb);

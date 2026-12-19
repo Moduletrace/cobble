@@ -1,6 +1,10 @@
 import { UnlimitedLimit } from "@/src/utils/run-limit";
 import { SiteData } from "./site-data";
 
+// Per file, shared by uploads, bot imports and the Files browser.
+const FileLimitMb = 500;
+const FileLimitBytes = FileLimitMb * 1024 * 1024;
+
 export const AppData = {
     HashCost: 12,
     /**
@@ -1039,7 +1043,7 @@ export const AppData = {
      * streamed to disk and cut past this, so one call can't fill memory or
      * the data volume with an unbounded body.
      */
-    VideoOutputMaxBytes: 200 * 1024 * 1024,
+    VideoOutputMaxBytes: FileLimitBytes,
     /**
      * The last resort for reading a video the text model can't take:
      * sampled frames and the extracted soundtrack, up to that many
@@ -1547,11 +1551,11 @@ export const AppData = {
      * to set (`bot_attachment_max_mb`, Settings > General, Messages),
      * read through `grabBotAttachmentMaxBytes`.
      */
-    BotAttachmentMaxBytes: 20 * 1024 * 1024,
+    BotAttachmentMaxBytes: FileLimitBytes,
     /**
      * The same limit in MB, as Settings > General saves it.
      */
-    BotAttachmentMaxMb: 20,
+    BotAttachmentMaxMb: FileLimitMb,
     /**
      * The largest file the old buffered write route (`/api/files/write`, 64 MB
      * JSON body carrying base64) can take: files above this need the streamed
@@ -1559,19 +1563,11 @@ export const AppData = {
      */
     ComputerBufferedWriteMaxBytes: 44 * 1024 * 1024,
     /**
-     * The most MB a saved attachment limit may allow. Attachments travel
-     * as base64 in a request body (~4/3 of the file), so the upload routes
-     * and the server itself allow `BotAttachmentMaxMbMax * 4 / 3` of body:
-     * 200 MB of file needs a ~267 MB body. Do not raise this past what
-     * `maxRequestBodySize` in `src/server.ts` can carry.
+     * Settings can lower the upload limit. Leave room in both Bun and
+     * bunext for older clients sending base64 JSON instead of multipart.
      */
-    BotAttachmentMaxMbMax: 200,
-    /**
-     * The request-body cap (in MB) for the base64 upload routes: bunext
-     * reads it off the route's `config`, Bun off `maxRequestBodySize`,
-     * and both sit before the app setting is ever read.
-     */
-    BotAttachmentMaxRequestBodyMb: Math.ceil((200 * 4) / 3) + 8,
+    BotAttachmentMaxMbMax: FileLimitMb,
+    BotAttachmentMaxRequestBodyMb: Math.ceil((FileLimitMb * 4) / 3) + 8,
     BotAttachmentMaxFiles: 6,
     BotAttachmentMaxTextChars: 40_000,
     /**
@@ -1603,8 +1599,8 @@ export const AppData = {
      */
     BotGraphicInlineMaxHeight: 640,
     /**
-     * Largest text file (markdown, CSV, plain text) the file preview reads
-     * into the page (bytes); a bigger one is only offered to download.
+     * Bytes of text to render at once. Larger files show their opening
+     * as plain text and keep the full download.
      */
     FilePreviewMaxTextBytes: 2 * 1024 * 1024,
     /**
@@ -1719,7 +1715,7 @@ export const AppData = {
      * shows, and the most of a file it hands back at once.
      */
     StorageBrowserPageSize: 200,
-    StorageBrowserReadMaxBytes: 50 * 1024 * 1024,
+    StorageBrowserReadMaxBytes: FileLimitBytes,
     /**
      * The database browser at `/admin/settings/database`: how many records
      * of a table one page shows, how much of a value a cell carries before
@@ -1738,7 +1734,7 @@ export const AppData = {
      * The most a bot copies off a computer into its own files in one
      * call, so a folder of raw evidence can't fill the data volume.
      */
-    BotFileImportMaxBytes: 20 * 1024 * 1024,
+    BotFileImportMaxBytes: FileLimitBytes,
     /**
      * The most file paths one brief is checked for at the start of a task
      * run (`namedFiles`), the reconciliation that says where a source the

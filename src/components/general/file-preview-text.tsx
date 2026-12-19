@@ -1,3 +1,4 @@
+import P from "@moduletrace/twui/layout/P";
 import Loading from "@moduletrace/twui/elements/Loading";
 import Stack from "@moduletrace/twui/layout/Stack";
 import useFileText from "@/src/hooks/use-file-text";
@@ -20,7 +21,7 @@ type Props = {
  * table, anything else as code.
  */
 export default function FilePreviewText({ kind, url, size }: Props) {
-    const { text, loading, error, too_large } = useFileText({ url, size });
+    const { text, loading, error, truncated } = useFileText({ url, size });
 
     if (loading) {
         return (
@@ -30,16 +31,19 @@ export default function FilePreviewText({ kind, url, size }: Props) {
         );
     }
 
-    if (too_large) {
-        return (
-            <FilePreviewNotice
-                message={`This file is bigger than ${formatBytes({ bytes: AppData.FilePreviewMaxTextBytes })}, too big to preview. Download it to open it.`}
-            />
-        );
-    }
-
     if (error || text == null) {
         return <FilePreviewNotice message={error || "The file couldn't be read."} />;
+    }
+
+    if (truncated) {
+        return (
+            <>
+                <P noMargin className="shrink-0 px-4 py-2 text-sm text-ink-secondary">
+                    Showing the first {formatBytes({ bytes: AppData.FilePreviewMaxTextBytes })}. Download for the full file.
+                </P>
+                <FilePreviewCode text={text} />
+            </>
+        );
     }
 
     if (kind == "markdown") return <FilePreviewMarkdown text={text} />;

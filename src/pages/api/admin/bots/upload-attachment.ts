@@ -1,14 +1,11 @@
+import { grabBotAttachmentMaxBytes } from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
+import { attachmentBody, readAttachment } from "@/src/functions/backend/read-attachment";
 import userAuth from "@/src/functions/backend/auth/user-auth";
 import { logError } from "@/src/functions/backend/logger";
 import mediaToAttachment from "@/src/functions/backend/db/bots/media-to-attachment";
 import uploadAndRecordMedia from "@/src/functions/backend/db/users/media/upload-and-record-media";
-import { grabBotAttachmentMaxBytes } from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
-import { UploadBotAttachmentRequestSchema } from "@/src/schemas/bot-schema";
 import type { BotMessageAttachment } from "@/src/types";
 import AppError from "@/src/utils/app-error";
-import attachmentFileKind from "@/src/utils/attachment-file-kind";
-import bufferFromBase64 from "@/src/utils/buffer-from-base-64";
-import parseWithSchema from "@/src/utils/parse-with-schema";
 import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import safeErrorMessage from "@/src/utils/safe-error-message";
 import { AppData } from "@/src/data/app-data";
@@ -19,7 +16,7 @@ import type {
 } from "@moduletrace/bunext/types";
 
 /**
- * The file travels as base64 (~4/3 overhead), and bunext's 10 MB route
+ * Older clients send base64 (~4/3 overhead), and bunext's 10 MB route
  * default would 413 it before this handler ever reads the app setting.
  * Sized for the setting's ceiling (`BotAttachmentMaxMbMax`).
  */
@@ -50,29 +47,11 @@ export const handler: BunextAPIRouteHandler<
             throw new AppError(`This user can only read records.`);
         }
 
-        const { data_url, name } = parseWithSchema({
-            schema: UploadBotAttachmentRequestSchema,
-            data: body,
-        });
-
-        const mime = data_url.match(/^data:([^;,]*)/)?.[1] || "";
-        const { media_type, ext } = attachmentFileKind({ mime, name });
-        const { buffer } = await bufferFromBase64(data_url);
-
-        if (!buffer.length) {
-            throw new AppError(`${name} is empty.`);
-        }
-
-        const attachment_max_bytes = await grabBotAttachmentMaxBytes();
-
-        if (buffer.length > attachment_max_bytes) {
-            throw new AppError(
-                `${name} is too big. Files can be up to ${Math.round(attachment_max_bytes / 1024 / 1024)} MB.`,
-            );
-        }
+        const data = await attachmentBody({ req, body });
+        const { name, media_type, ext, bytes } = await readAttachment({ data, limit: await grabBotAttachmentMaxBytes() });
 
         const res = await uploadAndRecordMedia({
-            data: buffer,
+            data: bytes,
             media_type,
             media_mime_type: ext,
             media_paradigms: ["bot-attachment"],

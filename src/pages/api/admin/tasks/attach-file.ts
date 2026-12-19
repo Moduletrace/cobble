@@ -1,14 +1,13 @@
+import { grabBotAttachmentMaxBytes } from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
+import { attachmentBody, readAttachment } from "@/src/functions/backend/read-attachment";
 import userAuth from "@/src/functions/backend/auth/user-auth";
 import assertUserReachesTask from "@/src/functions/backend/db/tasks/assert-user-reaches-task";
 import attachTaskFile from "@/src/functions/backend/db/tasks/attach-task-file";
 import grabTask from "@/src/functions/backend/db/tasks/grab-task";
 import uploadAndRecordMedia from "@/src/functions/backend/db/users/media/upload-and-record-media";
-import { grabBotAttachmentMaxBytes } from "@/src/functions/backend/db/app-settings/grab-bot-attachment-max-bytes";
 import { TaskFileRequestSchema, UploadTaskFileRequestSchema } from "@/src/schemas/task-schema";
 import type { TaskDetail } from "@/src/types";
 import AppError from "@/src/utils/app-error";
-import attachmentFileKind from "@/src/utils/attachment-file-kind";
-import bufferFromBase64 from "@/src/utils/buffer-from-base-64";
 import parseWithSchema from "@/src/utils/parse-with-schema";
 import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import safeErrorMessage from "@/src/utils/safe-error-message";
@@ -16,7 +15,7 @@ import { AppData } from "@/src/data/app-data";
 import type { APIResponseObject, BunextAPIRouteHandler, BunextServerRouteConfig } from "@moduletrace/bunext/types";
 
 /**
- * The file travels as base64 (~4/3 overhead), and bunext's 10 MB route
+ * Older clients send base64 (~4/3 overhead), and bunext's 10 MB route
  * default would 413 it before this handler ever reads the app setting.
  * Sized for the setting's ceiling (`BotAttachmentMaxMbMax`).
  */
@@ -26,7 +25,7 @@ export const config: BunextServerRouteConfig = {
 
 /**
  * Links a file to a task: one of the user's own uploads (`media_id`), or a
- * new upload (`data_url` + `name`), saved as a private `media` row with
+ * new multipart or legacy data URL upload, saved as a private `media` row with
  * the `task-media` paradigm. Returns the task with its files.
  */
 export const handler: BunextAPIRouteHandler<APIResponseObject<TaskDetail>> = async ({ req, body }) => {
@@ -45,34 +44,20 @@ export const handler: BunextAPIRouteHandler<APIResponseObject<TaskDetail>> = asy
             throw new AppError(`This user can only read records.`);
         }
 
-        const data = (body || {}) as Record<string, unknown>;
+        const data = await attachmentBody({ req, body });
 
-        if (data.data_url) {
-            const { task_id, data_url, name, kind } = parseWithSchema({
+        if (data.file || data.data_url) {
+            const { task_id, kind } = parseWithSchema({
                 schema: UploadTaskFileRequestSchema,
                 data,
             });
 
             await assertUserReachesTask({ user_id: user.id, task_id });
 
-            const mime = data_url.match(/^data:([^;,]*)/)?.[1] || "";
-            const { media_type, ext } = attachmentFileKind({ mime, name });
-            const { buffer } = await bufferFromBase64(data_url);
-
-            if (!buffer.length) {
-                throw new AppError(`${name} is empty.`);
-            }
-
-            const attachment_max_bytes = await grabBotAttachmentMaxBytes();
-
-            if (buffer.length > attachment_max_bytes) {
-                throw new AppError(
-                    `${name} is too big. Files can be up to ${Math.round(attachment_max_bytes / 1024 / 1024)} MB.`,
-                );
-            }
+            const { name, media_type, ext, bytes } = await readAttachment({ data, limit: await grabBotAttachmentMaxBytes() });
 
             const saved = await uploadAndRecordMedia({
-                data: buffer,
+                data: bytes,
                 media_type,
                 media_mime_type: ext,
                 media_paradigms: ["task-media"],

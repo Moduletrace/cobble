@@ -1,8 +1,6 @@
 import fetchApi from "@moduletrace/twui/utils/fetch/fetchApi";
-import fileInputToBase64 from "@moduletrace/twui/utils/form/fileInputToBase64";
 import type { APIResponseObject } from "@moduletrace/bunext/types";
 import { AppData } from "@/src/data/app-data";
-import type { UploadBotAttachmentRequest } from "@/src/schemas/bot-schema";
 import type { BotMessageAttachment } from "@/src/types";
 
 type Params = {
@@ -31,17 +29,11 @@ export default async function uploadBotAttachment({
         };
     }
 
-    const { fileBase64Full } = await fileInputToBase64({ inputFile: file });
+    const body = new FormData();
+    body.append("file", file, file.name || "file");
 
-    if (!fileBase64Full) {
-        return { success: false, msg: `Couldn't read the file.` };
-    }
-
-    return await fetchApi<
-        UploadBotAttachmentRequest,
-        APIResponseObject<BotMessageAttachment>
-    >(`/api/admin/bots/upload-attachment`, {
-        method: "POST",
-        body: { data_url: fileBase64Full, name: file.name || "file" },
-    });
+    return await fetchApi<FormData, APIResponseObject<BotMessageAttachment>>(
+        "/api/admin/bots/upload-attachment",
+        { method: "POST", body },
+    );
 }

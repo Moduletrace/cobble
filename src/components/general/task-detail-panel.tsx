@@ -78,7 +78,7 @@ export default function TaskDetailPanel({
 
     const run = async (params: {
         path: string;
-        body: Record<string, unknown>;
+        body: Record<string, unknown> | FormData;
         done: string;
     }) => {
         if (busy) return;
@@ -116,26 +116,19 @@ export default function TaskDetailPanel({
     const attach = async (file: File) => {
         if (busy) return;
 
-        const data_url = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ""));
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(file);
-        }).catch(() => "");
-
-        if (!data_url) {
-            setStatus(`${file.name} couldn't be read.`);
+        if (file.size > AppData.BotAttachmentMaxBytes) {
+            setStatus(`Files can be up to ${AppData.BotAttachmentMaxMb} MB.`);
             return;
         }
 
+        const body = new FormData();
+        body.append("file", file);
+        body.append("task_id", String(task.id));
+        body.append("kind", "deliverable");
+
         await run({
             path: "tasks/attach-file",
-            body: {
-                task_id: Number(task.id),
-                data_url,
-                name: file.name,
-                kind: "deliverable",
-            },
+            body,
             done: `${file.name} added as a deliverable.`,
         });
     };
