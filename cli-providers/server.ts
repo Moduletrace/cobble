@@ -9,6 +9,8 @@ import { loginRequest } from "../packages/cli-provider-protocol/login";
 import { turn } from "./turn";
 import { drivers } from "./drivers";
 import { enqueue } from "./queue";
+import { warmRequest } from "../packages/cli-provider-protocol";
+import { closeStandbys, forgetStandby, warmStandby } from "./standby";
 
 // Each running generation, with the account it runs on, so removing an
 // account stops its work.
@@ -33,9 +35,13 @@ async function inspect(provider: Provider, discover = false, account?: string) {
         try {
             const found = await driver.discover(identity);
             if (!configured) return { ...state, ...found };
-            // A curated list keeps its models and borrows the windows the CLI knows.
-            for (const slug of models) if (found.windows[slug]) windows[slug] = found.windows[slug];
-            return state;
+            // Only return metadata for models on the curated list.
+            const names: Record<string, string> = Object.create(null);
+            for (const slug of models) {
+                if (found.windows[slug]) windows[slug] = found.windows[slug];
+                if (found.names?.[slug]) names[slug] = found.names[slug];
+            }
+            return { ...state, names };
         } catch {
             // An empty discovery must never retire previously synced rows.
             return configured ? state : { ...state, models: [] };
@@ -57,10 +63,23 @@ export async function handle(req: Request) {
         return json(await inspect(provider.data, true, account?.data));
     }
     if (req.method !== "POST") return json({ error: "invalid_request" }, 404);
+    if (path === "/v1/warm") {
+        const parsed = warmRequest.safeParse(await req.json().catch(() => null));
+        if (!parsed.success) return json({ error: "invalid_request" }, 400);
+        const { provider, account } = parsed.data;
+        const info = await inspect(provider, false, account);
+        if (!info.authenticated || info.cli_version !== testedVersions[provider])
+            return json({ error: "unavailable" }, 409);
+        if (drivers[provider].curated(await accountFor(provider, account)) && !info.models.includes(parsed.data.model))
+            return json({ error: "model_unavailable" }, 400);
+        await warmStandby(parsed.data);
+        return json({});
+    }
     if (path === "/v1/login") {
         const input = loginRequest.safeParse(await req.json().catch(() => null));
         if (!input.success) return json({ error: "invalid_request" }, 400);
         if (input.data.action === "start" || input.data.action === "logout") {
+            forgetStandby(accountKey(input.data.provider, input.data.account));
             // The service is the account's before anything checks whether it is signed in.
             const services = drivers[input.data.provider].services;
             if (input.data.action === "start" && services && input.data.account) {
@@ -79,6 +98,7 @@ export async function handle(req: Request) {
         if (!input.success) return json({ error: "invalid_request" }, 400);
         const { provider: removed, account } = input.data;
         const key = accountKey(removed, account);
+        forgetStandby(key);
         cancelLogin(removed, account);
         for (const entry of active.values())
             if (entry.key === key) entry.controller.abort(new CliFailure("cancelled"));
@@ -141,6 +161,7 @@ if (import.meta.main) {
         fetch(req, server) { server.timeout(req, 0); return handle(req); }, error: () => json({ error: "process" }, 500) });
     await chmod(unix, 0o600);
     const shutdown = () => {
+        closeStandbys();
         cancelLogins();
         for (const { controller } of active.values()) controller.abort(new CliFailure("cancelled"));
         void server.stop(true);

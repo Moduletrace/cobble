@@ -56,6 +56,7 @@ export const generation = z.strictObject({
     timeout_ms: z.int().positive().max(600000),
 });
 const count = z.int().nonnegative().optional();
+export const warmRequest = generation.pick({ provider: true, account: true, model: true });
 export const result = z.object({
     request_id: z.uuid(), text: z.string().nullable(), tool_calls: z.array(call),
     usage: z.object({ prompt_tokens: count, cached_tokens: count, completion_tokens: count }).optional(),
@@ -65,11 +66,12 @@ export const status = z.object({
     version: z.literal(version), provider: kind, installed: z.boolean(), authenticated: z.boolean(),
     cli_version: z.string(), models: z.array(model),
     windows: z.record(model, z.int().positive()).optional(),
+    names: z.record(model, z.string().min(1).max(256)).optional(),
 });
 export const errors = {
     authentication: "Sign in to the CLI in the companion container.",
-    opencode_free_restricted: "OpenCode refused this free model with native tools disabled. Choose a different model or add a fallback in Models.",
     rate_limit: "The CLI account has reached its usage limit. Try again after it resets.",
+    provider_temporary: "The CLI reported a temporary provider error. Try again later or choose another model.",
     invalid_output: "The CLI returned an invalid structured reply.",
     context_overflow: "The conversation is too long for this CLI model's context window. Start a new session, or work in smaller pieces.",
     native_action: "The CLI attempted a native action. Check its version and configuration.",

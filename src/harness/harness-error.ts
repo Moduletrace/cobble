@@ -1,10 +1,9 @@
 /**
  * - `provider`: the provider refused or failed the call
- * - `restricted`: this model refuses the execution mode for the whole run
  * - `unavailable`: no model is set up (or left) for the harness
  * - `aborted`: the caller cancelled
  */
-export type HarnessErrorCode = "provider" | "restricted" | "unavailable" | "aborted";
+export type HarnessErrorCode = "provider" | "unavailable" | "aborted";
 
 type Params = {
     message: string;

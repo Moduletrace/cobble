@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { mkdtemp, chmod, rm } from "node:fs/promises";
 import { z } from "zod";
 import { handle } from "../../cli-providers/server";
+import { closeStandbys } from "../../cli-providers/standby";
 
 async function exercise(dir: string) {
     const { default: db } = await import("@moduletrace/bun-sqlite");
     const file = (await db.sql<{ file: string }>({ sql: "PRAGMA database_list" })).payload?.[0]?.file;
     assert.equal(file, dir + "/cobble");
     async function sql(statement: string) {
-        const reply = await db.sql<{ id: number; model_id?: number; slug?: string; context_length?: number }>({ sql: statement });
+        const reply = await db.sql<{ id: number; model_id?: number; slug?: string; name?: string; context_length?: number }>({ sql: statement });
         assert(reply.success, String(reply.error));
         return reply.payload ?? [];
     }
@@ -72,6 +73,24 @@ async function exercise(dir: string) {
     }
     assert.equal((await sql("SELECT id FROM token_usages WHERE user_id=1 AND prompt_tokens=12")).length, 4);
 
+    // A name change updates the existing pick. Generation still sends the slug.
+    const opencode = await save({ kind: "opencode", enabled: true, cli_account: "d".repeat(32) });
+    const query = "SELECT id, slug, name FROM harness_models WHERE provider_id=" + opencode.id;
+    await sync({ provider: opencode });
+    const [before] = await sql(query);
+    assert(before);
+    assert.equal(before.name, "opencode/deepseek-v4.1-flash-free (CLI)");
+    await Bun.write(dir + "/renamed", "1");
+    await sync({ provider: opencode });
+    const [after] = await sql(query);
+    assert.deepEqual(after, { ...before, name: "DeepSeek V4.1 Flash 1214 Free (CLI)" });
+    const { default: grabModel } = await import("@/src/functions/backend/db/harness/grab-model-candidate");
+    const { chat: sendOpenCode } = await import("@/src/harness/providers/cli/client");
+    await assert.rejects(sendOpenCode({
+        candidate: await grabModel({ model_id: before.id, harness: "text" }),
+        messages: [{ role: "user", content: "Hi" }], signal: new AbortController().signal,
+    }), { status: 429, retryable: true, provider_wide: true });
+
     // A CLI with no default login: a row only for an account that signed in,
     // to a service it picked, and its turns run in that account's folder.
     const restore = (await sql("SELECT model_id FROM harness_settings WHERE harness='text'"))[0]!.model_id;
@@ -86,6 +105,14 @@ async function exercise(dir: string) {
     const pi_models = await sql("SELECT id, slug, context_length FROM harness_models WHERE provider_id=" + pi.id);
     assert.deepEqual(pi_models.map(row => [row.slug, row.context_length]), [["github-copilot/fake-pi", 64000]]);
     await select({ harness: "text", model_id: pi_models[0]!.id, enabled: true, fallback: false });
+    const { warmCli } = await import("@/src/harness/providers/cli/client");
+    const [selected] = await candidates({ harness: "text" });
+    assert(selected);
+    await warmCli({ candidate: selected });
+    await warmCli({ candidate: selected });
+    for (let i = 0; i < 100 && !await Bun.file(pi_folder + "/waiting").exists(); i++) await Bun.sleep(20);
+    const waiting = await Bun.file(pi_folder + "/waiting").text();
+    assert(!await Bun.file(pi_folder + "/used").exists(), "no message submitted by warmup");
     const pi_output = await runWithHarnessUsageScope({ scope: { user_id: 1 }, task: () => run({
         system: "Read the code and reply.",
         messages: [{ role: "user", content: "What is my code?" }],
@@ -94,6 +121,8 @@ async function exercise(dir: string) {
         require_closing_answer: true, max_steps: 4,
     }) });
     assert.equal(pi_output.text, "stone123");
+    assert.equal(await Bun.file(pi_folder + "/first").text(), waiting, "the waiting CLI answered the first turn");
+    closeStandbys();
     assert(await Bun.file(pi_folder + "/used").exists(), "Pi ran on its account's folder");
     await select({ harness: "text", model_id: restore ?? null, enabled: true, fallback: false });
     // Disabling a provider still interrupts active work and allows fallback.
@@ -124,6 +153,21 @@ if (import.meta.main) {
             env: { ...process.env, DB_DIR: dir }, stdout: "ignore",
         });
         assert.equal(schema.exitCode, 0);
+        await Bun.write(dir + "/opencode", `#!${process.execPath}
+const args = Bun.argv.slice(2);
+const slug = "opencode/deepseek-v4.1-flash-free";
+if (args.includes("--version")) { console.log("1.19.6"); process.exit(); }
+if (args[0] === "models") {
+    console.log(slug);
+    if (await Bun.file(process.env.HOME + "/renamed").exists())
+        console.log(JSON.stringify({name:"DeepSeek V4.1 Flash 1214 Free"}));
+    process.exit();
+}
+if (args[0] !== "run" || args[args.indexOf("-m") + 1] !== slug) process.exit(7);
+console.log(JSON.stringify({type:"error",error:{data:{message:"Free usage limit reached. Free models work in OpenCode (https://opencode.ai)"}}}));
+process.exit(1);
+`);
+        await chmod(dir + "/opencode", 0o700);
         await Bun.write(dir + "/pi", `#!${process.execPath}
 const args = Bun.argv.slice(2);
 const home = process.env.PI_CODING_AGENT_DIR;
@@ -135,8 +179,10 @@ if (args.includes("rpc")) {
     await Bun.sleep(30000);
 }
 for (const flag of ["--no-tools","--no-extensions","--no-mcp","--no-skills","--no-session"]) if (!args.includes(flag)) process.exit(7);
+await Bun.write(home + "/waiting", String(process.pid));
+const input = JSON.parse((await Bun.stdin.text()).trim().split("\\n").at(-1));
+if (!await Bun.file(home + "/first").exists()) await Bun.write(home + "/first", String(process.pid));
 await Bun.write(home + "/used", "1");
-const input = JSON.parse((await Bun.file(args.at(-1).slice(1)).text()).trim().split("\\n").at(-1));
 const known = input.messages.some(m => m.role==="tool" && m.content.includes("stone123"));
 const output = {text:null, tool_calls:[known
     ? {name:"send_reply", arguments:JSON.stringify({status:"done",message:"stone123"})}
@@ -179,7 +225,7 @@ if (args.includes("--json")) {
         process.env.PATH = dir;
         process.env.HOME = dir;
         const server = Bun.serve({ unix: process.env.COBBLE_CLI_SOCKET, fetch: handle });
-        try { await exercise(dir); } finally { await server.stop(true); }
+        try { await exercise(dir); } finally { closeStandbys(); await server.stop(true); }
         console.log("Claude Code, Codex and Pi passed the full text loop.");
     } finally {
         await rm(dir, { recursive: true, force: true });

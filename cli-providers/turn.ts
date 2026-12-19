@@ -1,9 +1,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import type { HarnessChatParams, HarnessChatResult } from "@/src/harness/types";
-import { CliFailure, failure, parseWith, type Provider } from "./response";
+import { CliFailure, failure, finish, parseWith, type Provider } from "./response";
 import { accountFor, ensureAccountDir } from "./accounts";
 import { drivers } from "./drivers";
 import { TurnRules } from "./drivers/shared";
+import { claimStandby, refillStandby } from "./standby";
 
 type Turn = Pick<HarnessChatParams, "messages" | "tools" | "signal"> & {
     provider: Provider;
@@ -75,19 +76,26 @@ async function generateTurn({ provider, account, model, messages, tools = [], si
         ? "The previous attempt used the CLI tool interface. No Cobble tool ran. Return only the JSON envelope. Put the intended call in tool_calls with JSON-string arguments. Never call a native tool.\n"
         : "";
     const prompt = `${correction}${TurnRules}\n${JSON.stringify({ messages, tools })}`;
-    const cwd = await mkdtemp("/tmp/cobble-cli-");
+    const target = { provider, account, model };
+    if (signal.aborted) throw new CliFailure("cancelled");
+    if (!Number.isFinite(deadline) || deadline <= Date.now() || deadline - Date.now() > 2147483647)
+        throw new CliFailure("timeout");
+    const ready = claimStandby(target);
+    const cwd = ready?.cwd ?? await mkdtemp("/tmp/cobble-cli-");
     try {
-        if (signal.aborted) throw new CliFailure("cancelled");
+        const launch = async () => {
+            await ensureAccountDir(provider, account);
+            const identity = await accountFor(provider, account);
+            const plan = await driver.turn({ model, prompt, cwd, account: identity });
+            if (signal.aborted) throw new CliFailure("cancelled");
+            if (deadline <= Date.now()) throw new CliFailure("timeout");
+            return Bun.spawn(plan.argv, {
+                cwd, detached: true, env: identity.env,
+                stdin: plan.stdin === undefined ? "ignore" : new Blob([plan.stdin]), stdout: "pipe", stderr: "pipe",
+            });
+        };
+        const child = ready?.child ?? await launch();
         const remaining = deadline - Date.now();
-        if (!Number.isFinite(remaining) || remaining <= 0 || remaining > 2147483647)
-            throw new CliFailure("timeout");
-        await ensureAccountDir(provider, account);
-        const identity = await accountFor(provider, account);
-        const plan = await driver.turn({ model, prompt, cwd, account: identity });
-        const child = Bun.spawn(plan.argv, {
-            cwd, detached: true, env: identity.env,
-            stdin: plan.stdin === undefined ? "ignore" : new Blob([plan.stdin]), stdout: "pipe", stderr: "pipe",
-        });
         let stopped: CliFailure | undefined;
         // The answer was complete and the CLI was only finishing its own work.
         let answered = false;
@@ -125,10 +133,29 @@ async function generateTurn({ provider, account, model, messages, tools = [], si
             return full;
         }
         try {
+            const errors = read(child.stderr, driver.watch && (text => {
+                const found = driver.watch!(text.slice(0, text.lastIndexOf("\n") + 1));
+                if (found) stop(found);
+            }));
+            if (ready?.session) {
+                ready.session.submit(prompt);
+                try {
+                    return finish(await ready.session.answer);
+                } catch (error) {
+                    throw stopped ?? error;
+                } finally {
+                    stop();
+                    await errors;
+                }
+            }
+            if (ready) {
+                ready.child.stdin.write(ready.prefix + prompt);
+                void Promise.resolve(ready.child.stdin.end()).catch(() => stop(new CliFailure("process")));
+            }
             const [code, stdout, stderr] = await Promise.all([
                 child.exited,
                 read(child.stdout, driver.complete && (text => { if (driver.complete!(text)) stop(); })),
-                read(child.stderr, driver.watch && (text => { const found = driver.watch!(text.slice(0, text.lastIndexOf("\n") + 1)); if (found) stop(found); })),
+                errors,
             ]);
             if (stopped) throw stopped;
             if (code !== 0 && !answered) {
@@ -149,5 +176,6 @@ async function generateTurn({ provider, account, model, messages, tools = [], si
         }
     } finally {
         await rm(cwd, { force: true, recursive: true });
+        refillStandby(target);
     }
 }

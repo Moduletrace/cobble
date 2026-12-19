@@ -49,7 +49,7 @@ export type Driver = {
     /** Context windows the driver knows without asking. */
     window?(model: string): number | undefined;
     /** Asks the CLI for the account's models; throws when it can't. */
-    discover?(account: Account): Promise<{ models: string[]; windows: Record<string, number> }>;
+    discover?(account: Account): Promise<{ models: string[]; windows: Record<string, number>; names?: Record<string, string> }>;
     /** A turn refuses a model the list doesn't hold (a curated catalog the CLI can't check). */
     curated(account: Account): boolean;
     /**

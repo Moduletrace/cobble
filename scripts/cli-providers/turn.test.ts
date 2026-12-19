@@ -114,14 +114,16 @@ test("Claude receives a draft-7 schema for the same response envelope", async ()
 
 /**
  * A fake of each newer CLI on a private PATH: it reads the transcript the
- * way the real one does (stdin, Pi's @file, agy's -p argument) and answers
+ * way the real one does (stdin or agy's -p argument) and answers
  * in that CLI's own format. `extra` is code run after the answer.
  */
 const NewCliFakes: Record<string, { binary: string; transcript: string; answer: string }> = {
     opencode: { binary: "opencode", transcript: "await Bun.stdin.text()",
-        answer: `console.log(JSON.stringify({type:"text",part:{text:JSON.stringify(result)}}));
+        answer: `console.error('level=ERROR message="stream error" error.error="AI_APICallError: temporary failure"');
+await Bun.sleep(100);
+console.log(JSON.stringify({type:"text",part:{text:JSON.stringify(result)}}));
 console.log(JSON.stringify({type:"step_finish",part:{tokens:{input:12,output:2,cache:{read:0,write:0}}}}));` },
-    pi: { binary: "pi", transcript: `await Bun.file(Bun.argv.at(-1).slice(1)).text()`,
+    pi: { binary: "pi", transcript: "await Bun.stdin.text()",
         answer: `console.log(JSON.stringify({type:"message_end",message:{role:"assistant",stopReason:"stop",content:[{type:"text",text:JSON.stringify(result)}],usage:{input:12,output:2}}}));` },
     "qwen-code": { binary: "qwen", transcript: "await Bun.stdin.text()",
         answer: `console.log(JSON.stringify([{type:"result",subtype:"success",structured_output:result,usage:{input_tokens:12,output_tokens:2}}]));
@@ -170,6 +172,7 @@ test("opencode retrying a refused call forever is stopped as soon as it logs the
     const dir = await mkdtemp("/tmp/cobble-fake-");
     try {
         await Bun.write(dir + "/opencode", `#!${process.execPath}
+console.error('level=ERROR message="stream error" error.error="AI_APICallError: temporary failure"');
 process.stderr.write("level=ERROR service=llm stream error: ");
 await Bun.sleep(100);
 console.error("Free usage limit reached. Free models work in OpenCode (https://opencode.ai)");
@@ -182,7 +185,7 @@ await Bun.sleep(60000);
             await turn({ provider: "opencode", account: ${JSON.stringify("e".repeat(32))}, model: "opencode/free", messages: [],
                 tools: [], signal: new AbortController().signal, deadline: Date.now() + 30000 }).catch(error => console.log(error.message));
         `], { env: { PATH: dir, HOME: dir }, stdout: "pipe", stderr: "pipe" });
-        expect((await new Response(child.stdout).text()).trim()).toBe("opencode_free_restricted");
+        expect((await new Response(child.stdout).text()).trim()).toBe("rate_limit");
         expect(Date.now() - started).toBeLessThan(15000);
     } finally {
         await rm(dir, { recursive: true, force: true });

@@ -37,7 +37,16 @@ the same time, and a rate limit rests only the account that hit it. Name them
 so you can tell them apart (left empty, the second is numbered). To fall back
 from one account to another, add the second account's model as a backup of
 the first's under **Text**.
-Cobble starts a fresh CLI process for each text model turn.
+When a visible chat opens or you change its text model, Cobble starts the
+selected CLI in advance. OpenCode opens an empty ACP session and selects
+the model. Other CLIs wait for input on stdin, except Antigravity, which
+needs the prompt at launch. Warmup sends no chat content or model prompt.
+
+Each process handles one turn. The companion prepares a replacement while
+the chat is active and keeps at most two idle processes, one per account.
+The chat renews its request every 45 seconds while visible. After 75 seconds
+without a renewal the companion discards the idle process. When no matching
+process is ready, the turn starts normally.
 A bot can use the model without having a computer. Existing media providers
 continue to handle images, audio and video.
 
@@ -98,12 +107,12 @@ Do not run the dev helper alongside an installed companion.
    settings. Try a short message and a tool request. Check the message
    details for the model, tool calls and reported tokens.
 
-**OpenCode Free** can list a model but refuse a request when native tools
-are disabled. Cobble keeps those tools disabled. If OpenCode says its free
-models only work in OpenCode, Cobble tries the next configured fallback
-and skips the refused model for the rest of that run. Without a fallback,
-the run stops after one refusal. Choose another model or add a fallback
-under **Text**. Ordinary usage limits still follow the usual retry rules.
+**OpenCode Free** uses the display names OpenCode reports. Refresh models
+to pick up a renamed model. Your selection stays linked to its model ID.
+When OpenCode reports a free usage limit, Cobble treats it as HTTP 429,
+even if the message also says that free models work in OpenCode. The
+account rests while Cobble tries any configured backup on another provider.
+Without a backup, the usual retry limits apply. Native tools stay disabled.
 
 Codex, OpenCode, Pi and Antigravity list the models the account reaches
 (Codex its visible entries, with their windows where the CLI states them).
@@ -155,12 +164,13 @@ the entire volume as sensitive. The official CLIs can keep their own state
 there. The app mounts only the socket volume. The companion gets no Cobble
 database, Docker socket or bot computer mounts. It needs outbound provider
 connectivity. Native tools are restricted and Cobble validates model-requested
-tools through the normal permission and Plan mode checks. Where a CLI can
-remove its tools (OpenCode, Pi, MiniMax Code, GitHub Copilot) it does; Qwen Code still lists
-its read-only tools to the model, so it runs with a tool budget of zero and a
-turn that calls one ends as a refused native action before any result goes
-back; Antigravity denies every action. A turn whose output shows a native
-tool is never accepted.
+tools through the normal permission and Plan mode checks. OpenCode Free
+lists only the read tool, which requires approval. The noninteractive CLI
+rejects those requests automatically. The ACP client ends the turn on any
+permission request or native tool call. Other OpenCode services, Pi, MiniMax
+Code and GitHub Copilot remove all tools. Qwen Code lists its read-only
+tools with a tool budget of zero. Antigravity denies every action. A turn
+whose output shows a native tool is never accepted.
 
 Cobble backups exclude the login volume. A restore on another host requires
 sign-in. A restore on the same host retains the existing container login.

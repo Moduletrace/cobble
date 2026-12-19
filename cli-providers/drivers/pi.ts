@@ -61,12 +61,11 @@ export const pi: Driver = {
     defaultModels: () => [],
     discover: listModels,
     curated: () => false,
-    async turn({ model, prompt, cwd }) {
-        // Over 128 KB a single argv entry fails, so the transcript goes in a file Pi reads in.
-        await Bun.write(cwd + "/transcript.json", prompt);
+    async turn({ model, prompt }) {
         return {
             argv: ["pi", "-p", "--mode", "json", ...Bare, "--model", model,
-                "--system-prompt", `${TurnRules}\n${JsonOnlyRule}`, "@transcript.json"],
+                "--system-prompt", `${TurnRules}\n${JsonOnlyRule}`],
+            stdin: prompt,
         };
     },
     parse(stdout) {

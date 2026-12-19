@@ -554,7 +554,6 @@ export default async function runTextLoop({
     ];
     const run_system = defer ? `${system}\n\n${deferredToolsNote({ tools: deferrable })}` : system;
     const media_cache = new Map<string, string>();
-    const restricted_candidates = new Set<string>();
     const edits = new Map<string, number>();
     const transcript: HarnessMessage[] = [...messages];
 
@@ -1127,7 +1126,6 @@ export default async function runTextLoop({
                 messages: [{ role: "system", content: run_system }, ...transcript],
                 tools: definitions.length ? definitions : undefined,
                 candidates,
-                restricted_candidates,
                 prefer_key,
                 signal: callSignal(),
                 media_cache,

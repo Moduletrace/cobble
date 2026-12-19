@@ -51,14 +51,56 @@ test("Claude: the schema's StructuredOutput call is the answer, read from the re
     expect(() => parseTurn("claude-code", lines({ type: "result", subtype: "error_max_turns", is_error: false }))).toThrow("invalid_output");
 });
 
-test("opencode keeps native tools disabled and distinguishes its free model restriction from quota", () => {
+test("OpenCode Free requires approval for reads and runs without any way to approve them", async () => {
+    const driver = drivers.opencode;
+    const env = driver.env("/tmp/account", "opencode");
+    expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT!).permission).toEqual({ "*": "deny", read: "ask" });
+    expect(JSON.parse(driver.env("/tmp/account", "openai").OPENCODE_CONFIG_CONTENT!).permission).toBe("deny");
+    const { argv } = await driver.turn({ model: "opencode/free", prompt: "Hello", cwd: "/tmp",
+        account: { env, dir: "/tmp/account", service: "opencode" } });
+    expect(argv.slice(0, 3)).toEqual(["opencode", "run", "--pure"]);
+    expect(argv).toContain("--title");
+    expect(argv).not.toContain("--auto");
+    expect(argv).not.toContain("--interactive");
+    expect(argv).not.toContain("-i");
+});
+
+test("opencode keeps native tools disabled and recognizes free usage limits in JSON and stderr", () => {
     const message = "Free usage limit reached. Free models work in OpenCode (https://opencode.ai)";
     expect(JSON.parse(drivers.opencode.env("/tmp/account").OPENCODE_CONFIG_CONTENT!).permission).toBe("deny");
-    expect(() => parseTurn("opencode", lines({ type: "error", error: { data: { message } } }))).toThrow(/^opencode_free_restricted$/);
+    expect(() => parseTurn("opencode", lines({ type: "error", error: { data: { message } } }))).toThrow(/^rate_limit$/);
+    for (const error of [{ status: 429 }, { type: "provider.free-limit" }, { data: { statusCode: 429 } }])
+        expect(() => parseTurn("opencode", lines({ type: "error", error }))).toThrow(/^rate_limit$/);
     expect(drivers.opencode.watch!('level=ERROR message="stream error" error.error="AI_APICallError: ' + message + '"')?.kind)
-        .toBe("opencode_free_restricted");
+        .toBe("rate_limit");
     expect(drivers.opencode.watch!("level=ERROR stream error: Free usage limit reached. Try again tomorrow.")?.kind)
         .toBe("rate_limit");
+});
+
+test("opencode can retry a stream error and report a specific failure later", () => {
+    const transient = 'timestamp=2026-12-18T21:05:49.401Z level=ERROR message="stream error" error.error="AI_APICallError: connection reset"';
+    const watch = drivers.opencode.watch!;
+    expect(watch(transient)).toBeUndefined();
+    expect(watch(transient + "\nlevel=ERROR service=llm stream error: Free usage limit reached.")?.kind).toBe("rate_limit");
+    expect(watch("level=ERROR ModelNotFoundError: missing")?.kind).toBe("model_unavailable");
+    for (const error of [{ status: 503 }, { data: { statusCode: 502 } }, { data: { isRetryable: true } }])
+        expect(() => parseTurn("opencode", lines({ type: "error", error }))).toThrow(/^provider_temporary$/);
+    expect(() => parseTurn("opencode", lines({ type: "error", error: { status: 401 } }))).toThrow(/^authentication$/);
+    expect(() => parseTurn("opencode", lines({ type: "error", error: { status: 400 } }))).toThrow(/^process$/);
+});
+
+test("opencode keeps display names separate from IDs and ignores invalid labels and private metadata", () => {
+    const slug = "opencode/deepseek-v4.1-flash-free";
+    const name = "DeepSeek V4.1 Flash 1214 Free";
+    expect(opencodeModels([
+        slug, JSON.stringify({ name, limit: { context: 200000 }, headers: { key: "private" } }),
+        "opencode/other", JSON.stringify({ name: " " }),
+        "opencode/unnamed", JSON.stringify({ name: 7 }),
+    ].join("\n"))).toEqual({
+        models: [slug, "opencode/other", "opencode/unnamed"],
+        names: { [slug]: name },
+        windows: { [slug]: 200000 },
+    });
 });
 
 test("opencode: text parts make the reply, steps add up the usage, a tool is refused", () => {
@@ -148,7 +190,7 @@ test("Antigravity passes exactly 120 KiB unchanged and rejects one extra byte", 
 
 test("model lists keep only valid ids and the windows the CLI states", () => {
     const oc = opencodeModels('github-copilot/gpt-6\n{"limit":{"context":400000}}\ngithub-copilot/bad id\nopencode/free-1\n{"limit":{}}\n');
-    expect(oc).toEqual({ models: ["github-copilot/gpt-6", "opencode/free-1"], windows: { "github-copilot/gpt-6": 400000 } });
+    expect(oc).toEqual({ models: ["github-copilot/gpt-6", "opencode/free-1"], windows: { "github-copilot/gpt-6": 400000 }, names: {} });
     const pi = piModels(JSON.stringify({ type: "response", command: "get_available_models", success: true, data: { models: [
         { id: "gpt-6", provider: "openai-codex", contextWindow: 272000 }, { id: "other", provider: "xai" }] } }) + "\n", "openai-codex");
     expect(pi).toEqual({ models: ["openai-codex/gpt-6"], windows: { "openai-codex/gpt-6": 272000 } });

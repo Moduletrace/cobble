@@ -10,13 +10,13 @@ type Failure = keyof typeof errors;
 export function refusal(error: Failure) {
     return new HarnessError({
         message: errors[error],
-        code: error === "cancelled" ? "aborted" : error === "opencode_free_restricted" ? "restricted" : "provider",
+        code: error === "cancelled" ? "aborted" : "provider",
         status: error === "rate_limit" ? 429 : undefined,
         timed_out: error === "timeout",
         provider_wide: ["authentication", "rate_limit", "incompatible", "startup", "unavailable"].includes(error),
         // Another model or a retry gets the same oversized transcript.
         fatal: error === "context_overflow",
-        retryable: ["busy", "rate_limit", "timeout", "unavailable"].includes(error),
+        retryable: ["busy", "rate_limit", "provider_temporary", "timeout", "unavailable"].includes(error),
     });
 }
 
@@ -40,8 +40,10 @@ async function request(path: string, signal: AbortSignal, body?: string) {
             unix: process.env.COBBLE_CLI_SOCKET!, method: body === undefined ? "GET" : "POST",
             body, signal, redirect: "error", headers: { "content-type": "application/json" },
         });
-        const data = await response.json() as { version: number; error?: Failure; prompt_bytes?: number };
+        const data = await response.json() as { version: number; error?: Failure | "opencode_free_restricted"; prompt_bytes?: number };
         if (data.version !== version) throw refusal("incompatible");
+        // Older companions misclassified OpenCode's free usage limit.
+        if (data.error === "opencode_free_restricted") throw refusal("rate_limit");
         if (data.error === "prompt_too_large" && typeof data.prompt_bytes === "number" && Number.isSafeInteger(data.prompt_bytes)) {
             throw new HarnessError({
                 message: `The Antigravity prompt is ${data.prompt_bytes} bytes. Its command-line limit is ${antigravityPromptBytes} bytes. Start a new session or select another provider.`,
@@ -82,10 +84,20 @@ export async function cliModels(provider: Provider, refresh = false, account?: s
     if (!info.models.length) throw refusal("discovery");
     return info.models.map(slug => ({
         slug,
-        name: (provider === "copilot" && copilotFusion.find(option => option.slug === slug)?.name) || slug + " (CLI)",
+        name: (provider === "copilot" && copilotFusion.find(option => option.slug === slug)?.name) ||
+            (info.names?.[slug] ?? slug) + " (CLI)",
         free: false, input_modalities: ["text"], output_modalities: ["text"],
         supports_tools: true, supported_parameters: [], context_length: info.windows?.[slug],
     }));
+}
+
+export async function warmCli({ candidate }: Pick<HarnessChatParams, "candidate">) {
+    const provider = kind.safeParse(candidate.provider.kind);
+    if (!provider.success || !cliConfigured() || !candidate.provider.id || candidate.source === "auto") return;
+    await assertEnabled(candidate.provider.id, provider.data);
+    await request("warm", AbortSignal.timeout(12000), JSON.stringify({
+        provider: provider.data, account: candidate.provider.cli_account, model: candidate.model.slug,
+    })).catch(() => {});
 }
 
 export async function chat({ candidate, messages, tools, signal }: HarnessChatParams) {

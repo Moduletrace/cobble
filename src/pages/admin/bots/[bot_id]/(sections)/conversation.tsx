@@ -36,6 +36,7 @@ import useReplyCatchUp from "../(hooks)/use-reply-catch-up";
 import useOpenReplyJobs from "../(hooks)/use-open-reply-jobs";
 import useSessionPlan from "../(hooks)/use-session-plan";
 import usePlanMode from "../(hooks)/use-plan-mode";
+import useWarmCli from "../(hooks)/use-warm-cli";
 import useSpeakMessage from "../(hooks)/use-speak-message";
 import useOlderMessages from "../(hooks)/use-older-messages";
 import ConversationHeader from "../(partials)/conversation-header";
@@ -157,6 +158,7 @@ export default function Conversation() {
      * thread. A save in the models modal updates it.
      */
     const [text_model, setTextModel] = useState(pageProps?.bot_text_model || null);
+    useWarmCli({ bot_id: bot?.id || undefined, workspace_id, model: moved_to_session_id ? null : text_model });
     const [reply_to, setReplyTo] = useState<BotMessageWithAttachments | null>(
         null,
     );
