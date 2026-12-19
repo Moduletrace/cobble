@@ -141,7 +141,12 @@ function ProviderDraft({ provider, cli_available = false, onSaved, onCancel, onR
             {provider ? null : (
                 <ProviderPicker
                     id={`${id}-kind`}
-                    reset={{ title: "Reset new provider", onClick: onReset, disabled: pristine || loading || connecting }}
+                    reset={{
+                        title: "Reset new provider",
+                        onClick: onReset,
+                        disabled: pristine || loading || connecting,
+                        status: pristine ? "Unset" : undefined,
+                    }}
                     selectFirstOnTabChange
                     value={kind}
                     options={choices.map(({ value, title }) => ({

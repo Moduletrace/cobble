@@ -21,7 +21,7 @@ type Props = {
     value: string;
     onChange: (value: string) => void;
     selectFirstOnTabChange?: boolean;
-    reset: { title: string; onClick: () => void; disabled?: boolean };
+    reset: { title: string; onClick: () => void; disabled?: boolean; status?: string };
 };
 
 export default function ProviderPicker({
@@ -159,8 +159,8 @@ export default function ProviderPicker({
                 <Button
                     type="button"
                     disabled={reset.disabled}
-                    title={reset.title}
-                    aria-label={reset.title}
+                    title={reset.status ?? reset.title}
+                    aria-label={reset.status ?? reset.title}
                     variant="ghost"
                     color="text"
                     size="smaller"
@@ -170,7 +170,7 @@ export default function ProviderPicker({
                         reset.onClick();
                     }}
                 >
-                    Reset
+                    {reset.status ?? "Reset"}
                 </Button>
             </Row>
             <Stack

@@ -39,7 +39,10 @@ export default function HarnessProviderSelect({
     return (
         <ProviderPicker
             id={id}
-            reset={reset}
+            reset={{
+                ...reset,
+                status: reset.disabled ? (inherit ? "Inherited" : "Unset") : undefined,
+            }}
             value={value}
             options={[
                 ...(inherit_title ? [{ value: InheritProviderValue, kind: "inherit", shared: true, title: inherit_title }] : []),

@@ -11,7 +11,7 @@ test("new providers start on the API tab, with the CLI tab beside it", () => {
     expect(html).toContain("twui-input-wrapper");
     expect(html).toContain("twui-img");
     expect(html.indexOf('title="API"')).toBeLessThan(html.indexOf('title="CLI"'));
-    expect(html).toContain('aria-label="Reset new provider"');
+    expect(html).toContain('aria-label="Unset"');
     expect(html).toContain('value="OpenRouter"');
     expect(html).toContain("API address");
     expect(html).not.toContain("Connect Claude Code");
@@ -54,5 +54,15 @@ test("an empty provider selection disables Reset", () => {
     const html = renderToStaticMarkup(<HarnessProviderSelect id="picker" provider_id={null}
         reset={{ title: "Reset video settings", disabled: true, onClick: () => {} }}
         providers={[]} onChange={() => {}} />);
-    expect(html).toMatch(/<button(?=[^>]*aria-label="Reset video settings")(?=[^>]*disabled)[^>]*>/);
+    expect(html).toContain(">Unset<");
+    expect(html).toMatch(/<button(?=[^>]*aria-label="Unset")(?=[^>]*disabled)[^>]*>/);
+});
+
+test("an inherited selection names its source instead of offering a reset", () => {
+    const html = renderToStaticMarkup(<HarnessProviderSelect id="picker" provider_id={null}
+        inherit inherit_title="Same as the default"
+        reset={{ title: "Reset video settings", disabled: true, onClick: () => {} }}
+        providers={[]} onChange={() => {}} />);
+    expect(html).toContain(">Inherited<");
+    expect(html).toMatch(/<button(?=[^>]*aria-label="Inherited")(?=[^>]*disabled)[^>]*>/);
 });
