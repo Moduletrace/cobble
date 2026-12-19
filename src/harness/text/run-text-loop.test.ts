@@ -1,3 +1,4 @@
+import BlockedToolError from "../tools/blocked-tool-error";
 import { afterAll, describe, expect, mock, test } from "bun:test";
 import { z } from "zod";
 import { AppData } from "@/src/data/app-data";
@@ -3196,4 +3197,31 @@ test("78-turn digest workload stays within the unattended budget and keeps sourc
     expect(final).toContain(source);
     expect(final).toContain("Batch the remaining changes");
     expect(final).toContain("before sending once");
+});
+
+test("reports a blocked tool immediately without a text-only retry in the same batch", async () => {
+    let calls = 0;
+    const tool: HarnessTool = {
+        name: "generate_image",
+        description: "Draw",
+        schema: z.object({ references: z.array(z.string()).optional() }),
+        run: async () => {
+            calls++;
+            throw new BlockedToolError("Reference generation failed.");
+        },
+    };
+    const { generate, seen } = scripted([{ tool_calls: [
+        { id: "a", name: tool.name, arguments: JSON.stringify({ references: ["[file:1280]"] }) },
+        { id: "b", name: tool.name, arguments: "{}" },
+    ] }]);
+    const result = await runTextLoop({
+        system: "Draw.", messages: [{ role: "user", content: "Use my reference." }],
+        tools: [tool], generate, resolveCandidates,
+    });
+    expect(result.status).toBe("blocked");
+    expect(result.text).toBe("Reference generation failed.");
+    expect(result.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "b" });
+    expect(result.tool_uses).toEqual([{ name: tool.name, ok: false }]);
+    expect(calls).toBe(1);
+    expect(seen).toHaveLength(1);
 });

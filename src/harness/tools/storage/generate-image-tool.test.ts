@@ -17,6 +17,11 @@ mock.module("@/src/harness/image/generate-image", () => ({
     },
 }));
 
+mock.module("@/src/harness/image/load-reference-images", () => ({
+    default: async ({ file_ids, media_ids }: { file_ids: number[]; media_ids?: number[] }) =>
+        file_ids.length || media_ids?.length ? ["data:image/png;base64,AA=="] : [],
+}));
+
 const { default: generateImageTool } = await import("./generate-image-tool");
 
 afterAll(() => {
@@ -58,4 +63,18 @@ describe("generate_image after a provider timeout", () => {
         await expect(tool.run({ args: { prompt: "draw a cat again" }, signal })).rejects.toThrow();
         expect(calls).toBe(2);
     });
+});
+
+test("a failed reference generation blocks the run with the provider reason", async () => {
+    const { default: runToolCall } = await import("../run-tool-call");
+    failure = new HarnessError({ message: "Access denied", model_name: "Example" });
+    for (const refs of [{ references: ["[file:1280]"] }, { reference_media_ids: [12] }]) {
+        const result = await runToolCall({
+            call: { id: "1", name: "generate_image", arguments: JSON.stringify({ prompt: "Face cards", ...refs }) },
+            tools: [generateImageTool(context)],
+            signal,
+        });
+        expect(result.ok).toBe(false);
+        expect(result.blocked_message).toContain("Example: Access denied");
+    }
 });

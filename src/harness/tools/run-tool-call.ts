@@ -1,3 +1,4 @@
+import BlockedToolError from "./blocked-tool-error";
 import { z } from "zod";
 import { AppData } from "@/src/data/app-data";
 import isBrowserTool from "@/src/utils/browser-tool-name";
@@ -42,6 +43,7 @@ export type ToolCallResult = {
      * even when its text doesn't (L1).
      */
     ok: boolean;
+    blocked_message?: string;
 };
 
 /**
@@ -61,6 +63,7 @@ export default async function runToolCall({ call, tools, signal }: Params): Prom
             .map((image) => ({ ...image, from_tool: true })),
         duration_ms,
         ok: result.ok,
+        ...(result.blocked_message ? { blocked_message: result.blocked_message } : {}),
     };
 }
 
@@ -69,7 +72,7 @@ export default async function runToolCall({ call, tools, signal }: Params): Prom
  * worked. Every path returns this shape so the loop never has to infer
  * success from the text's first words.
  */
-type ToolOutput = { text: string; images: HarnessToolImage[]; ok: boolean };
+type ToolOutput = Omit<ToolCallResult, "duration_ms">;
 
 async function runTool({ call, tools, signal }: Params): Promise<ToolOutput> {
     const tool = tools.find((t) => t.name == call.name);
@@ -128,6 +131,10 @@ async function runTool({ call, tools, signal }: Params): Promise<ToolOutput> {
     } catch (error: unknown) {
         if (signal.aborted) {
             throw new HarnessError({ message: `Cancelled.`, code: "aborted" });
+        }
+
+        if (error instanceof BlockedToolError) {
+            return { text: `Error: ${error.message}`, images: [], ok: false, blocked_message: error.message };
         }
 
         if (error instanceof TaskTimeoutError) {

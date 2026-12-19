@@ -20,6 +20,7 @@ import grabCrewRole from "@/src/functions/backend/db/access/grab-crew-role";
 import type { StorageScope } from "@/src/utils/storage-access";
 
 type Params = {
+    onUserMemorySaved?: () => void;
     user_id: number | string;
     bot_id: number | string;
     /**
@@ -83,6 +84,7 @@ type Params = {
  * switching the default one.
  */
 export default async function grabBotTools({
+    onUserMemorySaved,
     user_id,
     bot_id,
     workspace_id,
@@ -103,7 +105,7 @@ export default async function grabBotTools({
         setPictureTool({ user_id, bot_id, scopes, is_coordinator }),
         readSettingsTool(),
         readMessageUsageTool({ session_id }),
-        updateMemoryTool({ user_id, bot_id, workspace_id, can_manage_crew }),
+        updateMemoryTool({ onUserMemorySaved, user_id, bot_id, workspace_id, can_manage_crew }),
         ...(can_manage_crew || workspace_id
             ? [updateInstructionsTool({ user_id, bot_id, workspace_id, can_manage_crew })]
             : []),

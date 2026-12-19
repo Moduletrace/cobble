@@ -1,3 +1,4 @@
+import BlockedToolError from "../blocked-tool-error";
 import { z } from "zod";
 import recordBotFile from "@/src/functions/backend/db/bot-files/record-bot-file";
 import { AppData } from "@/src/data/app-data";
@@ -45,7 +46,7 @@ export default function generateImageTool(context: StorageToolContext): HarnessT
 
     return {
         name: "generate_image",
-        description: `Make an image from a description and save it in your files. Describe what should be in it, in one clear prompt. To work from existing images (a logo to rework, a style or palette to follow, a photo to change), pass them as "references" ([file:ID] refs from list_files) or "reference_media_ids" (images the user uploaded), up to ${AppData.ImageReferenceMaxCount}, and say in the prompt what to take from each. The image is saved (so you can show it again later) and rides on this reply, so the user sees what you made; pass "attach": false only for a draft you'll replace before you answer. Never ask the user to judge an image they haven't been sent. To only crop, resize, rotate or adjust an image you have, use transform_image instead: it needs no model and keeps the picture exactly as it is.`,
+        description: `Make an image from a description and save it in your files. Describe what should be in it, in one clear prompt. To work from existing images (a logo to rework, a style or palette to follow, a photo to change), pass them as "references" ([file:ID] refs from list_files) or "reference_media_ids" (images the user uploaded), up to ${AppData.ImageReferenceMaxCount}, and say in the prompt what to take from each. For a new view or expression of an existing character, pass the original image as a reference. Never silently substitute a text-only generation. The image is saved (so you can show it again later) and rides on this reply, so the user sees what you made; pass "attach": false only for a draft you'll replace before you answer. Never ask the user to judge an image they haven't been sent. To only crop, resize, rotate or adjust an image you have, use transform_image instead: it needs no model and keeps the picture exactly as it is.`,
         schema: z.object({
             prompt: z.string().min(3).max(4000),
             references: z
@@ -113,9 +114,17 @@ export default function generateImageTool(context: StorageToolContext): HarnessT
                 bot_id: context.bot_id,
                 workspace_id: context.workspace_id,
             }).catch((error: unknown) => {
+                if (references.length) {
+                    const reason = error instanceof HarnessError ? describeHarnessFailure({ error }) : "The image provider failed.";
+                    throw new BlockedToolError(`I couldn't generate the image with the supplied references. ${reason}`);
+                }
                 timed_out = error instanceof HarnessError && error.timed_out;
                 throw new Error(`Image generation isn't working: ${describeHarnessFailure({ error })}`);
             });
+
+            if (!images.length && references.length) {
+                throw new BlockedToolError("The image model returned no image when I supplied the references.");
+            }
 
             if (!images.length) {
                 return `The image model sent nothing back. Tell the user, and try a simpler prompt.`;

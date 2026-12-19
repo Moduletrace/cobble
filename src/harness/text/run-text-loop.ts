@@ -1633,6 +1633,27 @@ export default async function runTextLoop({
                 repeat_of: (give_up ? failed_before.step : already_read) ?? null,
             });
 
+            // The tool supplied the failure report. No further calls, even in this batch.
+            if (result.blocked_message) {
+                transcript.push({ role: "tool", tool_call_id: call.id, content });
+                for (const skipped of tool_calls.slice(tool_calls.indexOf(call) + 1)) {
+                    transcript.push({
+                        role: "tool",
+                        tool_call_id: skipped.id,
+                        content: "Skipped because the previous call blocked the run.",
+                    });
+                }
+                return {
+                    text: result.blocked_message,
+                    status: "blocked",
+                    messages: transcript,
+                    steps: index + 1,
+                    candidate: answer.candidate,
+                    usage,
+                    tool_uses,
+                };
+            }
+
             if (!repeat_key) {
                 repeated_reads.clear();
             } else if (already_read === undefined) {

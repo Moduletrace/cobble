@@ -1,3 +1,4 @@
+import preferenceReview from "./preference-review";
 import grabOpenCoordinatorRequests from "@/src/functions/backend/db/coordinator-requests/grab-open-coordinator-requests";
 import type { BUN_SQLITE_COBBLE_BOTS } from "@/db/types/db";
 import { grabSkillBodyShownChars } from "@/src/functions/backend/db/app-settings/grab-skill-limits";
@@ -233,6 +234,9 @@ export default async function runBotReply({
         return { result: "", silent: true };
     }
 
+    const preferences = preferenceReview();
+    if (!plan_mode && !on_plan_step) preferences.read(history, answered_id || 0);
+
     /**
      * The newest message the run has read, and of those the newest user
      * message, which is what the reply answers.
@@ -260,6 +264,7 @@ export default async function runBotReply({
          * reply is the one that reads this. Marking it answered here made
          * that reply finish silently, with nothing sent for it.
          */
+        if (counted && !plan_mode) preferences.read(fresh);
         if (counted) answering_id = Math.max(answering_id, newestUserMessageId({ messages: fresh }));
 
         return await messagesToTurns({ messages: fresh, user_id });
@@ -457,6 +462,7 @@ export default async function runBotReply({
     let led: WorkspaceAdminTools | null = null;
 
     const tools = await grabBotChatTools({
+        onUserMemorySaved: preferences.onUserMemorySaved,
         bot,
         powers,
         user_id,
@@ -762,6 +768,7 @@ export default async function runBotReply({
                 if (note) return note;
 
                 return (
+                    preferences.review(text) ??
                     planStepReviewNote({ plan, on_step: on_plan_step, tool_uses, status }) ??
                     planFinishedClaimNote({ plan, text, tool_uses })
                 );

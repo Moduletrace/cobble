@@ -12,6 +12,7 @@ import type { HarnessTool } from "../../types";
 import checkSavedText from "./check-saved-text";
 
 type Params = {
+    onUserMemorySaved?: () => void;
     /**
      * The user the run is for: `user` memory is theirs alone.
      */
@@ -54,6 +55,7 @@ const ReplaceNote = `Anything you leave out is forgotten, so include the parts t
  * one), or its core memory, shared by every user.
  */
 export default function updateMemoryTool({
+    onUserMemorySaved,
     user_id,
     bot_id,
     workspace_id,
@@ -127,6 +129,7 @@ export default function updateMemoryTool({
             await guard("user_memory");
             await updateBotUserMemory({ user_id, bot_id, memory: args.memory });
             await checkSavedText({ kind: "user_memory", bot_id, user_id, expected: args.memory });
+            onUserMemorySaved?.();
             return `Memory about the user saved and checked.${shape}`;
         },
     };

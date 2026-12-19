@@ -41,6 +41,7 @@ import setBotTypeTool from "./set-bot-type-tool";
 import type { BrowserRunKind } from "@/src/dict/browser-dict";
 
 type Params = {
+    onUserMemorySaved?: () => void;
     bot: BUN_SQLITE_COBBLE_BOTS;
     /**
      * What the bot's types let it do on this run (`grabBotRunPowers`).
@@ -158,6 +159,7 @@ type Params = {
 export default async function grabBotChatTools({
     bot,
     powers,
+    onUserMemorySaved,
     user_id,
     computers,
     session_id,
@@ -180,6 +182,7 @@ export default async function grabBotChatTools({
     const dirs = computerRunDirs({ bot_id, bot_kind: bot.kind, user_id, workspace_id });
     const tools = [
         ...(await grabBotTools({
+            onUserMemorySaved,
             user_id,
             bot_id,
             workspace_id,
