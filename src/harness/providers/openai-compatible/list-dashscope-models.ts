@@ -1,3 +1,4 @@
+import HarnessError from "../../harness-error";
 import type {
     HarnessCatalogModel,
     HarnessProviderConfig,
@@ -29,7 +30,7 @@ type Params = {
  * page, with the modalities it declares. Returns null when the host
  * doesn't serve it (Token Plan 404s it) or the answer can't be read:
  * enrichment is best-effort, and the caller keeps the slug guess then.
- * Anтани empty first page is also null, so a host that answers an empty
+ * An empty first page is also null, so a host that answers an empty
  * list never wipes the catalog's richer rows.
  */
 export default async function listDashscopeModels({
@@ -52,7 +53,10 @@ export default async function listDashscopeModels({
             const json = await res.json().catch(() => null);
             const models = json?.output?.models;
 
-            if (!Array.isArray(models)) return null;
+            if (!Array.isArray(models)) {
+                if (page_no === 1) return null;
+                throw new HarnessError({ message: "Incomplete DashScope model list.", retryable: true });
+            }
 
             for (const row of models as DashScopeModel[]) {
                 const catalog = dashscopeModelToCatalog({ model: row, free });
@@ -63,8 +67,13 @@ export default async function listDashscopeModels({
             }
 
             if (models.length < PerPage) break;
+            if (page_no === MaxPages) {
+                throw new HarnessError({ message: "Incomplete DashScope model list.", retryable: true });
+            }
         }
-    } catch {
+    } catch (error) {
+        // Once native-only ids have appeared, falling back would remove them.
+        if (by_slug.size || signal?.aborted) throw error;
         return null;
     }
 

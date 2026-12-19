@@ -107,3 +107,14 @@ describe("guessModelModalities", () => {
         ]);
     });
 });
+
+test("video family names avoid unrelated model and vendor names", () => {
+    for (const slug of ["thinkingmachines/Inkling-2-Mini", "aleph-alpha/kolibri-1", "nvidia/ai-synthetic-video-detector"]) {
+        expect(outputs(slug)).not.toContain("video");
+    }
+    for (const slug of ["pixverse/pixverse-v6-t2v", "happyoyster-1.0-adventure", "klingai/kling-v3.0-i2v", "other/model-r2v"]) {
+        expect(outputs(slug)).toEqual(["video"]);
+    }
+    expect(outputs("klingai/kling-image-4.0")).toEqual(["image"]);
+    expect(outputs("models/gemini-3-pro-image-preview")).toEqual(["image"]);
+});

@@ -7,6 +7,7 @@ import type { HarnessProviderConfig } from "../../types";
  * `dashscope_fails` makes that call throw, as Token Plan's 404 would.
  */
 let payload: unknown = null;
+const pages = new Map<string, unknown>();
 let dashscope_payload: unknown = null;
 let dashscope_fails = false;
 
@@ -15,8 +16,8 @@ mock.module("./provider-request", () => ({
         path.startsWith("/api/v1/models")
             ? dashscope_fails
                 ? Promise.reject(new Error("404"))
-                : { json: async () => dashscope_payload }
-            : { json: async () => payload },
+                : { json: async () => pages.get(path) ?? dashscope_payload }
+            : { json: async () => pages.get(path) ?? payload },
 }));
 
 const { default: listModels } = await import("./list-models");
@@ -28,6 +29,7 @@ const provider: HarnessProviderConfig = { kind: "custom", base_url: "http://loca
 const signal = new AbortController().signal;
 
 beforeEach(() => {
+    pages.clear();
     payload = null;
     dashscope_payload = null;
     dashscope_fails = false;
@@ -52,7 +54,8 @@ describe("listModels empty and unreadable lists (M1)", () => {
     });
 
     test("an unreadable body is a failed sync", async () => {
-        payload = null;
+        pages.clear();
+    payload = null;
         await expect(listModels({ provider, signal })).rejects.toThrow("unreadable model list");
     });
 
@@ -106,6 +109,14 @@ describe("listModels DashScope enrichment", () => {
         expect(models[0]?.supports_tools).toEqual(false);
     });
 
+    test("a broken second native page fails sync before dropping native-only ids", async () => {
+        payload = { data: ["alpha"] };
+        pages.set("/api/v1/models?page_no=1&page_size=100", {
+            output: { models: Array(100).fill(happywan) },
+        });
+        await expect(listModels({ provider: dashscope_provider, signal })).rejects.toThrow("Incomplete");
+    });
+
     test("a model missing from the native list keeps its slug guess", async () => {
         payload = { data: [{ id: "happywan" }, { id: "wan2.7-image-pro" }] };
         dashscope_payload = { output: { models: [happywan] } };
@@ -133,5 +144,70 @@ describe("listModels DashScope enrichment", () => {
 
         expect(models[0]?.slug).toEqual("alpha");
         expect(models[0]?.output_modalities).toEqual(["text"]);
+    });
+});
+
+describe("compatible catalogs", () => {
+    const plan = {
+        ...provider,
+        base_url: "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+    };
+
+    test("supplements Singapore Token Plan video ids only on that plan", async () => {
+        payload = { data: ["happywan", "wan3.0-video"] };
+        dashscope_fails = true;
+        const models = await listModels({ provider: plan, signal });
+        expect(models.map((row) => row.slug)).toEqual([
+            "happywan", "wan3.0-video", "happyhorse-1.1-t2v",
+            "happyhorse-1.1-i2v", "happyhorse-1.1-r2v",
+        ]);
+        expect(models.every((row) => row.output_modalities.includes("video"))).toBe(true);
+        expect(models[2]?.input_modalities).toEqual(["text"]);
+        expect(models[3]?.input_modalities).toEqual(["text", "image"]);
+        expect(await listModels({ provider, signal })).toHaveLength(2);
+        payload = { data: ["qwen4-max"] };
+        expect(await listModels({ provider: plan, signal })).toHaveLength(1);
+    });
+
+    test("keeps native-only models and gives the native list priority", async () => {
+        payload = { data: ["happywan"] };
+        dashscope_payload = { output: { models: [
+            { model: "happywan" },
+            { model: "unfamiliar", inference_metadata: { response_modality: ["Video"] } },
+        ] } };
+        const models = await listModels({ provider: plan, signal });
+        expect(models.map((model) => model.slug)).toEqual(["happywan", "unfamiliar"]);
+        expect(models[1]?.output_modalities).toEqual(["video"]);
+    });
+
+    test("reads gateway tasks, tool support and modalities before guessing", async () => {
+        payload = { data: [
+            { id: "unknown", modalities: { input: ["Text", "Video"], output: ["Video"] } },
+            { id: "wan", architecture: { output_modalities: ["image"] } },
+            { id: "vector", type: "embedding", modalities: { output: ["text"] } },
+            { id: "reader", type: "language", tags: ["vision"], input_modalities: ["image", "text"] },
+            { id: "dictation", type: "transcription", output_modalities: ["text"] },
+        ] };
+        const models = await listModels({ provider, signal });
+        expect(models.map((model) => model.output_modalities)).toEqual([
+            ["video"], ["image"], ["embeddings"], ["text"], ["transcription"],
+        ]);
+        expect(models[0]?.input_modalities).toEqual(["text", "video"]);
+        expect(models.every((model) => !model.supports_tools)).toBe(true);
+    });
+
+    test("follows encoded cursors and merges duplicate ids", async () => {
+        payload = { data: ["a/b"], has_more: true };
+        pages.set("/models?after=a%2Fb", { data: ["a/b", "b"], nextPageToken: "c+" });
+        pages.set("/models?pageToken=c%2B", { models: ["c"] });
+        const models = await listModels({ provider, signal });
+        expect(models.map((model) => model.slug)).toEqual(["a/b", "b", "c"]);
+    });
+
+    test("rejects repeated cursors and lists without valid ids", async () => {
+        payload = { data: ["a"], has_more: true };
+        await expect(listModels({ provider, signal })).rejects.toThrow("incomplete");
+        payload = { data: [null, {}, " "] };
+        await expect(listModels({ provider, signal })).rejects.toThrow("empty");
     });
 });

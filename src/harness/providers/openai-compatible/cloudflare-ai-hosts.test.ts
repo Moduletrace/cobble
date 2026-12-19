@@ -88,3 +88,11 @@ describe("cloudflareModelToCatalog", () => {
         ).toEqual(["text"]);
     });
 });
+
+test("Cloudflare video tasks distinguish generation from editing", () => {
+    for (const task of ["Text-to-Video", "Image-to-Video", "Video-to-Video"]) {
+        const row = cloudflareModelToCatalog({ model: { name: "unknown", task: { name: task } } });
+        expect(row?.output_modalities).toEqual(["video"]);
+        expect(row?.input_modalities.includes("video")).toBe(task === "Video-to-Video");
+    }
+});

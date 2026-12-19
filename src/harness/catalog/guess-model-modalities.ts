@@ -16,18 +16,18 @@ const Speech = /(?:^|[-_/])tts(?=$|[-_:.])|speech|voice/i;
  * first (`grok-imagine-image` beside `grok-imagine-video`, `wan2.7-image`
  * beside `wan3.0-video`).
  */
-const ImageOut = /dall-e|gpt-image|imagen|flux|stable-diffusion|sdxl|image-gen|qwen-image|grok-imagine-image|(?:^|[-_/])wan[\d.]*-image|kontext|seedream|image-edit/i;
+const ImageOut = /gemini[^\/]*-image\b|kling-image|dall-e|gpt-image|imagen|flux|stable-diffusion|sdxl|image-gen|qwen-image|grok-imagine-image|(?:^|[-_/])wan-?v?[\d.]*-image|kontext|seedream|image-edit/i;
 /**
  * Video models. Checked before images: some share a family name
  * (`grok-imagine-video`, `flux-video-edit`). A Wan image model
  * (`wan2.7-image`) is left for the image check; a version number alone
  * is not enough, since that is how those image ids are spelled.
  */
-const VideoOut = /sora|(?:^|[-_/])veo(?=$|[-_:.\d])|kling|seedance|hailuo|happy(?:wan|horse)|(?:^|[-_/])wan(?![\d.-]*image)|runway|aleph|video/i;
+const VideoOut = /(?:^|[-_\/:])(?:sora|veo|kling(?!-image)|seedance|hailuo|happy(?:wan|horse|oyster)|pixverse|vidu|wan(?!-?v?[\d.-]*image)|aleph(?!-alpha)|t2v|i2v|r2v|v2v|kf2v|it2v)(?=$|[-_:.\d])|video|runway/i;
 /**
  * Video models that take a video to change.
  */
-const VideoIn = /video-?edit|aleph|seedance-?2|happywan|wan-?3|(?:^|[-_/])v2v(?=$|[-_:.])/i;
+const VideoIn = /video-?edit|aleph|seedance-?2|happywan|wan-?v?3|(?:^|[-_/])v2v(?=$|[-_:.])/i;
 const Embedding = /embed/i;
 /**
  * Chat families that read images.
@@ -67,9 +67,18 @@ export default function guessModelModalities({ slug }: Params): Guess {
         };
     }
 
-    if (VideoOut.test(slug)) {
+    if (/video[-_]detector/i.test(slug)) {
         return {
-            input_modalities: VideoIn.test(slug) ? ["text", "image", "video"] : ["text", "image"],
+            input_modalities: ["video"],
+            output_modalities: ["classification"],
+            supports_tools: false,
+        };
+    }
+
+    if (VideoOut.test(slug)) {
+        const text_only = /(?:^|[-_/])t2v(?=$|[-_:.])/i.test(slug);
+        return {
+            input_modalities: text_only ? ["text"] : VideoIn.test(slug) ? ["text", "image", "video"] : ["text", "image"],
             output_modalities: ["video"],
             supports_tools: false,
         };

@@ -1,4 +1,4 @@
-import guessModelModalities from "../../catalog/guess-model-modalities";
+import compatibleModelToCatalog, { type CompatibleModel } from "./compatible-model-to-catalog";
 import HarnessError from "../../harness-error";
 import type { HarnessAdapter, HarnessCatalogModel } from "../../types";
 import grabProviderPreset from "../grab-provider-preset";
@@ -6,17 +6,17 @@ import openRouterModelToCatalog, {
     type OpenRouterModel,
 } from "../openrouter/openrouter-model-to-catalog";
 import cloudflareAiRoot from "./cloudflare-ai-hosts";
-import { isDashScopeHost } from "./dashscope-hosts";
+import { isDashScopeHost, dashScopeOrigin } from "./dashscope-hosts";
 import listCloudflareModels from "./list-cloudflare-models";
 import listDashscopeModels from "./list-dashscope-models";
 import providerRequest from "./provider-request";
 
-/**
- * The provider's models. OpenRouter's list is complete (every output
- * modality, with capabilities and benchmarks); other providers list ids,
- * and capabilities are guessed from them. A local provider's models are
- * all free.
- */
+const MaxPages = 30;
+
+// The Singapore Token Plan compatible list omits these native video IDs.
+// https://www.alibabacloud.com/help/en/model-studio/token-plan-video-generation
+const HappyHorseModels = ["happyhorse-1.1-t2v", "happyhorse-1.1-i2v", "happyhorse-1.1-r2v"];
+
 const listModels: HarnessAdapter["listModels"] = async ({
     provider,
     signal,
@@ -41,91 +41,69 @@ const listModels: HarnessAdapter["listModels"] = async ({
         return models;
     }
 
-    const res = await providerRequest({
-        provider,
-        path: is_openrouter ? "/models?output_modalities=all" : "/models",
-        method: "GET",
-        signal,
-    });
+    const models = new Map<string, HarnessCatalogModel>();
+    const path = is_openrouter ? "/models?output_modalities=all" : "/models";
+    const seen = new Set<string>();
+    let cursor = "";
 
-    const json = await res.json().catch(() => null);
-
-    /**
-     * An unreadable list is a failed sync, not an empty catalog: keeping
-     * the models already known beats marking them all unavailable.
-     */
-    if (json === null) {
-        throw new HarnessError({
-            message: `${provider.name || preset.title} returned an unreadable model list.`,
-            retryable: true,
+    // Never publish a partial catalog. Sync marks every missing id unavailable.
+    while (true) {
+        const res = await providerRequest({
+            provider,
+            path: cursor ? path + (is_openrouter ? "&" : "?") + cursor : path,
+            method: "GET",
+            signal,
         });
+        const json = await res.json().catch(() => null);
+        const items: (CompatibleModel | string)[] = Array.isArray(json?.data)
+            ? json.data : Array.isArray(json?.models) ? json.models : [];
+        let last = "";
+        for (const item of items) {
+            const row = typeof item === "string" ? { id: item } : item;
+            if (typeof row?.id !== "string" || !row.id.trim()) continue;
+            last = row.id.trim();
+            models.set(last, is_openrouter
+                ? openRouterModelToCatalog({ model: { ...row, id: last } as OpenRouterModel })
+                : compatibleModelToCatalog({ model: row, slug: last, free: preset.local }));
+        }
+        if (!last) {
+            throw new HarnessError({
+                message: `${provider.name || preset.title} returned an ${json == null ? "unreadable" : "empty"} model list.`,
+                retryable: true,
+            });
+        }
+        if (typeof json.nextPageToken === "string" && json.nextPageToken) {
+            cursor = "pageToken=" + encodeURIComponent(json.nextPageToken);
+        } else if (json.has_more === true) {
+            cursor = "after=" + encodeURIComponent(json.last_id || last);
+        } else break;
+
+        if (seen.has(cursor) || seen.size >= MaxPages - 1) {
+            throw new HarnessError({
+                message: `${provider.name || preset.title} returned an incomplete model list.`,
+                retryable: true,
+            });
+        }
+        seen.add(cursor);
     }
 
-    const items: any[] = Array.isArray(json?.data)
-        ? json.data
-        : Array.isArray(json?.models)
-          ? json.models
-          : [];
-
-    /**
-     * An empty list is a failed sync too, not an empty catalog: a provider
-     * that answers 200 with `{}` or `data: []` must not mark every known
-     * model unavailable (M1). Keeping what is known beats wiping it.
-     */
-    if (items.length === 0) {
-        throw new HarnessError({
-            message: `${provider.name || preset.title} returned an empty model list.`,
-            retryable: true,
-        });
+    if (!is_openrouter && isDashScopeHost({ base_url: provider.base_url })) {
+        const native = await listDashscopeModels({ provider, free: preset.local, signal });
+        if (native) {
+            for (const [slug, model] of native) models.set(slug, model);
+        } else if (
+            dashScopeOrigin({ base_url: provider.base_url }) === "https://token-plan.ap-southeast-1.maas.aliyuncs.com" &&
+            (models.has("happywan") || models.has("wan3.0-video"))
+        ) {
+            for (const slug of HappyHorseModels) {
+                if (!models.has(slug)) {
+                    models.set(slug, compatibleModelToCatalog({ model: {}, slug, free: preset.local }));
+                }
+            }
+        }
     }
 
-    if (is_openrouter) {
-        return items
-            .filter((item) => typeof item?.id == "string")
-            .map((item: OpenRouterModel) =>
-                openRouterModelToCatalog({ model: item }),
-            );
-    }
-
-    /**
-     * DashScope hosts also serve a native model list saying what each
-     * model takes and makes (and whether it calls tools), which the
-     * compatible `/models` ids alone can't. It only enriches: the ids
-     * stay the source of truth for what this key can call, a model
-     * missing from the native list keeps its slug guess, and a host
-     * that doesn't serve it (Token Plan) changes nothing.
-     */
-    const dashscope = isDashScopeHost({ base_url: provider.base_url })
-        ? await listDashscopeModels({ provider, free: preset.local, signal })
-        : null;
-
-    const compatibleSlugs = items
-        .map((item) => (typeof item == "string" ? item : item?.id))
-        .filter((slug): slug is string => typeof slug == "string" && !!slug);
-
-    /**
-     * DashScope's native list is the source of truth for what each model
-     * takes and makes; the compatible `/models` only lists ids. A model
-     * the host serves natively but the compatible route doesn't list still
-     * gets synced (Token Plan's compatible routes list few models while its
-     * native catalog is much bigger), so add the native-only slugs too.
-     */
-    const allSlugs = [
-        ...compatibleSlugs,
-        ...(dashscope
-            ? [...dashscope.keys()].filter((slug) => !compatibleSlugs.includes(slug))
-            : []),
-    ];
-
-    return allSlugs.map(
-        (slug): HarnessCatalogModel =>
-            dashscope?.get(slug) || {
-                slug,
-                name: slug,
-                free: preset.local,
-                ...guessModelModalities({ slug }),
-            },
-    );
+    return [...models.values()];
 };
 
 export default listModels;
