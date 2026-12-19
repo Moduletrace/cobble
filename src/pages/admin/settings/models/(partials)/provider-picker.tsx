@@ -21,6 +21,7 @@ type Props = {
     value: string;
     onChange: (value: string) => void;
     selectFirstOnTabChange?: boolean;
+    reset: { title: string; onClick: () => void; disabled?: boolean };
 };
 
 export default function ProviderPicker({
@@ -29,6 +30,7 @@ export default function ProviderPicker({
     value,
     onChange,
     selectFirstOnTabChange,
+    reset,
 }: Props) {
     const uid = useId();
     const [open, setOpen] = useState(false);
@@ -111,8 +113,8 @@ export default function ProviderPicker({
                 }
             }}
         >
-            <Row className="justify-between gap-3!">
-                <Span id={uid + "-label"} className="text-sm font-bold">
+            <Row className="w-full items-center gap-2!">
+                <Span id={uid + "-label"} className="mr-auto text-sm font-bold">
                     Provider
                 </Span>
                 {groups.length > 1 && (
@@ -154,6 +156,22 @@ export default function ProviderPicker({
                         ))}
                     </Row>
                 )}
+                <Button
+                    type="button"
+                    disabled={reset.disabled}
+                    title={reset.title}
+                    aria-label={reset.title}
+                    variant="ghost"
+                    color="text"
+                    size="smaller"
+                    className="ml-auto shrink-0 px-1! text-ink-secondary hover:text-ink"
+                    onClick={() => {
+                        close();
+                        reset.onClick();
+                    }}
+                >
+                    Reset
+                </Button>
             </Row>
             <Stack
                 id={uid}

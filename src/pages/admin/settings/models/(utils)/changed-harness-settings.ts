@@ -16,13 +16,16 @@ export default function changedHarnessSettings({ form, saved }: Params) {
     return (Object.keys(form) as HarnessKind[]).flatMap((harness) => {
         const value = form[harness];
 
-        if (!value || isSame({ a: value, b: saved[harness] })) return [];
+        if (!value || sameHarnessValue({ a: value, b: saved[harness] })) return [];
 
         return [{ harness, ...value }];
     });
 }
 
-function isSame({ a, b }: { a: HarnessFormValue; b?: HarnessFormValue }) {
+export function sameHarnessValue({ a, b }: { a: HarnessFormValue; b?: HarnessFormValue }) {
+    // Inherited values are a preview of the parent, never a local override.
+    if (a.inherit && b?.inherit) return true;
+
     return (
         Boolean(b) &&
         Boolean(a.inherit) == Boolean(b!.inherit) &&

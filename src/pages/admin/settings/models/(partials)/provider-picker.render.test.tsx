@@ -11,6 +11,7 @@ test("new providers start on the API tab, with the CLI tab beside it", () => {
     expect(html).toContain("twui-input-wrapper");
     expect(html).toContain("twui-img");
     expect(html.indexOf('title="API"')).toBeLessThan(html.indexOf('title="CLI"'));
+    expect(html).toContain('aria-label="Reset new provider"');
     expect(html).toContain('value="OpenRouter"');
     expect(html).toContain("API address");
     expect(html).not.toContain("Connect Claude Code");
@@ -26,6 +27,7 @@ test("an install without the companion offers only API providers", () => {
 
 test("the model picker shows both tabs before focus and keeps the selected provider's name and brand", () => {
     const html = renderToStaticMarkup(<HarnessProviderSelect id="picker" provider_id={2}
+        reset={{ title: "Reset text settings", disabled: false, onClick: () => {} }}
         providers={[{ id: 1, name: "Account", kind: "codex" }, { id: 2, name: "Work", kind: "openai" }]}
         onChange={() => {}} />);
     expect(html).toContain('aria-expanded="false"');
@@ -33,6 +35,8 @@ test("the model picker shows both tabs before focus and keeps the selected provi
     expect(html).toContain('title="API"');
     expect(html).toContain('title="CLI"');
     expect(html).toContain('value="Work"');
+    expect(html).toContain(">Reset<");
+    expect(html.indexOf('aria-label="Reset text settings"')).toBeGreaterThan(html.indexOf('title="CLI"'));
     expect(html).toContain("/icons/providers/openai.svg");
 });
 
@@ -44,4 +48,11 @@ test("all built-in brands have local SVGs", async () => {
         expect(path).toStartWith("/icons/providers/");
         expect(await Bun.file("public" + path).exists()).toBe(true);
     }
+});
+
+test("an empty provider selection disables Reset", () => {
+    const html = renderToStaticMarkup(<HarnessProviderSelect id="picker" provider_id={null}
+        reset={{ title: "Reset video settings", disabled: true, onClick: () => {} }}
+        providers={[]} onChange={() => {}} />);
+    expect(html).toMatch(/<button(?=[^>]*aria-label="Reset video settings")(?=[^>]*disabled)[^>]*>/);
 });

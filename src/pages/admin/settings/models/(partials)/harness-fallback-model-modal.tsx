@@ -37,10 +37,14 @@ export default function HarnessFallbackModelModal({ id, providers, models, taken
 
     const offered = provider_id ? models.filter((model) => model.provider_id == provider_id) : models;
 
-    const close = () => {
-        set_open(false);
+    const reset = () => {
         set_provider_id(null);
         set_model_id(null);
+    };
+
+    const close = () => {
+        set_open(false);
+        reset();
     };
 
     /**
@@ -85,6 +89,11 @@ export default function HarnessFallbackModelModal({ id, providers, models, taken
                 <HarnessProviderSelect
                     id={`${id}-backup-provider`}
                     providers={providers}
+                    reset={{
+                        title: "Reset backup selection",
+                        onClick: reset,
+                        disabled: !provider_id && !model_id,
+                    }}
                     provider_id={provider_id}
                     onChange={(next) => {
                         set_provider_id(next.provider_id);

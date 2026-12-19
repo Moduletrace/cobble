@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { sameHarnessValue } from "../(utils)/changed-harness-settings";
+import resetHarnessValue from "../(utils)/reset-harness-value";
 import { harnessFallbackTitle } from "@/src/dict/harness-dict";
 import type { HarnessFormValue, HarnessModelOption, HarnessOverview } from "@/src/types";
 import SettingsGroup from "../../(partials)/settings-group";
@@ -31,6 +34,8 @@ type Props = {
  * automatic fallback options, and voice controls for speech.
  */
 export default function HarnessSettingGroup({ harness, value, onChange, reference_model }: Props) {
+    // Remount this section's uncontrolled model and voice inputs on reset.
+    const [resetKey, setResetKey] = useState(0);
     const id = `harness-${harness.harness}`;
     const provider = harness.providers.find((p) => p.id == value.provider_id);
     const models = value.provider_id
@@ -38,6 +43,7 @@ export default function HarnessSettingGroup({ harness, value, onChange, referenc
         : harness.models;
     const picked = models.find((model) => model.id == value.model_id);
     const on_bot_page = harness.default !== undefined;
+    const resetValue = resetHarnessValue({ inherit: on_bot_page });
     /** The model this row's settings would show the user the truth about. */
     const shown = value.inherit ? harness.default?.current : picked || harness.current;
     const falls_back_title = harnessFallbackTitle({ harness: harness.harness });
@@ -47,10 +53,18 @@ export default function HarnessSettingGroup({ harness, value, onChange, referenc
     });
 
     return (
-        <SettingsGroup title={harness.title} description={harness.description}>
+        <SettingsGroup key={resetKey} title={harness.title} description={harness.description}>
             <HarnessProviderSelect
                 id={`${id}-provider`}
                 providers={harness.providers}
+                reset={{
+                    disabled: sameHarnessValue({ a: value, b: resetValue }),
+                    title: `Reset ${harness.title.toLowerCase()} settings`,
+                    onClick: () => {
+                        onChange(resetValue);
+                        setResetKey((key) => key + 1);
+                    },
+                }}
                 provider_id={value.provider_id}
                 inherit={value.inherit}
                 inherit_title={on_bot_page ? `Same as the default (now ${default_name})` : undefined}

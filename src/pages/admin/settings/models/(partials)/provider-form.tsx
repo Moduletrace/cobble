@@ -42,7 +42,13 @@ type Props = {
  * Adds or edits a provider. A saved key is never shown; typing a new one
  * replaces it.
  */
-export default function ProviderForm({ provider, cli_available = false, onSaved, onCancel }: Props) {
+export default function ProviderForm(props: Props) {
+    // The draft includes uncontrolled inputs, including the unsaved API key.
+    const [revision, setRevision] = useState(0);
+    return <ProviderDraft key={revision} {...props} onReset={() => setRevision((n) => n + 1)} />;
+}
+
+function ProviderDraft({ provider, cli_available = false, onSaved, onCancel, onReset }: Props & { onReset: () => void }) {
     // A CLI can be added more than once: each sign-in is an account of its own.
     const choices = HarnessProviderKinds.filter(({ value }) => !isCliProvider(value) || cli_available);
     const [kind, setKind] = useState<HarnessProviderKind>(
@@ -71,6 +77,9 @@ export default function ProviderForm({ provider, cli_available = false, onSaved,
     const needsSignIn = !provider && isCliProvider(kind) && !signedIn;
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string>();
+
+    const pristine = kind === "openrouter" && !name && !base_url && !api_key &&
+        !context_length && chosen_parameters === null && enabled && !error;
 
     const id = `provider-${provider?.id || "new"}`;
 
@@ -132,6 +141,7 @@ export default function ProviderForm({ provider, cli_available = false, onSaved,
             {provider ? null : (
                 <ProviderPicker
                     id={`${id}-kind`}
+                    reset={{ title: "Reset new provider", onClick: onReset, disabled: pristine || loading || connecting }}
                     selectFirstOnTabChange
                     value={kind}
                     options={choices.map(({ value, title }) => ({

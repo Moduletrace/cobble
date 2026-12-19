@@ -13,6 +13,7 @@ type Props = {
      */
     inherit_title?: string;
     inherit?: boolean;
+    reset: { title: string; onClick: () => void; disabled: boolean };
     onChange: (value: { provider_id: number | null; inherit: boolean }) => void;
 };
 
@@ -26,6 +27,7 @@ export default function HarnessProviderSelect({
     provider_id,
     inherit_title,
     inherit,
+    reset,
     onChange,
 }: Props) {
     const value = inherit
@@ -37,6 +39,7 @@ export default function HarnessProviderSelect({
     return (
         <ProviderPicker
             id={id}
+            reset={reset}
             value={value}
             options={[
                 ...(inherit_title ? [{ value: InheritProviderValue, kind: "inherit", shared: true, title: inherit_title }] : []),
