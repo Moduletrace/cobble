@@ -12,6 +12,7 @@ import enableForeignKeys from "./functions/backend/db/enable-foreign-keys";
 import migrateBotTypes from "./functions/backend/db/bot-types/migrate-bot-types";
 import migrateLlmLogs from "./functions/backend/db/logs/migrate-llm-logs";
 import clearImplicitSessionLinks from "./functions/backend/db/bot-sessions/clear-implicit-session-links";
+import failInterruptedS3Moves from "./functions/backend/db/s3-buckets/fail-interrupted-s3-moves";
 import closeOrphanBotTasks from "./functions/backend/db/bots-queue/close-orphan-bot-tasks";
 import migrateChatroomsToAsks from "./functions/backend/db/bot-sessions/migrate-chatrooms-to-asks";
 import migrateHookSilence from "./functions/backend/db/bot-hooks/migrate-hook-silence";
@@ -65,6 +66,9 @@ await closeOrphanBotTasks().catch((error) =>
     logError({ title: "Could not close orphaned bot tasks", error }).catch(
         () => {},
     ),
+);
+await failInterruptedS3Moves().catch((error) =>
+    logError({ title: "Could not mark interrupted S3 renames", error }).catch(() => {}),
 );
 await migrateChatroomsToAsks().catch((error) =>
     logError({

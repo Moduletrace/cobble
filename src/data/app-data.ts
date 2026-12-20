@@ -1693,6 +1693,16 @@ export const AppData = {
      */
     BotFileWriteMaxChars: 200_000,
     BotFileReadMaxChars: 55_000,
+    /**
+     * The most keys one `s3_list` call shows.
+     */
+    S3ToolListMax: 200,
+    /**
+     * A link from `s3_link` lasts this long unless the bot asks for more,
+     * and never past the longest an S3 signature allows (7 days).
+     */
+    S3LinkDefaultMinutes: 60,
+    S3LinkMaxMinutes: 10_080,
     BotFileListMaxItems: 200,
     BotFileNameMaxChars: 120,
     BotFilePathMaxChars: 400,

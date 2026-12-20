@@ -2910,7 +2910,7 @@ export type DataBackup = {
  * one (`restore`), or restore a database snapshot (`db_restore`). Both
  * restores end in a restart.
  */
-export type DataBackupRunKind = "db_backup" | "archive" | "restore" | "db_restore";
+export type DataBackupRunKind = "db_backup" | "archive" | "restore" | "db_restore" | "s3_fetch";
 
 /**
  * The whole-data archive or restore this process last started
@@ -2928,6 +2928,11 @@ export type DataBackupRun = {
      */
     name?: string;
     error?: string;
+    /**
+     * Where a finished backup was also sent (the primary S3 bucket), and why
+     * it wasn't when that failed. The backup itself is good either way.
+     */
+    s3?: { bucket: string | null; error?: string };
     boot_id: string;
 };
 
@@ -3215,6 +3220,17 @@ export type PagePropsType = {
      * where it is mounted.
      */
     host_directories?: HostDirectoryWithLinks[] | null;
+    /**
+     * Settings > Storage: the buckets, the bucket name a new one gets, and
+     * the bots a bucket may be given to.
+     */
+    s3_buckets?: PublicS3Bucket[] | null;
+    s3_default_bucket_name?: string | null;
+    /**
+     * The primary bucket's name while one takes backups (the backups page).
+     */
+    s3_backup_bucket?: string | null;
+    s3_bots?: { id: number; name: string }[] | null;
     /**
      * The host directories mounted in a computer.
      */
@@ -4146,4 +4162,33 @@ export type InfraProposalView = {
      */
     can_confirm: boolean;
     reason: string;
+};
+
+/**
+ * A bucket as the settings page and the bots' tools see it: everything but
+ * the secret key, which never leaves the server.
+ */
+export type PublicS3Bucket = {
+    id: number;
+    title: string;
+    provider: import("@/src/dict/s3-dict").S3Provider;
+    endpoint: string;
+    region: string;
+    bucket: string;
+    access_key_id: string;
+    is_primary: boolean;
+    enabled: boolean;
+    backups_enabled: boolean;
+    backups_keep: number;
+    move_status: import("@/src/dict/s3-dict").S3MoveStatus;
+    /**
+     * The new name while a rename is copying or failed; `bucket` is still
+     * the live one.
+     */
+    move_to: string | null;
+    move_error: string | null;
+    created_at?: number;
+    updated_at?: number;
+    bots: { id: number; name: string }[];
+    workspaces: { id: number; name: string }[];
 };

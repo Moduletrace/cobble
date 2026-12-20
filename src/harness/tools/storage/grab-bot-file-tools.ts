@@ -3,6 +3,7 @@ import grabRunScopes from "@/src/functions/backend/db/bot-files/grab-run-scopes"
 import resolveHarnessCandidates from "@/src/harness/resolve/resolve-harness-candidates";
 import type { StorageScope } from "@/src/utils/storage-access";
 import type { HarnessTool } from "../../types";
+import grabS3Tools from "../s3/grab-s3-tools";
 import transformImageTool from "./transform-image-tool";
 import generateImageTool from "./generate-image-tool";
 import generateVideoTool from "./generate-video-tool";
@@ -43,6 +44,8 @@ type Params = {
  * (`speak_text`) comes only while a speech model is set up for the same
  * reason. Reading media (`read_image`, `read_video`, `transcribe_audio`)
  * always comes: the text model or a fallback reading model does the work.
+ * The S3 tools (`s3_*`) come only while the run reaches a bucket
+ * (Settings > Storage).
  */
 export default async function grabBotFileTools({
     bot,
@@ -74,6 +77,7 @@ export default async function grabBotFileTools({
         readImageTool(context),
         readVideoTool(context),
         transcribeAudioTool(context),
+        ...(await grabS3Tools({ bot, user_id, workspace_id, scopes: context.scopes })),
     ];
 }
 

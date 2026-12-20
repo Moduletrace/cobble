@@ -13,6 +13,8 @@
  */
 export const WritingToolNames: readonly string[] = [
     "write_file",
+    "s3_write",
+    "s3_download",
     "import_file",
     "copy_file",
     "move_file",

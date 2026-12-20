@@ -1,6 +1,8 @@
 import grabSuperAdminUser from "@/src/functions/backend/backups/grab-super-admin-user";
 import createDbBackup from "@/src/functions/backend/backups/create-db-backup";
-import { startDataBackupRun } from "@/src/functions/backend/backups/data-backup-run";
+import resolveDbBackupPath from "@/src/functions/backend/backups/resolve-db-backup-path";
+import { noteDataBackupS3, startDataBackupRun } from "@/src/functions/backend/backups/data-backup-run";
+import uploadBackupToS3 from "@/src/functions/backend/backups/s3/upload-backup-to-s3";
 import logEvent, { grabRequestIP, logError } from "@/src/functions/backend/logger";
 import safeErrorMessage from "@/src/utils/safe-error-message";
 import type { DataBackupRun } from "@/src/types";
@@ -38,6 +40,15 @@ export const handler: BunextAPIRouteHandler<
                         plain_text: `User #${user.id} created a database backup (${backup.name}).`,
                         metadata: { backup_name: backup.name },
                         ip_address,
+                    });
+
+                    noteDataBackupS3({
+                        s3: await uploadBackupToS3({
+                            kind: "db",
+                            name: backup.name,
+                            path: resolveDbBackupPath({ backup_name: backup.name }),
+                            user_id: user.id,
+                        }),
                     });
 
                     return backup.name;

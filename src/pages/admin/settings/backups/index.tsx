@@ -2,6 +2,7 @@ import BackupsListSection from "./(sections)/backups-list-section";
 import DataBackupsSection from "./(sections)/data-backups-section";
 import SettingsShell from "../(partials)/settings-shell";
 import settingsPageMeta from "../(functions)/settings-page-meta";
+import S3BackupsSection from "./(sections)/s3-backups-section";
 import BackupRunProvider from "./(partials)/backup-run-provider";
 
 export default function AdminSettingsBackupsPage() {
@@ -14,6 +15,7 @@ export default function AdminSettingsBackupsPage() {
             <BackupRunProvider>
                 <BackupsListSection />
                 <DataBackupsSection />
+                <S3BackupsSection />
             </BackupRunProvider>
         </SettingsShell>
     );

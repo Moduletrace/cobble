@@ -24,6 +24,7 @@ import { HarnessProviderKinds } from "@/src/dict/harness-provider-dict";
 import { BotJobKinds, BotJobUpdateKinds } from "@/src/dict/bot-queue-dict";
 import { BotTraceKinds } from "@/src/dict/bot-trace-dict";
 import { AppData } from "@/src/data/app-data";
+import { S3MoveStatuses, S3ProviderValues } from "@/src/dict/s3-dict";
 import {
     BotHookEventStatuses,
     BotHookSignatureFormats,
@@ -6523,6 +6524,176 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_file_ingest_queue_document_id",
                     indexTableFields: ["document_id"],
+                },
+            ],
+        },
+        {
+            tableName: "s3_buckets",
+            tableDescription: `A bucket on S3 or an S3-compatible service such as Cloudflare R2 (Settings > Storage): where backups can be sent and what bots with access may keep files in`,
+            fields: [
+                {
+                    fieldName: "title",
+                    fieldDescription: `What the user calls this entry in the list`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "provider",
+                    dataType: "TEXT",
+                    options: S3ProviderValues,
+                    defaultValue: "aws",
+                },
+                {
+                    fieldName: "endpoint",
+                    fieldDescription: `The service's address, e.g. https://<account>.r2.cloudflarestorage.com; empty means Amazon S3 in its region`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "region",
+                    dataType: "TEXT",
+                    defaultValue: "us-east-1",
+                },
+                {
+                    fieldName: "bucket",
+                    fieldDescription: `The bucket's name, made from the install's name by default`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "access_key_id",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "secret_access_key",
+                    fieldDescription: `Encrypted; never sent back to a client`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "is_primary",
+                    fieldDescription: `The bucket backups and bots use when nothing else is picked; at most one`,
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 0,
+                },
+                {
+                    fieldName: "enabled",
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "backups_enabled",
+                    fieldDescription: `Whether backups made here are also sent to this bucket (only the primary one is used)`,
+                    dataType: "INTEGER",
+                    options: [0, 1],
+                    defaultValue: 1,
+                },
+                {
+                    fieldName: "backups_keep",
+                    fieldDescription: `How many backups of each kind stay in the bucket; 0 keeps all of them`,
+                    dataType: "INTEGER",
+                    defaultValue: 10,
+                },
+                {
+                    fieldName: "move_status",
+                    fieldDescription: `idle, copying (its content is being copied to the bucket named in move_to; nothing reads or writes it meanwhile) or failed`,
+                    dataType: "TEXT",
+                    options: [...S3MoveStatuses],
+                    defaultValue: "idle",
+                },
+                {
+                    fieldName: "move_to",
+                    fieldDescription: `The new name while a rename is unfinished. The bucket named in bucket stays the live one, and is deleted only once everything is copied and checked`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "move_error",
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "created_by",
+                    fieldDescription: `The super admin who added it (not a foreign key: users are kept)`,
+                    dataType: "INTEGER",
+                },
+            ],
+        },
+        {
+            tableName: "s3_bucket_bots",
+            tableDescription: `A bot's own access to a bucket, like bot_computers`,
+            fields: [
+                {
+                    fieldName: "bot_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "bots",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "s3_bucket_bot_bot_fk",
+                    },
+                },
+                {
+                    fieldName: "s3_bucket_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "s3_buckets",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "s3_bucket_bot_bucket_fk",
+                    },
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_access_per_bot_bucket",
+                    constraintName: "A bot gets access to a bucket once",
+                    constraintTableFields: [{ value: "bot_id" }, { value: "s3_bucket_id" }],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_s3_bucket_bots_bucket_id",
+                    indexTableFields: ["s3_bucket_id"],
+                },
+            ],
+        },
+        {
+            tableName: "s3_bucket_workspaces",
+            tableDescription: `Every bot in the workspace gets access to the bucket, like workspace_computers`,
+            fields: [
+                {
+                    fieldName: "workspace_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "workspaces",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "s3_bucket_workspace_workspace_fk",
+                    },
+                },
+                {
+                    fieldName: "s3_bucket_id",
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "s3_buckets",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "s3_bucket_workspace_bucket_fk",
+                    },
+                },
+            ],
+            uniqueConstraints: [
+                {
+                    alias: "one_access_per_workspace_bucket",
+                    constraintName: "A workspace gets access to a bucket once",
+                    constraintTableFields: [{ value: "workspace_id" }, { value: "s3_bucket_id" }],
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_s3_bucket_workspaces_bucket_id",
+                    indexTableFields: ["s3_bucket_id"],
                 },
             ],
         },

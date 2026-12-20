@@ -2,6 +2,7 @@ import grabSuperAdminUser from "@/src/functions/backend/backups/grab-super-admin
 import grabDbBackups from "@/src/functions/backend/backups/grab-db-backups";
 import grabDataBackups from "@/src/functions/backend/backups/grab-data-backups";
 import { grabDataBackupRun } from "@/src/functions/backend/backups/data-backup-run";
+import grabPrimaryS3Bucket from "@/src/functions/backend/db/s3-buckets/grab-primary-s3-bucket";
 import { SettingsDefaultPath } from "@/src/dict/settings-pages-dict";
 import type { PagePropsType } from "@/src/types";
 import type { BunextPageServerFn } from "@moduletrace/bunext/types";
@@ -35,6 +36,7 @@ export default async function grabBackupsServerProps(params: Params) {
             backups: grabDbBackups(),
             data_backups: grabDataBackups(),
             data_backup_run: grabDataBackupRun(),
+            s3_backup_bucket: (await grabPrimaryS3Bucket())?.bucket || null,
         },
     };
 }

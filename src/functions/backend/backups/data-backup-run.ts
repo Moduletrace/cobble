@@ -65,3 +65,34 @@ export function startDataBackupRun({ kind, task }: Params): DataBackupRun {
 export function grabDataBackupRun(): DataBackupRun {
     return { ...(state.run ?? { status: "idle" }), boot_id: BootId };
 }
+
+/**
+ * Records where the backup this run just made was also sent (or why it
+ * wasn't). Only while that run is the one going.
+ */
+export function noteDataBackupS3({ s3 }: { s3: NonNullable<DataBackupRun["s3"]> }) {
+    if (state.run?.status == "running") state.run.s3 = s3;
+}
+
+/**
+ * The finished backup run, when its copy in S3 failed: what a retry or a
+ * dismissal acts on. Null when the last run's upload didn't fail.
+ */
+export function grabFailedS3Upload() {
+    const run = state.run;
+
+    if (run?.status != "done" || !run.s3?.error || !run.name) return null;
+
+    return { name: run.name, kind: run.kind == "db_backup" ? ("db" as const) : ("data" as const) };
+}
+
+/**
+ * Sets how the finished run's copy in S3 ended (a retry's result), or
+ * clears it (`undefined`, a dismissal).
+ */
+export function settleDataBackupS3({ s3 }: { s3?: DataBackupRun["s3"] }) {
+    if (state.run?.status != "done") return;
+
+    if (s3) state.run.s3 = s3;
+    else delete state.run.s3;
+}

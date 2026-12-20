@@ -16,6 +16,7 @@ import {
     Monitor,
     Plug,
     Rocket,
+    HardDrive,
     Users,
     SlidersHorizontal,
     UserRound,
@@ -48,6 +49,7 @@ export const SettingsSetupPath = "/admin/settings/setup";
 export const SettingsModelsPath = "/admin/settings/models";
 export const SettingsHostDirectoriesPath = "/admin/settings/host-directories";
 export const SettingsServicesPath = "/admin/settings/services";
+export const SettingsStoragePath = "/admin/settings/storage";
 export const SettingsContainersPath = "/admin/settings/containers";
 
 /**
@@ -81,6 +83,12 @@ export const SettingsPages: SettingsPage[] = [
         title: "Host directories",
         url: SettingsHostDirectoriesPath,
         Icon: FolderTree,
+        super_admin_only: true,
+    },
+    {
+        title: "Storage",
+        url: SettingsStoragePath,
+        Icon: HardDrive,
         super_admin_only: true,
     },
     { title: "Computers", url: SettingsComputersPath, Icon: Monitor, can_view: canManageCrew },
