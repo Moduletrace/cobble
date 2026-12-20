@@ -83,10 +83,18 @@ export default async function connectMcpServer({
             );
             return client;
         } catch {
+            const code = (error as { code?: number } | null)?.code;
+            const hint =
+                code == 401 || code == 403
+                    ? auth_provider
+                        ? ` (HTTP ${code}: the server refused the sign-in. Sign in again in Settings, under MCPs.)`
+                        : ` (HTTP ${code}: it needs authorization. If it supports OAuth, set Authorization to OAuth sign-in.)`
+                    : "";
+
             throw new Error(
                 `Couldn't connect to the MCP server at ${endpoint.origin}: ${
                     error instanceof Error ? error.message : String(error)
-                }`,
+                }${hint}`,
             );
         }
     }
