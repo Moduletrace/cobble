@@ -67,7 +67,7 @@ export default function sendReplyTool({
     plan_mode,
     plan_id,
 }: Params): HarnessTool<Args> {
-    let queued: { job_id: number; ahead: number; ask_id?: number } | null = null;
+    let queued: { job_id: number; ahead: number; ask_id?: number; computer_name?: string } | null = null;
 
     const listed = computers
         .map((computer) => `${computer.id} (${computer.name || computer.kind})`)
@@ -164,7 +164,7 @@ export default function sendReplyTool({
                         onQueue?.({ job_id: queued.job_id });
                     }
 
-                    return `Run #${queued.job_id} queued${args.work.max_steps ? ` with at most ${args.work.max_steps} steps` : ""}; you'll work on it yourself in the background. It's not on the task list (list_tasks), so never tell the user to look for it there. ${
+                    return `Run #${queued.job_id} queued${queued.computer_name ? ` on ${queued.computer_name}` : ""}${args.work.max_steps ? ` with at most ${args.work.max_steps} steps` : ""}; you'll work on it yourself in the background. It's not on the task list (list_tasks), so never tell the user to look for it there. ${
                         queued.ahead
                             ? `The computer has ${queued.ahead} other ${queued.ahead == 1 ? "run" : "runs"} queued or working (they go one at a time), so it waits for ${queued.ahead == 1 ? "it" : "them"} first: your message should say it's queued behind other work, not that it's running. `
                             : ""

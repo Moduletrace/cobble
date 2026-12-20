@@ -102,7 +102,7 @@ export default function startTaskTool({
                 ),
         }),
         run: async ({ args }) => {
-            const { job_id, ahead, ask_id } = await queueBotTask({
+            const { job_id, ahead, ask_id, computer_name } = await queueBotTask({
                 user_id,
                 bot_id,
                 session_id,
@@ -125,7 +125,7 @@ export default function startTaskTool({
                 ? `This run is part of the request another bot passed on: its result goes back to that bot when it's done. Acknowledge in one sentence and carry on; don't promise a separate report.`
                 : `Tell the user in one sentence, in the first person, what you're doing (e.g. "I'm checking your inbox now. I'll report back when I'm done."); the result will be posted here when it's done.`;
 
-            return `Run #${job_id} queued${args.max_steps ? ` with at most ${args.max_steps} steps` : ""}; you'll work on it yourself in the background. It's not on the task list (list_tasks), so never tell the user to look for it there. ${
+            return `Run #${job_id} queued${computer_name ? ` on ${computer_name}` : ""}${args.max_steps ? ` with at most ${args.max_steps} steps` : ""}; you'll work on it yourself in the background. It's not on the task list (list_tasks), so never tell the user to look for it there. ${
                 ahead
                     ? `The computer has ${ahead} other ${ahead == 1 ? "run" : "runs"} queued or working (they go one at a time), so it waits for ${ahead == 1 ? "it" : "them"} first: tell the user it's queued behind other work, not that it's running. `
                     : ""

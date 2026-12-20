@@ -7,6 +7,7 @@ import grabComputerTarget from "@/src/functions/backend/db/computers/grab-comput
 import computerNotReadyMessage from "@/src/utils/computer-not-ready-message";
 import isComputerDown from "@/src/utils/computer-down";
 import type { BrowserRunKind } from "@/src/dict/browser-dict";
+import namedOtherComputers from "@/src/utils/named-other-computers";
 
 export type BotTaskWork = {
     title: string;
@@ -61,7 +62,7 @@ export default async function queueBotTask({
     work,
     job_id: asking_job_id,
     tool_name,
-}: Params): Promise<{ job_id: number; ahead: number; ask_id?: number }> {
+}: Params): Promise<{ job_id: number; ahead: number; ask_id?: number; computer_name?: string }> {
     const same = await grabOpenBotTask({ bot_id, session_id, title: work.title, exclude_job_id: asking_job_id });
 
     if (same) {
@@ -71,6 +72,23 @@ export default async function queueBotTask({
     }
 
     const computer_id = work.computer_id ?? computers[0]?.id ?? undefined;
+
+    /**
+     * A run goes to one computer. Naming another in the brief while leaving
+     * `computer_id` out queued the check on the default computer and the
+     * report then described it as the named one.
+     */
+    if (!work.computer_id) {
+        const others = namedOtherComputers({ computers, computer_id, text: `${work.title}\n${work.instructions}` });
+
+        if (others.length) {
+            const listed = others.map((c) => `${c.id} (${c.name})`).join(", ");
+
+            throw new Error(
+                `The title or brief names computer ${listed}, but no computer_id was passed, so the run would go to the default computer ${computer_id} instead. Nothing was queued. Call ${tool_name} again with computer_id set to the computer the work is for.`,
+            );
+        }
+    }
 
     const open = work.separate ? null : await grabOpenBotTask({ bot_id, session_id, computer_id, exclude_job_id: asking_job_id });
 
@@ -113,5 +131,7 @@ export default async function queueBotTask({
 
     const ahead = computer_id ? await countComputerTaskJobs({ computer_id, except_job_id: job_id }) : 0;
 
-    return { job_id, ahead, ask_id: ask?.id ? Number(ask.id) : undefined };
+    const computer_name = computers.find((c) => Number(c.id) === Number(computer_id))?.name || undefined;
+
+    return { job_id, ahead, ask_id: ask?.id ? Number(ask.id) : undefined, computer_name };
 }

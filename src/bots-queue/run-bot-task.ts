@@ -815,7 +815,7 @@ export default async function runBotTask({
                 ? ""
                 : crewRequestsNote({ requests: await grabCrewRequests({ user_id, bot_id: bot.id, workspace_id, since: Date.now() - AppData.CrewRequestsRecentMs }) }),
             computer
-                ? `You're working on the computer "${computer.name}" (a Linux sandbox with a shell, files, code runners and a browser). Use its tools; don't ask the user to run anything.${hooked ? "" : " When only the user can go on (a login, a captcha, a code sent to them), ask them to take over with ask_user_to_take_over."}`
+                ? `You're working on the computer "${computer.name}" (a Linux sandbox with a shell, files, code runners and a browser). Use its tools; don't ask the user to run anything. This run is on ${computerRef({ id: job.computer_id || 0 })} and nowhere else: if the brief names a different computer, say in the report that it ran on "${computer.name}" instead, and never report another computer's state from what you saw here.${hooked ? "" : " When only the user can go on (a login, a captcha, a code sent to them), ask them to take over with ask_user_to_take_over."}`
                 : workspace_id
                   ? `You have no computer for this task: this workspace has none. If the task needs one, stop and say so in the report; the user can add a computer to the workspace.`
                   : `You have no computer for this task.`,
