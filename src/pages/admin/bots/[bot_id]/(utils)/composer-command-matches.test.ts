@@ -23,6 +23,7 @@ describe("composerCommandMatches", () => {
             "clear",
             "computers",
             "copy",
+            "copy-debug",
         ]);
         expect(names({ text: "/s" })).toEqual(["sessions", "stop", "settings"]);
         expect(names({ text: "/ne" })).toEqual(["new"]);

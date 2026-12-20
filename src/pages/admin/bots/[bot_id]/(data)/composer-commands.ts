@@ -11,6 +11,7 @@ export type ComposerCommandAction =
     | "session"
     | "modal"
     | "copy"
+    | "copy_debug"
     | "stop"
     | "panel"
     | "link";
@@ -39,6 +40,7 @@ export const ComposerCommands: ComposerCommand[] = [
     { name: "instructions", description: "Edit what this bot does in this workspace", action: "modal" },
     { name: "panel", description: "Open the bot's panel", action: "panel" },
     { name: "copy", description: "Copy this session as markdown", action: "copy" },
+    { name: "copy-debug", description: "Copy this session with every run's debug logs", action: "copy_debug" },
     { name: "stop", description: "Stop the bot's queued and running work", action: "stop" },
     { name: "settings", description: "Open this bot's settings", action: "link", href: ({ bot_id }) => `/admin/settings/bots/${bot_id}` },
 ];

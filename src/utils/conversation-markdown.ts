@@ -1,5 +1,5 @@
 import isCrewMessage from "@/src/utils/is-crew-message";
-import type { BotMessageWithAttachments, ConversationExport } from "@/src/types";
+import type { BotMessageWithAttachments, BotTraceJob, ConversationExport } from "@/src/types";
 import exportMessageText from "./export-message-text";
 import messagePreview from "./message-preview";
 
@@ -13,6 +13,15 @@ type Params = {
      * A timestamp as the reader sees it; local time by default.
      */
     format_time?: (time: number) => string;
+    /**
+     * Turns a message's runs into the lines of its debug logs, whose
+     * headings start at `level`. Used when the export carries `traces`.
+     */
+    debug_lines?: (params: {
+        jobs: BotTraceJob[];
+        level: number;
+        format_time: (time: number) => string;
+    }) => string[];
 };
 
 /**
@@ -29,6 +38,7 @@ const QuoteMaxChars = 120;
 export default function conversationMarkdown({
     conversation,
     now,
+    debug_lines,
     format_time = (time) =>
         new Date(time).toLocaleString(undefined, {
             dateStyle: "medium",
@@ -76,6 +86,12 @@ export default function conversationMarkdown({
             );
         }
 
+        const jobs = conversation.traces?.[Number(message.id)];
+
+        if (jobs?.length && debug_lines) {
+            lines.push("### Debug logs", "", ...debug_lines({ jobs, level: 4, format_time }));
+        }
+
         return lines.join("\n");
     };
 
@@ -90,6 +106,8 @@ export default function conversationMarkdown({
     out.push(`- **Participants:** ${user_name}, ${bot_name}`);
 
     if (session) out.push(`- **Started:** ${format_time(session.created_at)}`);
+
+    if (conversation.traces) out.push("- **Includes:** debug logs of every run");
 
     out.push(
         `- **Messages:** ${messages.length}`,

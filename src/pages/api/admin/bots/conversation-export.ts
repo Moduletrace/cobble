@@ -1,6 +1,6 @@
 import userAuth from "@/src/functions/backend/auth/user-auth";
 import grabConversationExport from "@/src/functions/backend/db/bot-sessions/grab-conversation-export";
-import { BotConversationRequestSchema } from "@/src/schemas/bot-schema";
+import { ConversationExportRequestSchema } from "@/src/schemas/bot-schema";
 import type { ConversationExport } from "@/src/types";
 import AppError from "@/src/utils/app-error";
 import parseWithSchema from "@/src/utils/parse-with-schema";
@@ -28,8 +28,8 @@ export const handler: BunextAPIRouteHandler<
             return { success: false, msg: `Unauthorized`, logoutUser: true };
         }
 
-        const { bot_id, workspace_id } = parseWithSchema({
-            schema: BotConversationRequestSchema,
+        const { bot_id, workspace_id, debug } = parseWithSchema({
+            schema: ConversationExportRequestSchema,
             data: body,
         });
 
@@ -43,6 +43,7 @@ export const handler: BunextAPIRouteHandler<
             user_name,
             bot_id,
             workspace_id,
+            debug,
         });
 
         if (!conversation) {

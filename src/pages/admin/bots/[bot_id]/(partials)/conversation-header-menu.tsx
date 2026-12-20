@@ -162,6 +162,12 @@ export default function ConversationHeaderMenu({
                     workspace_id={workspace?.id || null}
                     on_open={on_open}
                 />
+                <CopyChatMenuItem
+                    debug
+                    bot_id={Number(bot.id)}
+                    workspace_id={workspace?.id || null}
+                    on_open={on_open}
+                />
                 <BotFilesModal
                     menu
                     bot={bot}

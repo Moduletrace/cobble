@@ -176,6 +176,16 @@ export const BotConversationRequestSchema = z.object({
 export type BotConversationRequest = z.infer<typeof BotConversationRequestSchema>;
 
 /**
+ * "Copy chat": the active session, and with `debug` every run's debug logs
+ * under the message it answered.
+ */
+export const ConversationExportRequestSchema = BotConversationRequestSchema.extend({
+    debug: z.boolean().optional(),
+});
+
+export type ConversationExportRequest = z.infer<typeof ConversationExportRequestSchema>;
+
+/**
  * A conversation's history: its active session, or the one the page's
  * `?session_id=` names.
  */

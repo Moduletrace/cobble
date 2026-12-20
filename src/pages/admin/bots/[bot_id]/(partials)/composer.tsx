@@ -459,10 +459,12 @@ export default function Composer({
                     }
 
                     return;
-                case "copy": {
+                case "copy":
+                case "copy_debug": {
                     const failure = await copyConversation({
                         bot_id: Number(bot.id),
                         workspace_id,
+                        debug: command.action == "copy_debug",
                     });
 
                     if (failure) {

@@ -11,14 +11,19 @@ type Props = {
      * Closes the menu once the copy is confirmed.
      */
     on_open?: () => void;
+    /**
+     * The row that also copies every run's debug logs.
+     */
+    debug?: boolean;
 };
 
 /**
  * The header menu's "Copy chat": puts the session on screen on the
- * clipboard as one markdown document (`copyConversation`). The row shows a
+ * clipboard as one markdown document (`copyConversation`), with every run's
+ * debug logs under its message when `debug` is set. The row shows a
  * check for a moment, then the menu closes.
  */
-export default function CopyChatMenuItem({ bot_id, workspace_id, on_open }: Props) {
+export default function CopyChatMenuItem({ bot_id, workspace_id, on_open, debug }: Props) {
     const [loading, setLoading] = useState(false);
     const [copied, setCopied] = useState(false);
     const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,7 +37,7 @@ export default function CopyChatMenuItem({ bot_id, workspace_id, on_open }: Prop
     const copy = async () => {
         setLoading(true);
 
-        const failure = await copyConversation({ bot_id, workspace_id });
+        const failure = await copyConversation({ bot_id, workspace_id, debug });
 
         setLoading(false);
 
@@ -51,8 +56,12 @@ export default function CopyChatMenuItem({ bot_id, workspace_id, on_open }: Prop
     return (
         <HeaderMenuItem
             icon={copied ? Check : ClipboardCopy}
-            title={copied ? "Copied" : "Copy chat"}
-            description="Copy this session as markdown"
+            title={copied ? "Copied" : debug ? "Copy chat with debug logs" : "Copy chat"}
+            description={
+                debug
+                    ? "The whole session plus every run's full debug info"
+                    : "Copy this session as markdown"
+            }
             loading={loading}
             disabled={loading}
             onClick={() => {

@@ -48,24 +48,52 @@ export default function messageDebugLogsMarkdown({
         "",
     ];
 
+    out.push(...debugJobsLines({ jobs, format_time, level: 2 }));
+
+    return `${out.join("\n").trimEnd()}\n`;
+}
+
+/**
+ * The runs' lines alone: each run under a heading of `level`, its steps one
+ * level below. A whole-chat copy nests them under the message they answered.
+ */
+export function debugJobsLines({
+    jobs,
+    format_time,
+    level,
+}: {
+    jobs: BotTraceJob[];
+    format_time: (time: number) => string;
+    level: number;
+}) {
+    const out: string[] = [];
+
     for (const job of jobs) {
         const view = traceJobView({ job });
 
-        out.push(`## ${view.title} (${view.kind_label}, ${view.status_label})`, "");
+        out.push(`${"#".repeat(level)} ${view.title} (${view.kind_label}, ${view.status_label})`, "");
 
         if (job.created_at) out.push(`Started ${format_time(job.created_at)}`, "");
 
         if (!job.traces.length) out.push("No steps were kept for this run.", "");
 
-        for (const entry of job.traces) out.push(...entryLines({ entry, format_time }));
+        for (const entry of job.traces) out.push(...entryLines({ entry, format_time, level: level + 1 }));
     }
 
-    return `${out.join("\n").trimEnd()}\n`;
+    return out;
 }
 
-function entryLines({ entry, format_time }: { entry: BotTraceJob["traces"][number]; format_time: (time: number) => string }) {
+function entryLines({
+    entry,
+    format_time,
+    level,
+}: {
+    entry: BotTraceJob["traces"][number];
+    format_time: (time: number) => string;
+    level: number;
+}) {
     const view = traceEntryView({ entry });
-    const out: string[] = [`### ${view.title}${view.failed ? " (failed)" : ""}`, ""];
+    const out: string[] = [`${"#".repeat(level)} ${view.title}${view.failed ? " (failed)" : ""}`, ""];
 
     if (entry.created_at) out.push(`At ${format_time(entry.created_at)}`, "");
 

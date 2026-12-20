@@ -3063,6 +3063,11 @@ export type ConversationExport = {
     session: ConversationExportSession | null;
     messages: BotMessageWithAttachments[];
     /**
+     * Only for a copy with debug logs: the runs behind each message, by
+     * message id.
+     */
+    traces?: Record<number, BotTraceJob[]>;
+    /**
      * Names by id, only for what the user reaches.
      */
     ref_names: {

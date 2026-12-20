@@ -82,4 +82,23 @@ describe("conversationMarkdown", () => {
         expect(markdown).toContain("*No messages yet.*");
         expect(markdown).not.toContain("**Started:**");
     });
+
+    test("puts a message's debug logs under it when the export has them", () => {
+        const markdown = conversationMarkdown({
+            conversation: {
+                ...conversation,
+                traces: {
+                    2: [{ id: 9, kind: "reply", title: null, status: "done", created_at: 12, traces: [] }],
+                },
+            },
+            now: 100,
+            format_time,
+            debug_lines: ({ jobs, level }) => [`${"#".repeat(level)} run ${jobs[0]?.id}`, ""],
+        });
+
+        expect(markdown).toContain("- **Includes:** debug logs of every run");
+        expect(markdown).toContain("### Debug logs\n\n#### run 9");
+        expect(markdown.indexOf("#### run 9")).toBeGreaterThan(markdown.indexOf("## Ada · t12"));
+        expect(markdown.indexOf("#### run 9")).toBeLessThan(markdown.indexOf("## Ben · t13"));
+    });
 });

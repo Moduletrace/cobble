@@ -6,6 +6,7 @@ import grabMessagesMedia from "../bots/grab-messages-media";
 import grabMessagesReactions from "../bots/grab-messages-reactions";
 import grabMessagesReplies from "../bots/grab-messages-replies";
 import mediaToAttachment from "../bots/media-to-attachment";
+import grabMessagesTraces from "../bots-queue/grab-messages-traces";
 import grabActiveBotSession from "./grab-active-bot-session";
 import grabUserConversation from "./grab-user-conversation";
 
@@ -20,6 +21,10 @@ type Params = {
      * The workspace the conversation is in; none for the bot's own chat.
      */
     workspace_id?: number | string | null;
+    /**
+     * Also read the debug logs of the run behind each message.
+     */
+    debug?: boolean;
 };
 
 /**
@@ -34,6 +39,7 @@ export default async function grabConversationExport({
     user_name,
     bot_id,
     workspace_id,
+    debug,
 }: Params): Promise<ConversationExport | null> {
     const conversation = await grabUserConversation({ user_id, bot_id, workspace_id }).catch(
         () => null,
@@ -68,6 +74,8 @@ export default async function grabConversationExport({
         }),
     ]);
 
+    const traces = debug ? await grabMessagesTraces({ message_ids }) : null;
+
     return {
         bot_name: conversation.bot.name || "Bot",
         workspace_name: conversation.workspace?.name || null,
@@ -90,6 +98,7 @@ export default async function grabConversationExport({
                 reactions: reactions.get(id) || [],
             };
         }),
+        ...(traces ? { traces } : {}),
         ref_names: {
             bots: Object.fromEntries(
                 [...names.bots].map(([id, bot]) => [id, bot.name]),
