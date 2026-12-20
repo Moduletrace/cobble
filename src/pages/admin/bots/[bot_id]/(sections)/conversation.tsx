@@ -43,6 +43,7 @@ import ConversationHeader from "../(partials)/conversation-header";
 import useDebugOpen from "../(hooks)/use-debug-open";
 import MessageThread from "../(partials)/message-thread";
 import useBotActiveChats from "../(hooks)/use-bot-active-chats";
+import useSessionDelegations from "../(hooks)/use-session-delegations";
 import TaskThreadCard from "../(partials)/task-thread-card";
 import conversationHref from "@/src/utils/conversation-href";
 import Composer, { type ComposerHandle } from "../(partials)/composer";
@@ -264,6 +265,11 @@ export default function Conversation() {
         session_id,
     });
 
+    const delegations = useSessionDelegations({
+        bot_id: Number(bot?.id) || 0,
+        session_id,
+    });
+
     const older = useOlderMessages({
         session_id,
         has_more: false,
@@ -318,6 +324,7 @@ export default function Conversation() {
             setOpenReplyJobs(history.open_jobs ?? null);
             setSessionPlan(history.plan ?? null);
             active_chats.reset({ chats: history.active_chats });
+            delegations.reset({ delegations: history.delegations });
             setRerunAfterId(null);
         },
     });
@@ -692,6 +699,7 @@ export default function Conversation() {
                                     }
                                     status={status}
                                     active_chats={active_chats.chats}
+                                    delegations={delegations.delegations}
                                     older={{ ...older, previous_session_href }}
                                     onReload={reload_conversation}
                                     onQuote={({ text }) =>

@@ -3019,6 +3019,36 @@ export type ConversationHistory = {
      * right now, shown at the end of the thread.
      */
     active_chats?: BotActiveChat[];
+    /**
+     * The work this conversation handed to other bots that is still open,
+     * shown at the end of the thread.
+     */
+    delegations?: BotDelegation[];
+};
+
+/**
+ * Work a conversation handed to another bot (a crew request or a
+ * hand-over, `bot_asks`) that has not ended yet (`grabSessionDelegations`):
+ * who has it and whether it is still waiting on the coordinator's gate.
+ */
+export type BotDelegation = {
+    ask_id: number;
+    title: string | null;
+    /**
+     * `pending` is a request the coordinator hasn't passed on yet.
+     */
+    status: "pending" | "working";
+    target_bot_id: number;
+    target_name: string | null;
+    target_kind: string | null;
+    target_color: string | null;
+    target_stone: string | null;
+    target_hue: string | null;
+    target_image_media_id: number | null;
+    /**
+     * The target's session the work runs in, when it has one.
+     */
+    session_id: number | null;
 };
 
 /**

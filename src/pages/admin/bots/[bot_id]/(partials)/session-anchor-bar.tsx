@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
 import Tag from "@moduletrace/twui/elements/Tag";
+import SessionAnchorFrame from "./session-anchor-frame";
 
 type Props = {
     icon: ReactNode;
@@ -28,7 +29,7 @@ type Props = {
  */
 export default function SessionAnchorBar({ icon, title, status, tone = "gray", subtitle, children }: Props) {
     return (
-        <Row className="w-full shrink-0 flex-nowrap items-center gap-2! border-0 border-b border-solid border-hairline bg-surface px-3 py-2 md:px-6">
+        <SessionAnchorFrame>
             <Span className="shrink-0 text-ink-secondary">{icon}</Span>
             <Span className="flex min-w-0 grow flex-col">
                 <Span className="truncate text-[13px] leading-5 font-bold text-ink">{title}</Span>
@@ -42,6 +43,6 @@ export default function SessionAnchorBar({ icon, title, status, tone = "gray", s
                 </Tag>
             ) : null}
             <Row className="shrink-0 flex-nowrap gap-1!">{children}</Row>
-        </Row>
+        </SessionAnchorFrame>
     );
 }

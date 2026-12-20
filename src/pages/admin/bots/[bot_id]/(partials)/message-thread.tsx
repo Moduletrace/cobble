@@ -3,6 +3,7 @@ import { twMerge } from "tailwind-merge";
 import Stack from "@moduletrace/twui/layout/Stack";
 import type {
     BotActiveChat,
+    BotDelegation,
     BotMessageWithAttachments,
     BotWithLastMessage,
     PagePropsType,
@@ -19,6 +20,7 @@ import threadMessages from "../(utils)/thread-messages";
 import type { BotBusyState } from "../(utils)/bot-busy-state";
 import BotThinkingRow from "./bot-thinking-row";
 import BotActiveChats from "./bot-active-chats";
+import BotDelegations from "./bot-delegations";
 import MessageGroupBlock from "./message-group-block";
 import OlderMessagesLoader from "./older-messages-loader";
 import UnansweredReplyRow from "./unanswered-reply-row";
@@ -100,6 +102,10 @@ type Props = {
      */
     active_chats: BotActiveChat[];
     /**
+     * Work this conversation handed to other bots that is still open.
+     */
+    delegations?: BotDelegation[];
+    /**
      * Quotes text selected in a message in the composer.
      */
     onQuote?: (params: { text: string }) => void;
@@ -160,6 +166,7 @@ export default function MessageThread({
     notice,
     opening,
     active_chats,
+    delegations,
     onQuote,
     onReload,
     older,
@@ -279,6 +286,7 @@ export default function MessageThread({
                     {unanswered ? (
                         <UnansweredReplyRow bot={bot} message={unanswered} />
                     ) : null}
+                    <BotDelegations delegations={delegations || []} />
                     <BotActiveChats bot={bot} chats={active_chats} show_heading={!status.other_session_id} />
                 </Stack>
             </Stack>
