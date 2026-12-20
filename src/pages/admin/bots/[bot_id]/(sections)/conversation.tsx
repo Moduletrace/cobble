@@ -60,6 +60,9 @@ import LoadingLine from "@/src/components/general/loading-line";
 import SessionMovedBar from "../(partials)/session-moved-bar";
 import AskSessionBar from "../(partials)/ask-session-bar";
 import SessionPlanBar from "../(partials)/session-plan-bar";
+import SessionRoutineBar from "../(partials)/session-routine-bar";
+import SessionHookBar from "../(partials)/session-hook-bar";
+import SessionTaskBar from "../(partials)/session-task-bar";
 import NoModelNotice from "../(partials)/no-model-notice";
 import syncSessionQuery from "../(utils)/sync-session-query";
 import announceShownSession from "@/src/functions/frontend/announce-shown-session";
@@ -280,6 +283,13 @@ export default function Conversation() {
      */
     const [session_task_id, setSessionTaskId] = useState<number | null>(null);
 
+    /**
+     * The routine or hook the session on show is the thread of: each pins
+     * a row above the thread, with the plan below it.
+     */
+    const [session_routine_id, setSessionRoutineId] = useState<number | null>(null);
+    const [session_hook_id, setSessionHookId] = useState<number | null>(null);
+
     const history = useConversationHistory({
         bot_id: Number(bot?.id) || 0,
         workspace_id,
@@ -296,6 +306,8 @@ export default function Conversation() {
             });
             setMessages((prev) => mergeLoadedHistory({ shown: prev, history }));
             setSessionTaskId(Number(history.session.task_id) || null);
+            setSessionRoutineId(Number(history.session.routine_id) || null);
+            setSessionHookId(Number(history.session.hook_id) || null);
             older.reset({
                 session_id: loaded_session_id,
                 has_more: history.has_more,
@@ -626,6 +638,15 @@ export default function Conversation() {
                                     onModelChange={setTextModel}
                                     plan_mode={plan_mode}
                                 />
+                                {session_routine_id ? (
+                                    <SessionRoutineBar key={session_routine_id} cron_job_id={session_routine_id} />
+                                ) : null}
+                                {session_hook_id ? (
+                                    <SessionHookBar key={session_hook_id} hook_id={session_hook_id} />
+                                ) : null}
+                                {session_task_id ? (
+                                    <SessionTaskBar key={session_task_id} task_id={session_task_id} />
+                                ) : null}
                                 <SessionPlanBar plan={session_plan} />
                                 {moved_to_session_id ? null : (
                                     <AskSessionBar
