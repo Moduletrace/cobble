@@ -22,7 +22,9 @@ type Params = {
  * folder is gone (or was set up by an older version) is marked not set up,
  * so runs stop trying.
  */
-const slot = globalCache<Map<number, Promise<void>>>({ name: "cobble.sshBrowserStarts" });
+const slot = globalCache<Map<number, Promise<void>>>({
+    name: "cobble.sshBrowserStarts",
+});
 const starting = slot.get() ?? new Map<number, Promise<void>>();
 slot.set(starting);
 
@@ -34,7 +36,7 @@ export default async function ensureSshBrowser(params: Params) {
         const started = Date.now();
         pending = start({ computer: params.computer }).finally(() => {
             starting.delete(id);
-            console.info("SSH browser startup", { computer_id: id, duration_ms: Date.now() - started });
+            // console.info("SSH browser startup", { computer_id: id, duration_ms: Date.now() - started });
         });
         starting.set(id, pending);
     }
@@ -43,7 +45,9 @@ export default async function ensureSshBrowser(params: Params) {
     await new Promise<void>((resolve, reject) => {
         const abort = () => reject(signal.reason);
         signal.addEventListener("abort", abort, { once: true });
-        pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+        pending
+            .then(resolve, reject)
+            .finally(() => signal.removeEventListener("abort", abort));
     });
 }
 
@@ -51,16 +55,26 @@ async function start({ computer, signal }: Params) {
     await sshBrowserLock.run({
         key: computer.computer_id,
         task: async () => {
-            const { report, output } = await runSshBrowserScript({ computer, mode: "start", signal });
+            const { report, output } = await runSshBrowserScript({
+                computer,
+                mode: "start",
+                signal,
+            });
 
             if (report?.state == "ready") return;
 
             if (report?.state == "none") {
-                await saveSshBrowserState({ computer_id: computer.computer_id, state: "none" }).catch(() => {});
+                await saveSshBrowserState({
+                    computer_id: computer.computer_id,
+                    state: "none",
+                }).catch(() => {});
             }
 
             // The server's own report, safe to show whoever opened the view.
-            throw new AppError(report?.message || `The browser on this server didn't start.\n${output.slice(-1000)}`);
+            throw new AppError(
+                report?.message ||
+                    `The browser on this server didn't start.\n${output.slice(-1000)}`,
+            );
         },
     });
 }
