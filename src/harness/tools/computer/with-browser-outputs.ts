@@ -1,8 +1,10 @@
 import path from "path";
 import { AppData } from "@/src/data/app-data";
+import grabComputerBrowserTabs from "@/src/functions/backend/computers/grab-computer-browser-tabs";
 import collectComputerDownloads from "@/src/functions/backend/computers/collect-computer-downloads";
 import type { ComputerApi } from "@/src/functions/backend/computers/computer-fetch";
 import browserOutputText from "@/src/utils/browser-output-text";
+import unresponsiveTabsNote from "@/src/utils/unresponsive-tabs-note";
 import type { ComputerRunDirs } from "@/src/utils/computer-work-dirs";
 import type { HarnessTool } from "../../types";
 import { computerWorkspaceFullWarning } from "./computer-workspace-room";
@@ -21,6 +23,10 @@ type Params = {
  * downloading (`AppData.ComputerBrowserDownloadsDir`) are moved into the
  * run's `downloads` folder, so `import_file` and the shell reach them, and
  * the result says where; one still downloading is named, for a later call.
+ *
+ * A tab list (`browser_tabs`, `action: "list"`) also names the tabs that
+ * don't respond (`unresponsiveTabsNote`), since Playwright MCP misses one
+ * that crashed before it attached.
  *
  * A call that wrote into those folders (a screenshot saved by name, a
  * download) also says when the computer's workspace has passed its limit
@@ -50,8 +56,15 @@ export default function withBrowserOutputs({ tool, computer, dirs }: Params): Ha
             const full = wrote
                 ? await computerWorkspaceFullWarning({ computer, dirs, signal }).catch(() => null)
                 : null;
+            const tabs_note =
+                tool.name == "browser_tabs" && args.action == "list"
+                    ? await grabComputerBrowserTabs({ computer, signal })
+                          .then((tabs) => unresponsiveTabsNote({ text, tabs }))
+                          .catch(() => "")
+                    : "";
             const parts = [lines.length ? `${text}\n### Downloads\n${lines.join("\n")}` : text];
 
+            if (tabs_note) parts.push(tabs_note);
             if (full) parts.push(full);
 
             const next = parts.join("\n\n");
