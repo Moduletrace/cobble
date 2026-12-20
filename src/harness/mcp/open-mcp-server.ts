@@ -3,6 +3,7 @@ import recordMcpServerConnection from "@/src/functions/backend/db/extensions/rec
 import type { McpServerRecord } from "@/src/types";
 import fillTemplate from "@/src/utils/fill-template";
 import connectMcpServer from "./connect-mcp-server";
+import mcpOAuthProvider from "./mcp-oauth-provider";
 import grabStdioMcpClient from "./mcp-stdio-pool";
 
 type Params = {
@@ -52,13 +53,15 @@ export default function openMcpServer({ server, envs, signal }: Params) {
     const client = () => {
         if (server.transport == "stdio") return record(grabStdioMcpClient({ server, envs }));
 
-        remote ||= connectMcpServer({
+        remote ||= (async () =>
+            connectMcpServer({
+            auth_provider: server.auth_scheme == "oauth" ? await mcpOAuthProvider({ mcp_server_id: server.id }) : undefined,
             url: fillTemplate({ template: server.url, envs }),
             headers: Object.fromEntries(
                 Object.entries(server.headers).map(([key, value]) => [key, fillTemplate({ template: value, envs })]),
             ),
             signal,
-        }).catch((error) => {
+        }))().catch((error) => {
             remote = undefined;
             throw error;
         });

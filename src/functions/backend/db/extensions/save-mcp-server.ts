@@ -6,6 +6,7 @@ import type { SaveMcpServerRequest } from "@/src/schemas/extension-schema";
 import AppError from "@/src/utils/app-error";
 import mcpUrlHostProblem from "@/src/utils/mcp-url-host";
 import mcpServerSlug from "@/src/utils/mcp-server-slug";
+import clearMcpOAuth from "./clear-mcp-oauth";
 import grabMcpServer from "./grab-mcp-server";
 
 type Params = {
@@ -61,6 +62,12 @@ export default async function saveMcpServer({ user_id, data }: Params) {
         });
 
         if (!res.success) throw new Error(`Couldn't save the MCP server: ${res.msg}`);
+
+        // A sign-in belongs to the server it was made at: another URL, or
+        // another way to authorize, starts signed out.
+        if (server.oauth_signed_in_at && (fields.auth_scheme != "oauth" || fields.url != server.url)) {
+            await clearMcpOAuth({ mcp_server_id: server.id });
+        }
 
         if (data.all_bots && !server.all_bots) await attachToAllBots({ kind: "mcp", id: server.id });
 

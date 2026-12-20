@@ -35,6 +35,10 @@ export const McpAuthSchemes = [
         title: "API key header",
         value: "header",
     },
+    {
+        title: "OAuth sign-in",
+        value: "oauth",
+    },
 ] as const;
 
 export type McpAuthScheme = (typeof McpAuthSchemes)[number]["value"];

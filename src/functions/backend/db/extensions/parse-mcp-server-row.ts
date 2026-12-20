@@ -21,6 +21,7 @@ export default function parseMcpServerRow({ row }: Params): McpServerRecord {
         headers: parseJsonColumn<Record<string, string>>({ text: row.headers, fallback: {} }),
         auth_scheme: (row.auth_scheme || "none") as McpAuthScheme,
         auth_header: row.auth_header || "",
+        oauth_signed_in_at: typeof row.oauth_signed_in_at == "number" ? row.oauth_signed_in_at : null,
         command: row.command || "",
         setup_command: row.setup_command || "",
         env: parseJsonColumn<Record<string, string>>({ text: row.env, fallback: {} }),

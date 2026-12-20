@@ -2625,11 +2625,19 @@ export type BUN_SQLITE_COBBLE_MCP_SERVERS = {
     /** 
      * remote: how its authorization was set up (none, bearer, header), so the form reads it back the same way. The token itself is in headers
      */
-    auth_scheme?: "none" | "bearer" | "header" | "";
+    auth_scheme?: "none" | "bearer" | "header" | "oauth" | "";
     /** 
      * remote: the header an "header" scheme's token goes in (X-API-Key), empty otherwise
      */
     auth_header?: string;
+    /** 
+     * remote, auth_scheme oauth: the sign-in's client registration, tokens, PKCE verifier and state, as encrypted JSON. Never leaves the server
+     */
+    oauth?: string;
+    /** 
+     * Unix ms the OAuth sign-in last got tokens, null while signed out
+     */
+    oauth_signed_in_at?: number | "";
     /** 
      * stdio: the command that starts the server, run with the host's shell in DATA_DIR/mcp/<id>
      */

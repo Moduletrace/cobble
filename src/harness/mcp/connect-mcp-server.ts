@@ -1,3 +1,4 @@
+import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -25,6 +26,11 @@ type Params = {
      * `openSshTunnel` listens on another port).
      */
     host?: string;
+    /**
+     * An `oauth` server's sign-in: its tokens go on every request and are
+     * refreshed when they run out.
+     */
+    auth_provider?: OAuthClientProvider;
     signal?: AbortSignal;
 };
 
@@ -37,11 +43,17 @@ export default async function connectMcpServer({
     headers,
     no_redirects,
     host,
+    auth_provider,
     signal,
 }: Params): Promise<Client> {
     const endpoint = new URL(url);
     const request_init: RequestInit | undefined =
         headers || no_redirects ? { headers, redirect: no_redirects ? "error" : undefined } : undefined;
+
+    if (auth_provider && !(await auth_provider.tokens())) {
+        throw new Error(`This MCP server needs a sign-in. Open Settings, under MCPs, and sign in.`);
+    }
+
     const options = { signal, timeout: AppData.McpConnectTimeoutMs };
 
     // A user's browser URL is checked here and pinned to the addresses that
@@ -56,7 +68,7 @@ export default async function connectMcpServer({
     try {
         const client = newClient();
         await client.connect(
-            new StreamableHTTPClientTransport(endpoint, { requestInit: request_init, fetch }),
+            new StreamableHTTPClientTransport(endpoint, { requestInit: request_init, fetch, authProvider: auth_provider }),
             options,
         );
         return client;
@@ -66,7 +78,7 @@ export default async function connectMcpServer({
         try {
             const client = newClient();
             await client.connect(
-                new SSEClientTransport(endpoint, { requestInit: request_init, fetch }),
+                new SSEClientTransport(endpoint, { requestInit: request_init, fetch, authProvider: auth_provider }),
                 options,
             );
             return client;

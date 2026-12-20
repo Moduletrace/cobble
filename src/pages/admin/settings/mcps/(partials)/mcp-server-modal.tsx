@@ -21,6 +21,8 @@ import McpAuthFields from "../../(partials)/mcp-auth-fields";
 import NewEnvModal from "../../(partials)/envs/new-env-modal";
 import PasteExtensionModal from "../../(partials)/paste-extension-modal";
 import listGeneralEnvs from "../../(functions)/list-general-envs";
+import openSignInTab from "../(functions)/open-sign-in-tab";
+import McpOauthSignIn from "./mcp-oauth-sign-in";
 import McpToolToggle from "./mcp-tool-toggle";
 
 /**
@@ -204,6 +206,8 @@ export default function McpServerModal({ server, busy, onReinstall, onSaved, onC
         setLoading(true);
         setError(undefined);
 
+        // An OAuth server signs in as part of saving, in a tab of its own.
+        const tab = transport == "remote" && header_fields.auth.scheme == "oauth" ? openSignInTab() : undefined;
         const res = await postAdminApi<McpServersOverviewPayload>({
             path: "mcps/save-mcp",
             body: body(),
@@ -212,9 +216,13 @@ export default function McpServerModal({ server, busy, onReinstall, onSaved, onC
         setLoading(false);
 
         if (!res.success || !res.singleRes) {
+            tab?.close();
             setError(res.msg || "Couldn't save the MCP server.");
             return;
         }
+
+        if (res.singleRes.oauth_authorization_url) tab?.go(res.singleRes.oauth_authorization_url);
+        else tab?.close();
 
         onSaved(res.singleRes, res.msg || "Saved.");
     };
@@ -277,6 +285,14 @@ export default function McpServerModal({ server, busy, onReinstall, onSaved, onC
                                 setNewEnvFor(at == "auth" ? { kind: "auth" } : { kind: "additional", index: at })
                             }
                             info="Put secrets in Settings, under Environment, and point a value at one. It's filled in when a bot connects, so it never sits here."
+                            oauth={
+                                <McpOauthSignIn
+                                    server={server}
+                                    changed={url != server?.url || header_fields.auth.scheme != server?.auth_scheme}
+                                    disabled={loading || testing || busy}
+                                    onSignedOut={onSaved}
+                                />
+                            }
                         />
                     </>
                 ) : (

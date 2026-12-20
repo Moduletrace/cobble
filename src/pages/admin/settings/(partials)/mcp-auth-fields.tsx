@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import Button from "@moduletrace/twui/layout/Button";
 import Input from "@moduletrace/twui/form/Input";
@@ -29,6 +30,12 @@ type Props = {
      * A line on how values are stored, under the authorization choice.
      */
     info?: string;
+    /**
+     * The body of the OAuth sign-in choice. Without it the choice isn't
+     * offered (a browser's holds the user's own logins, and has no sign-in
+     * of ours).
+     */
+    oauth?: ReactNode;
 };
 
 /**
@@ -37,7 +44,7 @@ type Props = {
  * of `Name: value` lines. What it adds up to is what `composeMcpHeaders`
  * stores.
  */
-export default function McpAuthFields({ id, auth, additional, onChange, envs, onNewEnv, info }: Props) {
+export default function McpAuthFields({ id, auth, additional, onChange, envs, onNewEnv, info, oauth }: Props) {
     const set_auth = (next: McpAuth) => onChange({ auth: next, additional });
 
     return (
@@ -47,7 +54,7 @@ export default function McpAuthFields({ id, auth, additional, onChange, envs, on
                 title="Authorization"
                 label="Authorization"
                 showLabel
-                options={McpAuthSchemes.map((scheme) => ({
+                options={McpAuthSchemes.filter((scheme) => oauth || scheme.value != "oauth").map((scheme) => ({
                     value: scheme.value,
                     title: scheme.title,
                     default: scheme.value == auth.scheme,
@@ -56,6 +63,7 @@ export default function McpAuthFields({ id, auth, additional, onChange, envs, on
                 info={info}
                 changeHandler={(value) => set_auth({ ...auth, scheme: String(value) as McpAuthScheme })}
             />
+            {auth.scheme == "oauth" ? oauth : null}
             {auth.scheme == "bearer" ? (
                 <EnvValueField
                     id={`${id}-token`}

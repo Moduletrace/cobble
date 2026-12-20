@@ -1654,6 +1654,10 @@ export type McpServerRecord = {
      * The header an `header` scheme's token goes in, empty for the others.
      */
     auth_header: string;
+    /**
+     * When an `oauth` server's sign-in last got tokens; null while signed out.
+     */
+    oauth_signed_in_at: number | null;
     command: string;
     setup_command: string;
     env: Record<string, string>;
@@ -1967,6 +1971,11 @@ export type ConnectorAppIcon = {
 
 export type McpServersOverviewPayload = ExtensionTargets & {
     servers: PublicMcpServer[];
+    /**
+     * Set by a save that left an OAuth server signed out: the server's
+     * page to finish the sign-in on, opened in a new tab.
+     */
+    oauth_authorization_url?: string;
 };
 
 /**

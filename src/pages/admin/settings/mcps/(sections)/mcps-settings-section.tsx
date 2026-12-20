@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
 import { Plus, Upload } from "lucide-react";
@@ -30,6 +30,45 @@ export default function McpsSettingsSection() {
     const [version, setVersion] = useState(0);
     const [importing, setImporting] = useState(false);
     const selection = useExtensionSelection();
+    /**
+     * Set in the tab a sign-in ended in, which doesn't reload itself.
+     */
+    const finished_here = useRef(false);
+
+    // The OAuth sign-in comes back here with how it went in the address.
+    useEffect(() => {
+        const query = new URLSearchParams(window.location.search);
+        const ok = query.get("mcp_oauth_ok");
+        const error = query.get("mcp_oauth_error");
+
+        if (!ok && !error) return;
+
+        setStatus(ok ? { success: true, msg: `Signed in to ${ok}.` } : { error: true, msg: error || "" });
+        window.history.replaceState(null, "", window.location.pathname);
+
+        // This is the sign-in's tab: tell the page that started it, and
+        // close this one if the browser lets it.
+        if (ok) {
+            finished_here.current = true;
+
+            const channel = new BroadcastChannel("mcp-oauth");
+
+            channel.postMessage("signed-in");
+            channel.close();
+            window.close();
+        }
+    }, []);
+
+    // The page that started a sign-in reloads when its tab finishes.
+    useEffect(() => {
+        const channel = new BroadcastChannel("mcp-oauth");
+
+        channel.onmessage = () => {
+            if (!finished_here.current) window.location.reload();
+        };
+
+        return () => channel.close();
+    }, []);
 
     if (!overview) return null;
 

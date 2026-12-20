@@ -4222,6 +4222,16 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     dataType: "TEXT",
                 },
                 {
+                    fieldName: "oauth",
+                    fieldDescription: `remote, auth_scheme oauth: the sign-in's client registration, tokens, PKCE verifier and state, as encrypted JSON. Never leaves the server`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "oauth_signed_in_at",
+                    fieldDescription: `Unix ms the OAuth sign-in last got tokens, null while signed out`,
+                    dataType: "INTEGER",
+                },
+                {
                     fieldName: "command",
                     fieldDescription: `stdio: the command that starts the server, run with the host's shell in DATA_DIR/mcp/<id>`,
                     dataType: "TEXT",

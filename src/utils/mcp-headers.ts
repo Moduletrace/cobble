@@ -52,7 +52,7 @@ export default function parseMcpHeaders({
     // Only these two are worth reading back as a choice of their own: a row
     // saved as `none` may still hold a bearer token added as a header, and
     // the guess below reads that the same way it always did.
-    const saved_scheme = scheme == "bearer" || scheme == "header" ? scheme : "";
+    const saved_scheme = scheme == "bearer" || scheme == "header" || scheme == "oauth" ? scheme : "";
     const authorization = find("authorization");
     const token = authorization ? /^bearer\s+(.+)$/i.exec(authorization[1].trim())?.[1]?.trim() : undefined;
 
@@ -62,7 +62,9 @@ export default function parseMcpHeaders({
             : { scheme: "none", name: "", secret: "" }
         : saved_scheme == "bearer"
           ? { scheme: "bearer", name: "", secret: token || authorization?.[1]?.trim() || "" }
-          : saved_scheme == "header"
+          : saved_scheme == "oauth"
+            ? { scheme: "oauth", name: "", secret: "" }
+            : saved_scheme == "header"
             ? { scheme: "header", name: (header_name || "").trim(), secret: (find(header_name || "")?.[1] || "").trim() }
             : { scheme: "none", name: "", secret: "" };
 

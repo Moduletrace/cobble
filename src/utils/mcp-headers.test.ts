@@ -119,3 +119,13 @@ describe("parseMcpHeaders with a saved scheme", () => {
         });
     });
 });
+
+describe("oauth scheme", () => {
+    test("reads back as its own choice and adds no header", () => {
+        const fields = parseMcpHeaders({ headers: { "X-Extra": "1" }, scheme: "oauth" });
+
+        expect(fields.auth.scheme).toBe("oauth");
+        expect(fields.additional).toEqual([{ name: "X-Extra", value: "1" }]);
+        expect(composeMcpHeaders(fields)).toEqual({ "X-Extra": "1" });
+    });
+});

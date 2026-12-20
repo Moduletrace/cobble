@@ -31,6 +31,7 @@ export default async function testMcpDraft({
                 headers: data.headers,
                 auth_scheme: data.auth_scheme,
                 auth_header: data.auth_header,
+                oauth_signed_in_at: null,
                 command: data.command,
                 setup_command: data.setup_command,
                 env: data.env,
