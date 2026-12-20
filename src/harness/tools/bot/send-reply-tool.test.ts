@@ -145,6 +145,21 @@ describe("sendReplyTool", () => {
         expect(queued).toHaveLength(0);
     });
 
+    test("done after this reply queued a run is refused: it would cancel the run (session 189)", async () => {
+        const reply = tool();
+
+        await reply.run({ args: { status: "working", work: { title: "Check", instructions: "Do it." } }, signal });
+        open_work = true;
+
+        await expect(reply.run({ args: { status: "done" }, signal })).rejects.toThrow(`Run #100 is already queued`);
+
+        const held = await reply.run({ args: { status: "working" }, signal });
+
+        expect(held).toContain("still open");
+        expect(await reply.run({ args: { status: "blocked" }, signal })).toContain("marked blocked");
+        expect(queued).toHaveLength(1);
+    });
+
     test("done sends the message and implies nothing runs", async () => {
         const result = await tool().run({ args: { status: "done" }, signal });
 

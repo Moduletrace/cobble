@@ -44,7 +44,13 @@ const UnderWayPatterns = [
      * one, so the app's record decides whether it's true.
      */
     new RegExp(
-        `\\b${IAm}\\s+(?:now\\s+|just\\s+)?(?:starting|beginning|kicking off|launching|queueing|queuing|firing off|spinning up)\\b[^.!?\\n]{0,120}\\b(?:run|task|job|work|scan|audit|recon|build|pass)\\b`,
+        /**
+         * "I'm queuing a quick browser check (health + page load) on
+         * [computer:3]": session 189, a reply that called `send_reply` with
+         * text alone. `check` was not a noun here, so the claim went out
+         * with no run behind it.
+         */
+        `\\b${IAm}\\s+(?:now\\s+|just\\s+)?(?:starting|beginning|kicking off|launching|queueing|queuing|firing off|spinning up)\\b[^.!?\\n]{0,120}\\b(?:run|task|job|work|scan|audit|recon|build|pass|checks?|tests?|reviews?|inspection|conversion|generation|export|import)\\b`,
         "i",
     ),
     new RegExp(`\\bI(?:'|’)ve\\s+(?:now\\s+|just\\s+)?(?:started|begun|kicked off|launched|queued|fired off|spun up)\\b`, "i"),

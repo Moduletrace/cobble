@@ -790,7 +790,7 @@ export default async function runBotReply({
                  * browser there, and a reply without one has neither tool.
                  */
                 computers.length
-                    ? ComputerFilesNote({ computer_id: computers[0]?.id || 0, dirs, can_import: true })
+                    ? ComputerFilesNote({ computer_id: computers[0]?.id || 0, dirs, can_import: true, has_computer_tools: false })
                     : "",
                 TasksNote,
                 thread_task ? TaskThreadNote({ task: thread_task }) : "",

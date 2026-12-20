@@ -182,6 +182,20 @@ export default function sendReplyTool({
                 return `A run of yours is still open here, so status "working" holds. Your message beside this call goes out with it: say what it's doing, in one sentence, and that its result will be posted here.`;
             }
 
+            /**
+             * A run this reply queued is the work the message is about. Closing
+             * with `done` would cancel it (the app withdraws work a `done`
+             * message says isn't running), after a first `working` call that
+             * had no text beside it was refused and the retry wrote the
+             * message with `done` (session 189: run #952 cancelled, the user
+             * waited for a check that never ran).
+             */
+            if (status === "done" && queued) {
+                throw new Error(
+                    `Run #${queued.job_id} is already queued from this reply, and status "done" would cancel it. Nothing was sent. If the message is about that run, call send_reply again with status "working" (no work needed) and the message beside it. If you meant to drop it, use status "blocked" and say why.`,
+                );
+            }
+
             if (status === "blocked") {
                 return `Your message beside this call goes out, marked blocked. Say plainly what stopped the work and what you need from the user to go on.`;
             }

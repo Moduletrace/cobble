@@ -163,4 +163,14 @@ describe("claimsWorkUnderWay", () => {
             expect(claimsWorkUnderWay({ text })).toBe(false);
         }
     });
+
+    test("catches a check claimed as queued (session 189)", () => {
+        expect(
+            claimsWorkUnderWay({
+                text: "On it — I'm queuing a quick browser check (health + page load) on [computer:3] Tben Debian Cobble, my current machine. If you meant [computer:1] Main computer instead, tell me and I'll run it there too.",
+            }),
+        ).toBe(true);
+        expect(claimsWorkUnderWay({ text: "I'm starting a quick health check on computer 3." })).toBe(true);
+        expect(claimsWorkUnderWay({ text: "A check queued on a busy computer waits behind the open run." })).toBe(false);
+    });
 });

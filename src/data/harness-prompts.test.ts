@@ -86,6 +86,19 @@ describe("harness prompts", () => {
         expect(note).not.toContain("sudo apt-get");
     });
 
+    test("a reply's computer files note sends the browser check to a queued run", () => {
+        const note = ComputerFilesNote({
+            computer_id: 8,
+            dirs: computerRunDirs({ bot_id: 3, user_id: 7, workspace_id: 2 }),
+            has_computer_tools: false,
+        });
+
+        expect(note).not.toContain("computer_browser_health");
+        expect(note).not.toContain("browser_tabs");
+        expect(note).toContain('send_reply status "working"');
+        expect(note).toContain("9222 and 8931");
+    });
+
     test("the coordinator's computer files note keeps sudo", () => {
         const note = ComputerFilesNote({
             computer_id: 8,

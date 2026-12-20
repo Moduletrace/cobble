@@ -234,6 +234,7 @@ export const ComputerFilesNote = ({
     computer_id,
     dirs,
     can_import = true,
+    has_computer_tools = true,
 }: {
     computer_id: number | string;
     /**
@@ -241,6 +242,13 @@ export const ComputerFilesNote = ({
      */
     dirs: ComputerRunDirs;
     can_import?: boolean;
+    /**
+     * False for a chat reply: it carries no `computer_*` or `browser_*` tool,
+     * so a browser check is work it queues, never a tool it loads (a bot told
+     * to load `computer_browser_health` found nothing and reported itself
+     * blocked four times, session 234).
+     */
+    has_computer_tools?: boolean;
 }) => `# Files on the computer
 
 You work only in your own folders on the computer, never elsewhere in it: every shell and file tool starts in ${dirs.cwd} (also ~ and $HOME), and a path outside your folders is refused.
@@ -249,7 +257,11 @@ You work only in your own folders on the computer, never elsewhere in it: every 
 - ${dirs.bot_dir}: only what is the same for every user you work for (other users' folders in it are not yours).${
     dirs.shared_dir ? `\n- ${dirs.shared_dir}: shared with every bot in this workspace.` : ""
 }
-- For a browser check, use computer_browser_health when offered and browser_tabs with action "list" to verify access. Load deferred tools with load_tools. If unavailable, report what remains unverified. Your own proposed method is not a user requirement. Respect limits the user actually gave.${dirs.run_as ? " On a managed computer your shell is deliberately blocked from Chrome and Playwright ports (9222 and 8931). Never probe them or infer an outage or recommend a restart from shell failures." : ""}
+- ${
+    has_computer_tools
+        ? `For a browser check, use computer_browser_health when offered and browser_tabs with action "list" to verify access. Load deferred tools with load_tools. If unavailable, report what remains unverified.`
+        : `You have no browser or computer tools in this chat, and load_tools cannot bring them. For a browser check, or anything else in the browser, queue it with send_reply status "working" and work (the check: its health and a page load); the run has the browser tools and posts the result here. Never report the browser as unavailable or unverified because you could not load them.`
+} Your own proposed method is not a user requirement. Respect limits the user actually gave.${dirs.run_as ? " On a managed computer your shell is deliberately blocked from Chrome and Playwright ports (9222 and 8931). Never probe them or infer an outage or recommend a restart from shell failures." : ""}
 - The browser downloads to its own folder: move what you download into your folder straight away.
 - A computer can be restarted or rebuilt at any time, and only ${dirs.run_as ? dirs.bot_dir : AppData.ComputerWorkspaceDir} and the browser's logins survive it${
     dirs.run_as ? ` (the rest of your account's home, ${computerWorkerAccount({ bot_id: dirs.run_as.bot_id }).home}, doesn't)` : ""
