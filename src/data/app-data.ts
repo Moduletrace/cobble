@@ -1007,6 +1007,19 @@ export const AppData = {
      */
     HarnessVisionImageMaxSide: 1024,
     /**
+     * The same for an image a text model looks at itself (`sees_images`),
+     * which goes out again on every turn: its longest side, and the bytes
+     * past which it goes as a JPEG. Sent at full size, two pictures made
+     * Alibaba's host time out on most turns ("Download multimodal file
+     * timed out", production, Dec 2026).
+     */
+    HarnessSeenImageMaxSide: 1536,
+    HarnessSeenImageMaxBytes: 1024 * 1024,
+    /**
+     * Files a failed run's notice (and its retry) names, the latest ones.
+     */
+    BotFailedJobFilesMax: 10,
+    /**
      * Upload cap for audio sent to transcription.
      */
     HarnessMaxAudioBytes: 25 * 1024 * 1024,

@@ -12,6 +12,7 @@ import grabDirNames from "@/src/utils/grab-dir-names";
 import looksLikeImage from "@/src/utils/looks-like-image";
 import resolveBotPath from "@/src/utils/resolve-bot-path";
 import assertStorageRoom from "./assert-storage-room";
+import recordJobFile from "../bots-queue/record-job-file";
 import grabStorageDir from "./grab-storage-dir";
 import mediaTypeForFile, { mimeTypeForFile } from "./media-type-for-file";
 
@@ -140,6 +141,8 @@ export default async function recordBotFile({
             ],
         });
 
+        if (source != "chat-upload") await recordJobFile({ file_id: existing.id });
+
         return {
             ...existing,
             media_id,
@@ -179,6 +182,8 @@ export default async function recordBotFile({
     if (!res.success || !id) {
         throw new Error(`Couldn't record the file: ${res.msg || res.error}`);
     }
+
+    if (source != "chat-upload") await recordJobFile({ file_id: id });
 
     return {
         id,

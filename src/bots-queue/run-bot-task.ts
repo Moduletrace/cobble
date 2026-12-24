@@ -1,3 +1,4 @@
+import grabJobFiles from "@/src/functions/backend/db/bots-queue/grab-job-files";
 import grabCrewRequests from "@/src/functions/backend/db/asks/grab-crew-requests";
 import grabBotRunPowers from "@/src/functions/backend/db/bot-types/grab-bot-run-powers";
 import { grabSkillBodyShownChars } from "@/src/functions/backend/db/app-settings/grab-skill-limits";
@@ -6,6 +7,7 @@ import workspaceAdminsNote from "./workspace-admins-note";
 import type { BUN_SQLITE_COBBLE_BOTS } from "@/db/types/db";
 import {
     ActionCheckNote,
+    EarlierFilesNote,
     RequestScopeNote,
     QuestionsNote,
     SecretsNote,
@@ -264,6 +266,11 @@ export default async function runBotTask({
                       workspace_id,
                       signal,
                   }).catch(() => "");
+        /**
+         * What an earlier attempt at this job saved before it failed, read
+         * before this one saves anything.
+         */
+        const earlier_files = await grabJobFiles({ job }).catch(() => []);
         const take_overs: string[] = [];
         /**
          * The next steps the bot suggested: added to the message without
@@ -775,6 +782,7 @@ export default async function runBotTask({
              */
             computer ? ComputerFilesNote({ computer_id: job.computer_id || 0, dirs }) : "",
             named_files_note,
+            earlier_files.length ? EarlierFilesNote({ files: earlier_files }) : "",
             TasksNote,
             thread_task ? TaskThreadNote({ task: thread_task }) : "",
             open_tasks.length ? OpenTasksNote({ tasks: open_tasks, bot_id: bot.id, workspace_id }) : "",

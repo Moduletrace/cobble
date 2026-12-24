@@ -184,14 +184,14 @@ describe("withCandidates", () => {
         expect(tried).toEqual(["a", "c"]);
     });
 
-    test("reports the last failure, retryable if any failure was", async () => {
+    test("names every failure, retryable if any failure was", async () => {
         const promise = withCandidates({
             harness: "text",
             candidates: [candidate("a"), candidate("b")],
             cooldowns: createCooldowns(),
             run: async (c) => {
                 if (c.model.slug == "a") throw rateLimited("1:a", 5000);
-                throw new HarnessError({ message: "bad request", status: 400 });
+                throw new HarnessError({ message: "request refused", status: 400 });
             },
             now: () => 1000,
         });
@@ -200,7 +200,7 @@ describe("withCandidates", () => {
 
         expect(error).toBeInstanceOf(HarnessError);
         expect(error.message).toBe(
-            "2 text models failed. Last error: bad request",
+            "2 text models failed. a: 1:a rate limited | b: request refused",
         );
         expect(error.retryable).toBe(true);
         expect(error.retry_at).toBe(5000);

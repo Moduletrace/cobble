@@ -18,6 +18,7 @@ import {
     chatReplyNote,
     RerunReplyNote,
     RetryFailureNote,
+    EarlierFilesNote,
     ClosingRetryNote,
     ComputerFilesNote,
     coordinatorReplyNote,
@@ -99,6 +100,7 @@ import planFinishedClaimNote from "./plan-finished-claim-note";
 import cancelBotJob from "@/src/functions/backend/db/bots-queue/cancel-bot-job";
 import grabAnsweredMessageId from "@/src/functions/backend/db/bots-queue/grab-answered-message-id";
 import readClosingFailure from "@/src/utils/read-closing-failure";
+import grabJobFiles from "@/src/functions/backend/db/bots-queue/grab-job-files";
 import grabRetryFailure from "@/src/functions/backend/db/bots-queue/grab-retry-failure";
 import markReplyAnswered from "@/src/functions/backend/db/bots-queue/mark-reply-answered";
 import sendMessageTool from "@/src/harness/tools/bot/send-message-tool";
@@ -204,6 +206,10 @@ export default async function runBotReply({
      * this attempt sends its answer instead of repeating the same turn.
      */
     const closing_failure = readClosingFailure({ value: job_params.closing_failure });
+    /**
+     * Read before this attempt saves anything, so they are all earlier ones'.
+     */
+    const earlier_files = await grabJobFiles({ job }).catch(() => []);
 
     if (!on_plan_step && !is_retry && !hasUnansweredMessage({ history, answered_id })) {
         return { result: "", silent: true };
@@ -784,6 +790,7 @@ export default async function runBotReply({
                 is_retry ? RerunReplyNote : "",
                 retry_failure ? RetryFailureNote({ reason: retry_failure.reason }) : "",
                 closing_failure ? ClosingRetryNote(closing_failure) : "",
+                earlier_files.length ? EarlierFilesNote({ files: earlier_files }) : "",
                 botFilesNote({ bot_id: bot.id }),
                 /**
                  * Only with a computer: the note is about the run's folders and

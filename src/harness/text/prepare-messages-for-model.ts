@@ -6,6 +6,8 @@ import audioReadingKey from "../media/audio-reading-key";
 import imageReadingKey from "../media/image-reading-key";
 import MediaReadings from "../media/media-readings";
 import readImage from "../media/read-image";
+import shrinkImageForReading from "../media/shrink-image-for-reading";
+import { AppData } from "@/src/data/app-data";
 import readVideo from "../media/read-video";
 import videoReadingKey from "../media/video-reading-key";
 import type {
@@ -175,6 +177,26 @@ export default async function prepareMessagesForModel({
                     },
                 }),
             };
+        }
+
+        /**
+         * The model looks at it itself: sent at a size it still reads, since
+         * the transcript carries it again on every turn. Kept for the run, so
+         * it is resized once.
+         */
+        if (part.type == "image") {
+            const key = `sent:${imageReadingKey({ url: part.url })}`;
+            const url =
+                cache.get(key) ??
+                (await shrinkImageForReading({
+                    url: part.url,
+                    max_side: AppData.HarnessSeenImageMaxSide,
+                    max_bytes: AppData.HarnessSeenImageMaxBytes,
+                }));
+
+            cache.set(key, url);
+
+            return url == part.url ? part : { ...part, url };
         }
 
         if (part.type == "video" && !watches) {

@@ -17,6 +17,8 @@ import jobTrackerTaskId from "./job-tracker-task-id";
 import pauseFailedPlanStep from "../bot-plans/pause-failed-plan-step";
 import pushBotPlan from "@/src/bots-queue/push-bot-plan";
 import attachJobCallsToMessage from "../usage/attach-job-calls-to-message";
+import grabJobFiles from "./grab-job-files";
+import failedJobFilesText from "./failed-job-files-text";
 import attachJobTracesToMessage from "./attach-job-traces-to-message";
 
 type Params = {
@@ -64,20 +66,31 @@ export default async function notifyBotJobFailed({
      */
     const task_ids = [jobTrackerTaskId({ job })];
 
+    /**
+     * What the run saved before it failed goes with the notice: three
+     * finished pictures once sat in the bot's files while the user only
+     * read "I couldn't reply" (production, Dec 2026).
+     */
+    const files_text = failedJobFilesText({ files: await grabJobFiles({ job }).catch(() => []) });
+
     const message = await insertBotMessage({
         bot_id: job.bot_id,
         session_id: await jobSessionId({ job }),
         workspace_id: job.workspace_id || null,
-        text:
+        text: [
             failure_message ||
-            [
-                job.kind == "reply"
-                    ? `I couldn't reply.`
-                    : `I couldn't finish "${job.title || "the job"}".`,
-                job.last_error,
-            ]
-                .filter(Boolean)
-                .join(" "),
+                [
+                    job.kind == "reply"
+                        ? `I couldn't reply.`
+                        : `I couldn't finish "${job.title || "the job"}".`,
+                    job.last_error,
+                ]
+                    .filter(Boolean)
+                    .join(" "),
+            files_text,
+        ]
+            .filter(Boolean)
+            .join("\n\n"),
         needs_you: true,
         task_ids,
         failed_job_id: job.id,

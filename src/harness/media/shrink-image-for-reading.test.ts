@@ -64,4 +64,39 @@ describe("shrinkImageForReading", () => {
 
         expect(await shrinkImageForReading({ url })).toBe(url);
     });
+
+    test("a webp stays a webp", async () => {
+        const data = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#334455" } })
+            .webp()
+            .toBuffer();
+        const read = await shrinkImageForReading({ url: `data:image/webp;base64,${data.toString("base64")}` });
+
+        expect(await measure({ url: read })).toMatchObject({ format: "webp", width: max });
+    });
+
+    test("a photo turned by its EXIF is sent upright", async () => {
+        const data = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#334455" } })
+            .jpeg()
+            .withMetadata({ orientation: 6 })
+            .toBuffer();
+        const read = await shrinkImageForReading({ url: `data:image/jpeg;base64,${data.toString("base64")}` });
+
+        expect(await measure({ url: read })).toMatchObject({ width: max / 2, height: max });
+    });
+
+    test("a heavy png within the side cap goes as a jpeg", async () => {
+        const noise = await sharp({
+            create: { width: 600, height: 600, channels: 3, background: "#000", noise: { type: "gaussian", mean: 128, sigma: 60 } },
+        })
+            .png()
+            .toBuffer();
+        const url = `data:image/png;base64,${noise.toString("base64")}`;
+
+        expect(await shrinkImageForReading({ url })).toBe(url);
+
+        const read = await shrinkImageForReading({ url, max_bytes: 300_000 });
+
+        expect(await measure({ url: read })).toMatchObject({ format: "jpeg", width: 600 });
+        expect(read.length).toBeLessThan(url.length);
+    });
 });

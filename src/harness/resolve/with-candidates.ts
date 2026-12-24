@@ -2,6 +2,7 @@ import { AppData } from "@/src/data/app-data";
 import { ForeverRestUntil } from "@/src/utils/run-limit";
 import { Harnesses, type HarnessKind } from "@/src/dict/harness-dict";
 import HarnessError from "../harness-error";
+import describeHarnessFailure from "../describe-harness-failure";
 import type { HarnessCandidate } from "../types";
 import type { HarnessCooldowns } from "./create-cooldowns";
 import grabModelRestMs from "./grab-model-rest-ms";
@@ -275,14 +276,17 @@ export default async function withCandidates<T>({
     throw new HarnessError({
         message:
             errors.length > 1
-                ? `${errors.length} ${title.toLowerCase()} models failed. Last error: ${last.message}`
+                ? `${errors.length} ${title.toLowerCase()} models failed. ${errors.map((error) => describeHarnessFailure({ error })).join(" | ")}`
                 : last.message,
         code: last.code,
         status: last.status,
         retryable: errors.some((error) => error.retryable),
         retry_at: retry_ats.length ? Math.min(...retry_ats) : undefined,
         candidate_key: last.candidate_key,
-        model_name: last.model_name,
+        /**
+         * Named in the message already when several failed.
+         */
+        model_name: errors.length > 1 ? undefined : last.model_name,
         method: last.method,
         url: last.url,
         timed_out: last.timed_out,

@@ -187,6 +187,21 @@ It ended without sending an answer${reason ? `: ${reason.slice(0, 400)}` : "."}
 - If it set off on a premise that wasn't true (a file that wasn't saved, a script that never existed), correct the premise first: that is the reason this attempt exists.`;
 
 /**
+ * Added when an earlier attempt at this same job, or the failed one it
+ * retries, saved files (`params.made_file_ids`): each attempt starts from
+ * nothing, and one request once made the same picture three times.
+ */
+export const EarlierFilesNote = ({ files }: { files: { id: number; path: string }[] }) => `# Files already made for this
+
+An earlier attempt at this work failed after saving:
+
+${files.map((file) => `- [file:${file.id}] ${file.path}`).join("\n")}
+
+- Use them instead of making them again. Make a new one only if the one here is wrong or isn't what was asked for.
+- They aren't attached to your answer: write the [file:ID] of the ones you deliver, so the user sees them.
+- If you can't check one because a tool or model is down, deliver it and say it is unchecked.`;
+
+/**
  * Added to the queue's own retry of a reply whose last attempt wrote an
  * answer the app could not send (`BotJobClosingError`): `reason` is what the
  * user would have read, `note` what the app told that attempt. Cut short:

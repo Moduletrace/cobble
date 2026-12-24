@@ -16,6 +16,7 @@ import isReadOnlyUser from "@/src/utils/rbac/is-read-only-user";
 import rerunReplyProblem from "@/src/utils/rerun-reply-problem";
 import retryReplyProblem from "@/src/utils/retry-reply-problem";
 import safeErrorMessage from "@/src/utils/safe-error-message";
+import readMadeFileIds from "@/src/utils/read-made-file-ids";
 import parseJobJson from "@/src/bots-queue/parse-job-json";
 import pushBotPlan from "@/src/bots-queue/push-bot-plan";
 import grabBotPlan from "@/src/functions/backend/db/bot-plans/grab-bot-plan";
@@ -165,6 +166,12 @@ export const handler: BunextAPIRouteHandler<APIResponseObject> = async ({ req, b
             plan: plan ? { session_id: plan.session_id, status: plan.status } : null,
         });
 
+        /**
+         * What the failed run saved, so the retry delivers it instead of
+         * making it again.
+         */
+        const made_file_ids = readMadeFileIds({ params: parseJobJson({ text: job?.params }) });
+
         let step_job: number | null = null;
 
         if (retry_step && plan) {
@@ -182,6 +189,7 @@ export const handler: BunextAPIRouteHandler<APIResponseObject> = async ({ req, b
             message_id: Number(latest_user?.id),
             params: {
                 retry_of: Number(message.id),
+                ...(made_file_ids.length ? { made_file_ids } : {}),
                 ...(latest_user?.plan_mode ? { plan_mode: true } : {}),
             },
         });

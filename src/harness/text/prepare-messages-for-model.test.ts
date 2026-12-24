@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import sharp from "sharp";
+import { AppData } from "@/src/data/app-data";
 import { MediaReadNote } from "@/src/data/harness-prompts";
 import createReadingCache from "../media/create-reading-cache";
 import MediaReadings from "../media/media-readings";
@@ -37,6 +39,30 @@ describe("prepareMessagesForModel", () => {
         });
 
         expect(fitted).toEqual(messages);
+    });
+
+    test("sends a seeing model a large image at the cap, resized once a run", async () => {
+        const data = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: "#334455" } })
+            .png()
+            .toBuffer();
+        const cache = new Map<string, string>();
+        const run = () =>
+            prepareMessagesForModel({
+                messages: [
+                    { role: "user", content: [{ type: "image", url: `data:image/png;base64,${data.toString("base64")}` }] },
+                ],
+                model: { input_modalities: ["text", "image"] },
+                sees_images: true,
+                cache,
+                signal,
+            });
+        const [first, second] = [await run(), await run()];
+        const part = (first[0] as { content: { url: string }[] }).content[0]!;
+        const sent = await sharp(Buffer.from(part.url.split(",")[1]!, "base64")).metadata();
+
+        expect(sent.width).toBe(AppData.HarnessSeenImageMaxSide);
+        expect(second).toEqual(first);
+        expect(cache.size).toBe(1);
     });
 
     test("reads media the model can't take, once, and notes it", async () => {
