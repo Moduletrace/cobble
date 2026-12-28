@@ -1,3 +1,4 @@
+import type { BotProcessStatus } from "@/src/dict/bot-process-dict";
 import type { MemoryEdit } from "@/src/bots-queue/memory-review/memory-review-schema";
 import type {
     BUN_SQLITE_COBBLE_ALL_TYPEDEFS,
@@ -1204,6 +1205,41 @@ export type BotPlanStep = {
      * What a finished step produced, in the bot's words.
      */
     note: string;
+};
+
+/**
+ * A bot's background process (`bot_processes`) as its user sees it; its
+ * output is read on its own.
+ */
+export type BotProcessView = {
+    id: number;
+    title: string;
+    command: string;
+    status: BotProcessStatus;
+    exit_code: number | null;
+    started_at: number;
+    finished_at: number | null;
+    computer_name: string;
+    /**
+     * The workspace it was started in; null for the bot's own chat.
+     */
+    workspace_name: string | null;
+};
+
+/**
+ * What a background process printed so far, or by its end.
+ */
+export type BotProcessOutput = {
+    process_id: number;
+    output: string;
+};
+
+/**
+ * Pushed when a background process starts or ends.
+ */
+export type BotProcessChangedData = {
+    process_id: number;
+    bot_id: number;
 };
 
 /**
@@ -3789,6 +3825,11 @@ export const WebSocketEvents = [
      * user (`data`: `BotPlanChangedData`)
      */
     "server:bot-plan",
+    /**
+     * One of the user's background processes started or ended (`data`:
+     * `BotProcessChangedData`)
+     */
+    "server:bot-process",
     /**
      * A call to one of the user's hooks came in or changed (`data`:
      * `{ hook_id }`)

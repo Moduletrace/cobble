@@ -4,6 +4,7 @@ import UserMessageGroup from "./user-message-group";
 import BotMessageGroup from "./bot-message-group";
 import SessionDivider from "./session-divider";
 import CrewMessageGroup from "./crew-message-group";
+import ProcessMessageGroup from "./process-message-group";
 
 type Props = {
     bot: BotWithLastMessage;
@@ -22,6 +23,8 @@ export default function MessageGroupBlock({ bot, group, last_bot_id }: Props) {
     const block =
         group.author === "crew" ? (
             <CrewMessageGroup group={group} />
+        ) : group.author === "process" ? (
+            <ProcessMessageGroup group={group} />
         ) : group.author === "user" ? (
             <UserMessageGroup bot={bot} group={group} />
         ) : (

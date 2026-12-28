@@ -4,6 +4,7 @@ import pruneBotsQueue from "./prune-bots-queue";
 import cronClearJobSteps from "./clear-job-steps";
 import pruneBotHookEvents from "./prune-bot-hook-events";
 import pruneBotTraces from "./prune-bot-traces";
+import cronPruneBotProcesses from "./prune-bot-processes";
 import cronPruneAsks from "./prune-asks";
 import cronPruneComputerCaches from "./prune-computer-caches";
 import cronPruneComputerHomes from "./prune-computer-homes";
@@ -103,6 +104,12 @@ export default function cron() {
         title: "prune-asks",
         schedule: "@daily",
         task: cronPruneAsks,
+    });
+
+    registerCronJob({
+        title: "prune-bot-processes",
+        schedule: "@daily",
+        task: cronPruneBotProcesses,
     });
 
     registerCronJob({

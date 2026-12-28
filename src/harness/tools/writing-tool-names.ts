@@ -45,6 +45,7 @@ export const WritingToolNames: readonly string[] = [
     "answer_install_request",
     "request_coordinator",
     "answer_coordinator_request",
+    "start_process",
     "start_task",
     "delegate_task",
     "ask_bot",

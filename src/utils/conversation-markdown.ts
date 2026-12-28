@@ -50,7 +50,10 @@ export default function conversationMarkdown({
     const authorName = (author?: string) => (author == "bot" ? bot_name : user_name);
 
     const messageBlock = (message: BotMessageWithAttachments) => {
-        const author = isCrewMessage({ message }) ? "The coordinator" : authorName(message.author);
+        const author = message.from_process_id
+            ? "Background process"
+            : isCrewMessage({ message })
+              ? "The coordinator" : authorName(message.author);
         const lines = [`## ${author} · ${format_time(Number(message.created_at))}`, ""];
 
         if (message.reply_to) {

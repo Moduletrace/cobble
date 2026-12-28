@@ -3,6 +3,7 @@ import type { HarnessTool } from "../../types";
 import grabBotHookTools from "./hooks/grab-bot-hook-tools";
 import grabBotInfraTools from "./services/grab-bot-infra-tools";
 import grabBotTaskTools from "./tasks/grab-bot-task-tools";
+import grabBotProcessTools from "./processes/grab-bot-process-tools";
 import createScheduleTool from "./create-schedule-tool";
 import deleteScheduleTool from "./delete-schedule-tool";
 import listSchedulesTool from "./list-schedules-tool";
@@ -128,6 +129,7 @@ export default async function grabBotTools({
         listSchedulesTool({ user_id, bot_id, is_coordinator, workspace_id }),
         ...grabBotHookTools({ user_id, bot_id, session_id, workspace_id, computers, hooked, is_coordinator, onPropose }),
         ...grabBotInfraTools({ user_id, bot_id, session_id, workspace_id, computers, hooked, is_coordinator, onPropose }),
+        ...(hooked ? [] : grabBotProcessTools({ user_id, bot_id })),
         ...(session_id ? [reactToMessageTool({ bot_id, user_id, session_id })] : []),
         /**
          * A worker asks another bot only through the coordinator's gate,

@@ -2,6 +2,7 @@ import BunSQLite from "@moduletrace/bun-sqlite";
 import type { BUN_SQLITE_COBBLE_CONTAINERS } from "@/db/types/db";
 import removeDockerContainer from "@/src/functions/backend/docker/remove-docker-container";
 import AppError from "@/src/utils/app-error";
+import removeBotProcesses from "../bot-processes/remove-bot-processes";
 import grabUserComputer from "./grab-user-computer";
 
 type Params = {
@@ -41,6 +42,8 @@ export default async function deleteComputer({ user_id, computer_id }: Params) {
     }
 
     await BunSQLite.sql({ sql: `DELETE FROM computers WHERE id = ?`, values: [computer.id] });
+
+    await removeBotProcesses({ computer_id: Number(computer.id) });
 
     if (container?.id) {
         await BunSQLite.sql({ sql: `DELETE FROM containers WHERE id = ?`, values: [container.id] });

@@ -38,6 +38,8 @@ export const PlanModeToolNames = [
     "read_hook_call",
     "list_services",
     "read_service_log",
+    "list_processes",
+    "read_process_output",
     "list_containers",
     "read_container_log",
     "wait_for_container",

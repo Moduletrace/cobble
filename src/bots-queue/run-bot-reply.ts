@@ -68,6 +68,8 @@ import grabSessionAskId from "@/src/functions/backend/db/bot-sessions/grab-sessi
 import grabOpenAskBySession from "@/src/functions/backend/db/asks/grab-open-ask-by-session";
 import grabEndedAskBySession from "@/src/functions/backend/db/asks/grab-ended-ask-by-session";
 import deleteBotQuestion from "@/src/functions/backend/db/bot-questions/delete-bot-question";
+import grabRunningBotProcesses from "@/src/functions/backend/db/bot-processes/grab-running-bot-processes";
+import backgroundProcessesNote, { ProcessReportNote } from "./background-processes-note";
 import parseJobJson from "./parse-job-json";
 import openBotSkills from "@/src/harness/tools/skills/open-bot-skills";
 import openBotKnowledgebases from "@/src/harness/tools/knowledgebases/open-bot-knowledgebases";
@@ -599,6 +601,13 @@ export default async function runBotReply({
           : await workspaceAdminsNote({ bot_id: bot.id, workspace_id });
 
     /**
+     * What the bot left running for this user, and the one whose report this
+     * reply answers.
+     */
+    const processes = await grabRunningBotProcesses({ bot_id: bot.id, user_id });
+    const process_id = Number(job_params.process_id) || 0;
+
+    /**
      * The bot's runs open here hear what the user writes: a correction to
      * one reaches it, so the reply doesn't start another.
      */
@@ -839,6 +848,8 @@ export default async function runBotReply({
                 crew_note,
                 coordinator_requests.length ? CoordinatorRequestNote({ requests: coordinator_requests.map((request) => ({ id: Number(request.id), title: request.title || "" })) }) : "",
                 openRunsNote({ runs: open_runs }),
+                backgroundProcessesNote({ processes, session_id }),
+                process_id ? ProcessReportNote({ process_id }) : "",
                 powers.is_coordinator || !attended ? "" : AskRulesNote,
                 asked ? passedOnRequestNote : "",
                 skills.note,

@@ -1,4 +1,5 @@
 import BunSQLite from "@moduletrace/bun-sqlite";
+import runningProcessSql from "../bot-processes/running-process-sql";
 import openWorkSql from "./open-work-sql";
 
 type Params = {
@@ -13,7 +14,8 @@ type Params = {
 
 /**
  * A run of the bot's in this session, a job it handed over from here, or
- * a request it asked from here (of the crew or of the coordinator), still open: its result is still to come. A
+ * a request it asked from here (of the crew or of the coordinator), or a
+ * background process it started from here, still open: its result is still to come. A
  * plan step is an ordinary reply job carrying `params.plan_id`, so it
  * counts too - an honest "step 2 is running" line is not a false claim
  * while that step works (L5). Shared by the reply review gate and the crew
@@ -41,5 +43,12 @@ export default async function hasOpenWork({ bot_id, session_id, exclude_job_id }
         values: [Number(bot_id), Number(session_id), Date.now()],
     });
 
-    return Boolean(requests.payload?.[0]);
+    if (requests.payload?.[0]) return true;
+
+    /**
+     * A background process it started from here: how it ends comes back too.
+     */
+    const processes = await BunSQLite.sql<{ id: number }>(runningProcessSql({ bot_id, session_id }));
+
+    return Boolean(processes.payload?.[0]);
 }

@@ -24,6 +24,7 @@ type Params = {
         | "from_ask_id"
         | "from_install_request_id"
         | "from_coordinator_request_id"
+        | "from_process_id"
         | "failed_job_id"
     >[];
     /**
@@ -106,7 +107,7 @@ function messageParts({
     if (role == "user" && isCrewMessage({ message })) {
         const relayed = message.text?.trim() || "";
 
-        return relayed ? [{ type: "text", text: crewMessageBlock({ from: "the coordinator", text: relayed }) }] : [];
+        return relayed ? [{ type: "text", text: crewMessageBlock({ from: message.from_process_id ? "a background process you started" : "the coordinator", text: relayed }) }] : [];
     }
 
     const own = message.text?.trim() || "";

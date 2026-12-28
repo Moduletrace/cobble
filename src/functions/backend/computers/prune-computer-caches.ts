@@ -2,6 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import { AppData } from "@/src/data/app-data";
 import grabDirNames from "@/src/utils/grab-dir-names";
+import isComputerRunningProcess from "../db/bot-processes/is-computer-running-process";
 import countComputerTaskJobs from "../db/bots-queue/count-computer-task-jobs";
 import pruneComputerCacheFolders, { type PrunedCacheFolder } from "./prune-computer-cache-folders";
 
@@ -28,7 +29,7 @@ export default async function pruneComputerCaches(): Promise<PrunedCacheFolder[]
 
         const busy = await countComputerTaskJobs({ computer_id: Number(entry.name) });
 
-        if (busy > 0) continue;
+        if (busy > 0 || (await isComputerRunningProcess({ computer_id: entry.name }))) continue;
 
         pruned.push(
             ...(await pruneComputerCacheFolders({

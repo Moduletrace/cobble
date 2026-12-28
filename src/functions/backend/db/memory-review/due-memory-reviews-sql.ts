@@ -18,7 +18,7 @@ export default function dueMemoryReviewsSql({ now, limit }: { now: number; limit
             WHERE s.user_id IS NOT NULL AND s.hook_id IS NULL AND s.routine_id IS NULL AND s.ask_id IS NULL
             AND EXISTS (SELECT 1 FROM bot_messages m WHERE ${unread} AND m.author = 'user'
                 AND COALESCE(m.plan_mode, 0) = 0 AND m.from_ask_id IS NULL
-                AND m.from_install_request_id IS NULL AND m.from_coordinator_request_id IS NULL)
+                AND m.from_install_request_id IS NULL AND m.from_coordinator_request_id IS NULL AND m.from_process_id IS NULL)
             AND EXISTS (SELECT 1 FROM bot_messages m WHERE ${unread} AND m.author = 'bot')
             AND NOT EXISTS (SELECT 1 FROM bot_messages m WHERE m.session_id = s.id AND m.created_at > ?)
             AND NOT EXISTS (SELECT 1 FROM bots_queue q JOIN bot_sessions qs ON qs.id = q.session_id

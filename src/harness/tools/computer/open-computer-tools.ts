@@ -30,6 +30,7 @@ import exportFileTool from "./export-file-tool";
 import withBrowserOutputs from "./with-browser-outputs";
 import withComputerDirs from "./with-computer-dirs";
 import withWorkerBrowserFiles from "./with-worker-browser-files";
+import startProcessTool, { type ProcessOwner } from "./start-process-tool";
 import openSshBrowserTools from "./open-ssh-browser-tools";
 
 type Params = {
@@ -75,6 +76,12 @@ type Params = {
      * Defaults to true.
      */
     browser?: boolean;
+    /**
+     * What a background process started here is part of. Without it the run
+     * can't start one (a hook call, which no one watches and whose payload
+     * is someone else's words).
+     */
+    process_owner?: ProcessOwner;
     signal?: AbortSignal;
 };
 
@@ -121,6 +128,7 @@ export default async function openComputerTools({
     scopes,
     onSecretRef,
     browser = true,
+    process_owner,
     signal,
 }: Params): Promise<OpenComputer> {
     const target = await grabComputerTarget({ computer_id });
@@ -193,6 +201,7 @@ export default async function openComputerTools({
             computer: target,
             tools: [
                 bashTool,
+                ...(process_owner ? [startProcessTool({ context, owner: process_owner })] : []),
                 computerReadFileTool(context),
                 computerWriteFileTool(context),
                 computerEditFileTool(context),
@@ -292,6 +301,7 @@ export default async function openComputerTools({
             computer: target,
             tools: [
                 computerBashTool(context),
+                ...(process_owner ? [startProcessTool({ context, owner: process_owner })] : []),
                 computerReadFileTool(context),
                 computerWriteFileTool(context),
                 computerEditFileTool(context),

@@ -46,7 +46,7 @@ async function dryRun() {
             (
                 await BunSQLite.sql<MemoryReviewMessage>({
                     sql: `SELECT id, created_at, author, text, plan_mode, from_ask_id, from_install_request_id,
-                            from_coordinator_request_id, carried_from_session_id
+                            from_coordinator_request_id, from_process_id, carried_from_session_id
                         FROM bot_messages WHERE session_id = ? ORDER BY id ASC`,
                     values: [session.id],
                 })

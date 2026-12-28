@@ -66,6 +66,12 @@ describe("openWorkSql", () => {
         expect(found(1, 5)).toEqual([]);
     });
 
+    test("the reply answering a background process's report is open work", () => {
+        insert({ id: 8, status: "pending", kind: "reply", bot_id: 1, session_id: 5, params: `{"process_id":4}` });
+
+        expect(found(1, 5)).toEqual([8]);
+    });
+
     test("a routine reply (schedule_id, no plan_id) is not open work", () => {
         insert({ id: 7, status: "pending", kind: "reply", bot_id: 1, session_id: 5, params: `{"schedule_id":3}` });
 

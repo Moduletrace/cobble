@@ -1,6 +1,7 @@
 import BunSQLite from "@moduletrace/bun-sqlite";
 import type { BUN_SQLITE_COBBLE_BOTS_QUEUE } from "@/db/types/db";
 import grabComputerMcpUrl from "../db/computers/grab-computer-mcp-url";
+import endUnmarkedProcessesShell from "@/src/utils/bot-process/end-unmarked-processes-shell";
 import runComputerCommand from "./run-computer-command";
 
 type Params = {
@@ -14,7 +15,8 @@ type Params = {
 /**
  * After a worker is stopped, ends what it left running on the computers
  * those jobs worked on (`nohup ... &`): every process of its own account
- * there (`kill -KILL -1` as that account reaches nothing else). Skipped on
+ * there, but the background processes the app keeps track of (`start_process`),
+ * which have a Stop of their own. Skipped on
  * a computer where another run of the bot is still working (another
  * user's). Best effort: a computer that can't be reached keeps them until
  * it's restarted.
@@ -36,7 +38,7 @@ export default async function endWorkerProcesses({ bot_id, jobs }: Params) {
 
         await runComputerCommand({
             computer,
-            command: "kill -KILL -1 2>/dev/null; true",
+            command: endUnmarkedProcessesShell,
             timeout_ms: 15_000,
             run_as: { bot_id: Number(bot_id), workspace_id: null },
         }).catch(() => undefined);

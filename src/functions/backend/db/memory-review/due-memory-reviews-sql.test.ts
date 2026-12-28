@@ -12,7 +12,7 @@ beforeEach(() => {
     db.run(`CREATE TABLE bot_sessions (id INTEGER PRIMARY KEY, user_id INTEGER, bot_id INTEGER, workspace_id INTEGER,
         hook_id INTEGER, routine_id INTEGER, ask_id INTEGER, memory_reviewed_message_id INTEGER)`);
     db.run(`CREATE TABLE bot_messages (id INTEGER PRIMARY KEY, session_id INTEGER, author TEXT, created_at INTEGER, plan_mode INTEGER,
-        from_ask_id INTEGER, from_install_request_id INTEGER, from_coordinator_request_id INTEGER)`);
+        from_ask_id INTEGER, from_install_request_id INTEGER, from_coordinator_request_id INTEGER, from_process_id INTEGER)`);
     db.run(`CREATE TABLE bots_queue (id INTEGER PRIMARY KEY, session_id INTEGER, bot_id INTEGER, status TEXT)`);
     db.run(`INSERT INTO bot_sessions (id, user_id, bot_id) VALUES (1, 7, 3)`);
     db.run(`INSERT INTO bot_messages (id, session_id, author, created_at) VALUES (10, 1, 'user', ?), (11, 1, 'bot', ?)`, [quiet - 1, quiet]);

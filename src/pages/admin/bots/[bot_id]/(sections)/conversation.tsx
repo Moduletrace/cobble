@@ -61,6 +61,8 @@ import mergeLoadedHistory from "../(utils)/merge-loaded-history";
 import LoadingLine from "@/src/components/general/loading-line";
 import SessionMovedBar from "../(partials)/session-moved-bar";
 import AskSessionBar from "../(partials)/ask-session-bar";
+import useBotProcesses from "../(hooks)/use-bot-processes";
+import SessionProcessesBar from "../(partials)/session-processes-bar";
 import SessionPlanBar from "../(partials)/session-plan-bar";
 import SessionRoutineBar from "../(partials)/session-routine-bar";
 import SessionHookBar from "../(partials)/session-hook-bar";
@@ -265,6 +267,8 @@ export default function Conversation() {
         bot_id: Number(bot?.id) || 0,
         session_id,
     });
+
+    const background = useBotProcesses({ bot_id: Number(bot?.id) || 0 });
 
     const delegations = useSessionDelegations({
         bot_id: Number(bot?.id) || 0,
@@ -658,6 +662,7 @@ export default function Conversation() {
                                     <SessionTaskBar key={session_task_id} task_id={session_task_id} />
                                 ) : null}
                                 <SessionPlanBar plan={session_plan} />
+                                <SessionProcessesBar processes={background.processes} onChanged={background.reload} />
                                 {moved_to_session_id ? null : (
                                     <AskSessionBar
                                         bot_id={Number(bot.id)}

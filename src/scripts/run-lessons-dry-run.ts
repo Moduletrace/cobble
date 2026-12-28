@@ -149,7 +149,7 @@ async function dryRun() {
             (
                 await query<{ text: string }>(
                     `SELECT text FROM bot_messages WHERE session_id = ? AND author = 'user' AND created_at > ? AND from_ask_id IS NULL
-                        AND from_install_request_id IS NULL AND from_coordinator_request_id IS NULL ORDER BY id LIMIT 1`,
+                        AND from_install_request_id IS NULL AND from_coordinator_request_id IS NULL AND from_process_id IS NULL ORDER BY id LIMIT 1`,
                     [job.session_id, job.finished_at!],
                 )
             )[0]?.text || "";

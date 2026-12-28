@@ -16,7 +16,8 @@ type Params = {
  * from here, still queued or working: its result is still to come, so an
  * answer may honestly say work is under way. A plan step is an ordinary
  * reply job carrying `params.plan_id`, so it counts too - "step 2 is
- * running" is not a false claim while that step works (L5). Selects `id`.
+ * running" is not a false claim while that step works (L5) - and so does the
+ * reply that answers a background process's report (`params.process_id`). Selects `id`.
  */
 export default function openWorkSql({ bot_id, session_id, exclude_job_id }: Params): SqlCondition {
     /**
@@ -33,7 +34,8 @@ export default function openWorkSql({ bot_id, session_id, exclude_job_id }: Para
                 AND (
                     (kind = 'task' AND ((bot_id = ? AND session_id = ?) OR requested_by_session_id = ?))
                     OR (kind = 'reply' AND bot_id = ? AND session_id = ?
-                        AND json_extract(COALESCE(params, '{}'), '$.plan_id') IS NOT NULL)
+                        AND (json_extract(COALESCE(params, '{}'), '$.plan_id') IS NOT NULL
+                            OR json_extract(COALESCE(params, '{}'), '$.process_id') IS NOT NULL))
                 )
             LIMIT 1`,
         values: [

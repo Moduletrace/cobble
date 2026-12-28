@@ -213,5 +213,13 @@ async function carryOverSession({
         values: [next.id!, now, active.id],
     });
 
+    /**
+     * So does a background process: it reports where the conversation is.
+     */
+    await BunSQLite.sql({
+        sql: `UPDATE bot_processes SET session_id = ?, updated_at = ? WHERE session_id = ? AND (status = 'running' OR reported_at IS NULL)`,
+        values: [next.id!, now, active.id],
+    });
+
     return message;
 }

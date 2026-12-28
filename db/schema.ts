@@ -34,6 +34,7 @@ import {
 } from "@/src/dict/bot-hook-dict";
 import { ExtensionProposalStatuses } from "@/src/dict/extension-proposal-dict";
 import { InstallRequestStatuses } from "@/src/dict/install-request-dict";
+import { BotProcessStatuses, BotProcessStoppers } from "@/src/dict/bot-process-dict";
 import { CoordinatorRequestStatuses } from "@/src/dict/coordinator-request-dict";
 import {
     ConnectorAccountStatuses,
@@ -690,6 +691,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     fieldName: "from_coordinator_request_id",
                     fieldDescription: `Set on the message that brings how a worker's request to the coordinator (\`coordinator_requests\`) ended back into the worker's conversation: rejected by the super admin, or done, refused or failed by the coordinator. Stored on the user's side (the bot answers it), shown as coming from the coordinator, read by the model as data. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "from_process_id",
+                    fieldDescription: `Set on the message that brings how a bot's background process (\`bot_processes\`) ended back into its conversation: the process. Stored on the user's side (the bot answers it), shown as the app's report, read by the model as data. Not a foreign key`,
                     dataType: "INTEGER",
                 },
                 {
@@ -2213,6 +2219,126 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_coordinator_requests_coordinator_session_id",
                     indexTableFields: ["coordinator_session_id", "status"],
+                },
+            ],
+        },
+        {
+            tableName: "bot_processes",
+            tableDescription: `Long commands a bot left running on a computer (\`start_process\`: a render, an encode, a big download) past the run that started them. The app watches each one; when it ends, or the user stops it, how it ended and the end of its output go back to the conversation it was started from and wake the bot`,
+            fields: [
+                {
+                    fieldName: "title",
+                    fieldDescription: `What it is doing in a few words, in the bot's words: what the user reads while it runs`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "command",
+                    fieldDescription: `The bash command, as the bot gave it`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "cwd",
+                    fieldDescription: `The folder it was started in, as the run sees it`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "run_key",
+                    fieldDescription: `The name of its folder on the computer (\`~/.cobble/processes/<run_key>\`: command, output, exit code) and the marker its processes carry (\`COBBLE_PROCESS\`), so a reused pid is never taken for it`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "status",
+                    dataType: "TEXT",
+                    options: [...BotProcessStatuses],
+                    defaultValue: "running",
+                },
+                {
+                    fieldName: "exit_code",
+                    fieldDescription: `Its exit code; null while it runs, and when it was stopped or lost`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "output",
+                    fieldDescription: `The end of its output when it ended, secrets hidden`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "stopped_by",
+                    fieldDescription: `Who stopped a cancelled one`,
+                    dataType: "TEXT",
+                    options: [...BotProcessStoppers],
+                },
+                {
+                    fieldName: "started_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "finished_at",
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "checked_at",
+                    fieldDescription: `When the app last reached it on its computer`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "reported_at",
+                    fieldDescription: `When how it ended went back to the bot; null on an ended one still to be reported`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `The user the run that started it was for, who sees it and may stop it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "bot_id",
+                    fieldDescription: `Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "session_id",
+                    fieldDescription: `The conversation it was started from, where it reports. Moves with a conversation carried into a new session. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "workspace_id",
+                    fieldDescription: `The session's workspace; null for the bot's own chat. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "computer_id",
+                    fieldDescription: `The computer it runs on. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "job_id",
+                    fieldDescription: `The run that started it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "plan_id",
+                    fieldDescription: `The plan whose step it is part of: its report carries that step on. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "ask_id",
+                    fieldDescription: `The crew request it is part of: the reply to its report answers that request. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_bot_processes_status",
+                    indexTableFields: ["status", "computer_id"],
+                },
+                {
+                    indexName: "idx_bot_processes_bot_id",
+                    indexTableFields: ["bot_id", "user_id", "status"],
+                },
+                {
+                    indexName: "idx_bot_processes_session_id",
+                    indexTableFields: ["session_id", "status"],
                 },
             ],
         },

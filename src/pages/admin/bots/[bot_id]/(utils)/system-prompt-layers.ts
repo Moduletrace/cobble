@@ -64,7 +64,7 @@ const AppLayers: { start: RegExp; title: string | null }[] = [
     { start: /^These MCP servers were set up for you/, title: "MCP servers and tools" },
     { start: /^Tools you can load: /, title: "Tools it can load" },
     {
-        start: /^# (Leading .*|Your runs open in this conversation|Your recent requests to the crew|Approved requests from the crew)$/,
+        start: /^# (Leading .*|Your runs open in this conversation|Your background processes|A background process reported back|Your recent requests to the crew|Approved requests from the crew)$/,
         title: "Crew and open work",
     },
     { start: /^In this workspace, \[bot:.* out work: /, title: "Crew and open work" },

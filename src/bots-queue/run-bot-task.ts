@@ -112,6 +112,8 @@ import deleteBotQuestion from "@/src/functions/backend/db/bot-questions/delete-b
 import type { BotJobContext, BotJobOutcome } from "./types";
 import computerRunDirs from "@/src/utils/computer-work-dirs";
 import taskIncoming from "./task-incoming";
+import grabRunningBotProcesses from "@/src/functions/backend/db/bot-processes/grab-running-bot-processes";
+import backgroundProcessesNote from "./background-processes-note";
 import taskRequestNote from "./task-request-note";
 import namedFilesNote from "./named-files-note";
 import grabUserBotMessage from "@/src/functions/backend/db/bots/grab-user-bot-message";
@@ -204,6 +206,14 @@ export default async function runBotTask({
               dirs,
               scopes,
               onSecretRef: ({ ref }) => shown.push(ref),
+              process_owner: params.hook_id
+                  ? undefined
+                  : {
+                        user_id: Number(user_id),
+                        job_id: Number(job.id) || null,
+                        plan_id: Number(params.plan_id) || null,
+                        ask_id: Number(params.ask_id) || null,
+                    },
               signal,
           })
         : null;
@@ -818,6 +828,7 @@ export default async function runBotTask({
             powers.is_coordinator || powers.is_workspace_admin
                 ? ""
                 : await workspaceAdminsNote({ bot_id: bot.id, workspace_id }),
+            hooked ? "" : backgroundProcessesNote({ processes: await grabRunningBotProcesses({ bot_id: bot.id!, user_id }), session_id }),
             powers.is_coordinator || hooked ? "" : AskRulesNote,
             powers.is_coordinator || hooked
                 ? ""

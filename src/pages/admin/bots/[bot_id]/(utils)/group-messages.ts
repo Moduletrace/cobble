@@ -7,8 +7,9 @@ export type MessageGroup = {
      * `crew`: a crew request's outcome or an install request's answer brought
      * back to the bot (`isCrewMessage`),
      * stored on the user's side but shown as from the coordinator.
+     * `process`: how a background process the bot started ended.
      */
-    author: "bot" | "user" | "crew";
+    author: "bot" | "user" | "crew" | "process";
     messages: BotMessageWithAttachments[];
     /**
      * Time of the group's last message, shown once per group.
@@ -40,7 +41,7 @@ export default function groupMessages({
     const groups: MessageGroup[] = [];
 
     for (const message of messages) {
-        const author = isCrewMessage({ message }) ? "crew" : message.author === "user" ? "user" : "bot";
+        const author = message.from_process_id ? "process" : isCrewMessage({ message }) ? "crew" : message.author === "user" ? "user" : "bot";
         const at = Number(message.created_at || 0);
         const last = groups[groups.length - 1];
 

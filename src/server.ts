@@ -5,6 +5,7 @@ import { websocket } from "./websocket";
 import userAuth from "./functions/backend/auth/user-auth";
 import type { WebSocketSession } from "./websocket/types";
 import { logError, grabRequestIP } from "./functions/backend/logger";
+import botProcesses from "./bot-processes";
 import botsQueue from "./bots-queue";
 import fileIngest from "./file-ingest";
 import liveRelay from "./live-relay";
@@ -299,6 +300,9 @@ try {
     logError({ title: "Cron couldn't start", error }).catch(() => {});
 }
 
+botProcesses().catch((error) =>
+    logError({ title: "The background process watcher couldn't start", error }).catch(() => {}),
+);
 botsQueue().catch((error) =>
     logError({ title: "Bots queue couldn't start", error }).catch(() => {}),
 );

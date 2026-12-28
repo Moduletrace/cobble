@@ -33,7 +33,7 @@ export default async function reviewSessionMemory({ session }: { session: DueMem
         (
             await BunSQLite.sql<MemoryReviewMessage>({
                 sql: `SELECT id, created_at, author, text, plan_mode, from_ask_id, from_install_request_id,
-                        from_coordinator_request_id, carried_from_session_id
+                        from_coordinator_request_id, from_process_id, carried_from_session_id
                     FROM bot_messages WHERE session_id = ? AND id > ? AND created_at > ? ORDER BY id ASC LIMIT ?`,
                 values: [
                     session_id,

@@ -10,6 +10,7 @@ export type MemoryReviewMessage = Pick<
     | "from_ask_id"
     | "from_install_request_id"
     | "from_coordinator_request_id"
+    | "from_process_id"
     | "carried_from_session_id"
 >;
 

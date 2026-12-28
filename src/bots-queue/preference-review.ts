@@ -2,7 +2,7 @@ import type { BotMessageWithAttachments } from "@/src/types";
 import isCrewMessage from "@/src/utils/is-crew-message";
 
 type Message = Pick<BotMessageWithAttachments,
-    "id" | "author" | "text" | "from_ask_id" | "from_install_request_id" | "from_coordinator_request_id"
+    "id" | "author" | "text" | "from_ask_id" | "from_install_request_id" | "from_coordinator_request_id" | "from_process_id"
 >;
 
 // A cue to check the user's intent, never permission to copy a message into memory.

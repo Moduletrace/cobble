@@ -79,7 +79,7 @@ type Params = {
  * `ask_crew` outlived the rename to `ask_bot` here, so a reply that really
  * had asked the crew was still faulted for saying it was working.
  */
-export const WorkStartingTools = ["start_task", "delegate_task", "ask_bot", "request_coordinator"];
+export const WorkStartingTools = ["start_task", "delegate_task", "ask_bot", "request_coordinator", "start_process"];
 
 /**
  * The cards the app puts under a message itself: the tool that makes each

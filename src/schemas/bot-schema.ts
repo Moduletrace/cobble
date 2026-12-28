@@ -320,3 +320,17 @@ export const SaveAskRetentionRequestSchema = z.object({
     keep_days: z.coerce.number().int().min(0).max(AppData.AskKeepDaysMax),
     max_per_place: z.coerce.number().int().min(0).max(AppData.AskMaxPerPlaceMax),
 });
+
+/**
+ * One of the user's background processes (`bot_processes`).
+ */
+export const BotProcessIdRequestSchema = z.object({
+    process_id: z.coerce.number().int().positive("Pick a process"),
+});
+
+/**
+ * The background processes of a bot, wherever it started them.
+ */
+export const BotProcessesRequestSchema = z.object({
+    bot_id: z.coerce.number().int().positive("Pick a bot"),
+});
