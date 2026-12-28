@@ -1,6 +1,7 @@
 import { AgentConfig } from "./config";
 import createAgentServer from "./create-agent-server";
 import createBrowserParking from "./create-browser-parking";
+import createPhoneScreen from "./create-phone-screen";
 import guardServicePorts from "./guard-service-ports";
 import log from "./log";
 import prepareRunDirs from "./prepare-run-dirs";
@@ -39,11 +40,13 @@ async function main() {
 
     const parking = createBrowserParking({ cdp_port: AgentConfig.CdpPort, park_after_ms: AgentConfig.BrowserParkAfterMs });
 
-    createAgentServer({ parking }).listen(AgentConfig.Port, "0.0.0.0", () => {
+    const phone_screen = createPhoneScreen();
+
+    createAgentServer({ parking, phone_screen }).listen(AgentConfig.Port, "0.0.0.0", () => {
         log({ name: "agent", message: `listening on ${AgentConfig.Port}${AgentConfig.Token ? "" : " (no token set: open to anyone who reaches it)"}` });
     });
 
-    services = await startServices({ parking });
+    services = await startServices({ parking, phone_screen });
 }
 
 main().catch((error) => {

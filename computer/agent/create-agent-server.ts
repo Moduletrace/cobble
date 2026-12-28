@@ -7,6 +7,7 @@ import handleFileStat from "./handle-file-stat";
 import handleFileWrite from "./handle-file-write";
 import handleFileWriteStream from "./handle-file-write-stream";
 import handleBrowserTabs from "./handle-browser-tabs";
+import handleScreen from "./handle-screen";
 import handleUsage from "./handle-usage";
 import isAuthorized from "./is-authorized";
 import isPortAnswering from "./is-port-answering";
@@ -14,9 +15,15 @@ import log from "./log";
 import bridgeLoopbackSocket from "./bridge-loopback-socket";
 import bridgeVncSocket from "./bridge-vnc-socket";
 import type { BrowserParking } from "./create-browser-parking";
+import type { PhoneScreen } from "./create-phone-screen";
 import proxyLoopback from "./proxy-loopback";
 import sendJson from "./send-json";
 import serveStaticFile from "./serve-static-file";
+
+type Shared = {
+    parking: BrowserParking;
+    phone_screen: PhoneScreen;
+};
 
 /**
  * The agent's one port:
@@ -27,17 +34,19 @@ import serveStaticFile from "./serve-static-file";
  *   as a worker bot's own account (`run_as`).
  * - `GET /api/usage`: how much the workspace holds.
  * - `GET /api/browser-tabs`: the open tabs that don't respond.
+ * - `GET|POST /api/screen`: the screen lent to a phone's view, and back.
  * - `/mcp`: Playwright MCP, driving the computer's browser.
  * - `/desktop/` and its `/desktop/websockify` websocket: the screen
  *   (noVNC over Xvnc), Chrome's whole window.
  * - `/terminal/` and its websocket: a shell in the browser (ttyd).
  *
  * Everything but the health check needs the computer's token. Browser
- * tool calls and screen views wake a parked browser first (`parking`).
+ * tool calls and screen views wake a parked browser first (`parking`), and
+ * a tool call never meets a phone-sized screen (`phone_screen`).
  */
-export default function createAgentServer({ parking }: { parking: BrowserParking }) {
+export default function createAgentServer({ parking, phone_screen }: Shared) {
     const server = createServer((req, res) => {
-        route({ req, res, parking }).catch((error) => {
+        route({ req, res, parking, phone_screen }).catch((error) => {
             log({ name: "agent", message: `${req.method} ${req.url} failed: ${error?.message || error}` });
 
             if (!res.headersSent) sendJson({ res, status: 500, body: { error: String(error?.message || error) } });
@@ -52,8 +61,10 @@ export default function createAgentServer({ parking }: { parking: BrowserParking
 
         if (authorized && pathname == "/desktop/websockify") {
             const watching = parking.watch();
+            const watching_screen = phone_screen.watch();
 
             socket.once("close", watching.done);
+            socket.once("close", watching_screen.done);
             bridgeVncSocket({ req, socket, head, port: AgentConfig.VncPort });
             return;
         }
@@ -76,7 +87,7 @@ export default function createAgentServer({ parking }: { parking: BrowserParking
     return server;
 }
 
-async function route({ req, res, parking }: { req: IncomingMessage; res: ServerResponse; parking: BrowserParking }) {
+async function route({ req, res, parking, phone_screen }: { req: IncomingMessage; res: ServerResponse } & Shared) {
     const { pathname } = new URL(req.url || "/", "http://agent");
 
     if (pathname == "/health") {
@@ -102,6 +113,13 @@ async function route({ req, res, parking }: { req: IncomingMessage; res: ServerR
         if (holding) res.once("close", holding.done);
 
         await parking.wake();
+
+        if (req.method != "GET") {
+            const screen = await phone_screen.hold();
+
+            if (res.closed) screen.done();
+            else res.once("close", screen.done);
+        }
 
         return proxyLoopback({ req, res, port: AgentConfig.McpPort, unavailable: "The browser tools aren't answering yet." });
     }
@@ -148,6 +166,9 @@ async function route({ req, res, parking }: { req: IncomingMessage; res: ServerR
     if (pathname == "/api/files/write" && req.method == "POST") return handleFileWrite({ req, res });
     if (pathname == "/api/files/write-stream" && req.method == "POST") return handleFileWriteStream({ req, res });
     if (pathname == "/api/usage" && req.method == "GET") return handleUsage({ req, res });
+    if (pathname == "/api/screen" && (req.method == "GET" || req.method == "POST")) {
+        return handleScreen({ req, res, phone_screen });
+    }
     if (pathname == "/api/browser-tabs" && req.method == "GET") return handleBrowserTabs({ req, res });
 
     sendJson({ res, status: 404, body: { error: "Not Found" } });

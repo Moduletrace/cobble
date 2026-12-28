@@ -52,6 +52,21 @@ export const ComputerIdRequestSchema = z.object({
 export type ComputerIdRequest = z.infer<typeof ComputerIdRequestSchema>;
 
 /**
+ * A computer's screen for a phone's view: `fit` is the view's size, null
+ * gives the screen back, and without it the call only reads how it is.
+ */
+export const ComputerPhoneScreenRequestSchema = ComputerIdRequestSchema.extend({
+    fit: z
+        .object({
+            width: z.number().positive().max(10_000),
+            height: z.number().positive().max(10_000),
+        })
+        .nullish(),
+});
+
+export type ComputerPhoneScreenRequest = z.infer<typeof ComputerPhoneScreenRequestSchema>;
+
+/**
  * Setting an SSH computer's browser up with one of the server's own
  * browsers: an absolute path its probe found.
  */

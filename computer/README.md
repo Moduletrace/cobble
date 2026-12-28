@@ -40,7 +40,10 @@ app ──http:8080──► agent ─┬─ /api/exec, /api/files/*  shell and 
   loopback, no password); noVNC (the project's release, settings in its
   `defaults.json`/`mandatory.json`) draws it scaled to the window, and the
   agent bridges noVNC's websocket to Xvnc itself (no websockify). The
-  screen's size is a setting; a viewer can't resize it. `novnc/cobble-clipboard.js`
+  screen's size is a setting; a viewer can't resize it, but a phone's view can
+  borrow it (`/api/screen`, `createPhoneScreen`): 500 px wide in Chrome's own
+  units (the narrowest window it opens) and as tall as the view, until the last
+  view closes or a bot's browser call comes in. `novnc/cobble-clipboard.js`
   makes Ctrl/Cmd+V on the screen paste the viewer's clipboard (browsers allow
   that over HTTPS or localhost), and copies the computer's back.
 - **Shell** (`/terminal/`): ttyd, a terminal in the browser, as `gem`.
@@ -88,6 +91,7 @@ when that's set (the app sets it per computer).
 | `GET /api/files/stat?path=` | `{ exists, type, size, mtime_ms }`; with `run_as_bot_id` (and `run_as_workspace_id`) only inside that worker's folders and home |
 | `GET /api/files/download?path=` | the bytes; the connection is cut if the file changes mid-send; `run_as_*` as for stat |
 | `POST /api/files/write` | `{ path, content, encoding?: "utf8" \| "base64", mode?, run_as? }`, owned by `gem`, or written by the worker's own account |
+| `GET /api/screen`, `POST /api/screen` | `{ fitted }`: whether the screen is phone sized; `{ fit: { width, height } }` makes it so in that shape (409 while a browser tool call runs), `{ fit: null }` gives it back |
 | `/mcp` | Playwright MCP (`--shared-browser-context --codegen none --no-webmcp --file-paths absolute`, its files in `~/.cobble/playwright`, capped at 256 MB); Chrome saves downloads in `~/Downloads` |
 | `/desktop/` | the screen (noVNC); `/desktop/websockify` is its websocket to Xvnc |
 | `/terminal/` | a shell in the browser (ttyd, as `gem`, in the workspace) |

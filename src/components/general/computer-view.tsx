@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useEffect, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { twMerge } from "tailwind-merge";
 import Link from "@moduletrace/twui/layout/Link";
 import Row from "@moduletrace/twui/layout/Row";
@@ -14,6 +14,7 @@ import canManageCrew from "@/src/utils/rbac/can-manage-crew";
 import computerViewUrl from "@/src/utils/computer-view-url";
 import pickComputerViewMode from "@/src/utils/pick-computer-view-mode";
 import ComputerViewFrame from "./computer-view-frame";
+import ComputerPhoneScreenButton from "./computer-phone-screen-button";
 import ComputerViewModeButton from "./computer-view-mode-button";
 
 /**
@@ -61,6 +62,8 @@ export default function ComputerView({ computer_id, connection, name, default_mo
         pickComputerViewMode({ modes, requested: default_mode, remembered: readComputerViewMode({ computer_id }) }),
     );
 
+    const frame_ref = useRef<HTMLDivElement>(null);
+
     useEffect(() => {
         rememberComputerViewMode({ computer_id, mode });
     }, [computer_id, mode]);
@@ -84,6 +87,9 @@ export default function ComputerView({ computer_id, connection, name, default_mo
                 ) : (
                     <Span className="px-2 text-[13px] leading-[18px] font-bold text-ink">{modes[0]!.title}</Span>
                 )}
+                {connection != "ssh" && mode == "browser" ? (
+                    <ComputerPhoneScreenButton computer_id={computer_id} name={name} frame_ref={frame_ref} />
+                ) : null}
                 {connection == "ssh" ? null : (
                     <Link
                         href={computerViewUrl({ computer_id, mode })}
@@ -97,7 +103,7 @@ export default function ComputerView({ computer_id, connection, name, default_mo
                     </Link>
                 )}
             </Row>
-            <Stack className="relative grow min-h-0 gap-0! items-stretch bg-sunken">
+            <Stack componentRef={frame_ref as RefObject<HTMLDivElement>} className="relative grow min-h-0 gap-0! items-stretch bg-sunken">
                 {connection == "ssh" ? (
                     <Suspense fallback={null}>
                         {mode == "browser" ? (

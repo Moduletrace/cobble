@@ -183,7 +183,16 @@ export const AppData = {
      * `computer/` (the release workflow builds that tag), and bump
      * `ComputerWorkspaceLayout` too when existing computers must move to it.
      */
-    ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.8",
+    ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.9",
+    /**
+     * How often a phone's view of a computer reads whether its screen is
+     * still phone sized (`useComputerPhoneScreen`).
+     */
+    ComputerPhoneScreenPollMs: 5000,
+    /**
+     * Below Tailwind's `md`.
+     */
+    PhoneWidthQuery: "(max-width: 767.98px)",
     ComputerContainerPrefix: `${SiteData["SiteSlug"]}-computer`,
     /**
      * Only a computer's workspace (`ComputerWorkspaceDir` in its
@@ -287,9 +296,11 @@ export const AppData = {
      * browser profile's caches at each start, and leaves a host directory
      * mounted inside a bot's folder alone (its size and its permissions
      * are the host's), so a computer still running an older one is
-     * recreated onto it once.
+     * recreated onto it once;
+     * `cobble-computer-phone-screen` is the image whose agent lends its
+     * screen to a phone's view (`/api/screen`).
      */
-    ComputerWorkspaceLayout: "cobble-computer-host-mounts",
+    ComputerWorkspaceLayout: "cobble-computer-phone-screen",
     ComputerUserUid: 1000,
     ComputerUserGid: 1000,
     /**

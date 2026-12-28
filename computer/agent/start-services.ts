@@ -5,6 +5,7 @@ import { AgentState } from "./agent-state";
 import browserArgs from "./browser-args";
 import clearProfileLocks from "./clear-profile-locks";
 import type { BrowserParking } from "./create-browser-parking";
+import type { PhoneScreen } from "./create-phone-screen";
 import { AgentConfig } from "./config";
 import findBrowserBinary from "./find-browser-binary";
 import isPortAnswering from "./is-port-answering";
@@ -26,10 +27,11 @@ const NoSandboxPattern = /no usable sandbox|setuid sandbox|user namespaces|clone
  * view shows Chrome's whole window), the session bus (where the notification watcher meets Chrome),
  * Chrome, Playwright MCP once Chrome's DevTools port answers, and the web
  * terminal (ttyd, a login shell in the workspace). Each one comes back
- * when it exits (a new Chrome tells `parking` its old tabs are gone).
+ * when it exits (a new Chrome tells `parking` its old tabs are gone, and
+ * opens at the computer's own size, so a phone-sized screen goes back).
  * Returns them in the order they stop.
  */
-export default async function startServices({ parking }: { parking: BrowserParking }): Promise<Supervised[]> {
+export default async function startServices({ parking, phone_screen }: { parking: BrowserParking; phone_screen: PhoneScreen }): Promise<Supervised[]> {
     const { Uid: uid, Gid: gid, RunDir, Screen } = AgentConfig;
     const binary = findBrowserBinary();
 
@@ -69,7 +71,8 @@ export default async function startServices({ parking }: { parking: BrowserParki
             "None",
             "-AlwaysShared",
             // The screen size is a setting (and what sites see); a viewer
-            // only scales it.
+            // only scales it, or borrows it for a phone through the agent
+            // (`createPhoneScreen`).
             "-AcceptSetDesktopSize=0",
             ...(AgentConfig.BrowserLightweight ? ["-FrameRate", String(AgentConfig.LightweightFrameRate)] : []),
         ],
@@ -122,6 +125,7 @@ export default async function startServices({ parking }: { parking: BrowserParki
         gid,
         onStart: ({ pid }) => {
             parking.browserRestarted();
+            phone_screen.restore();
             writeBrowserState({ pid });
         },
         onExit: ({ uptime_ms, tail }) => {

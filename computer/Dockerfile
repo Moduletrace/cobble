@@ -49,6 +49,16 @@ RUN grep -q '</head>' /opt/novnc/vnc.html \
     && sed -i 's|</head>|    <script type="module" src="./cobble-clipboard.js"></script>\n</head>|' /opt/novnc/vnc.html \
     && grep -q cobble-clipboard /opt/novnc/vnc.html
 
+# --- xrandr alone, which sizes the screen for a phone's view: its package
+# brings a C preprocessor (40 MB) for tools the image doesn't have.
+FROM debian:trixie-slim AS xrandr
+ARG DEBIAN_MIRROR
+RUN if [ -n "$DEBIAN_MIRROR" ]; then sed -i "s|http://deb.debian.org/debian|$DEBIAN_MIRROR|g" /etc/apt/sources.list.d/debian.sources; fi \
+    && apt-get update \
+    && cd /tmp \
+    && apt-get download x11-xserver-utils \
+    && dpkg -x x11-xserver-utils_*.deb /opt/x11-utils
+
 # --- Playwright MCP, installed once (no npm in the final image) ------------------
 FROM debian:trixie-slim AS mcp
 ARG PLAYWRIGHT_MCP_VERSION=0.0.84
@@ -89,7 +99,7 @@ RUN if [ -n "$DEBIAN_MIRROR" ]; then sed -i "s|http://deb.debian.org/debian|$DEB
         python3-gi gir1.2-glib-2.0 dbus-daemon dbus-session-bus-common \
         # The screen (Xvnc: an X server that is also a VNC server, on
         # loopback), and Mesa so WebGL runs without a GPU.
-        tigervnc-standalone-server libgl1-mesa-dri libegl1 libgles2 \
+        tigervnc-standalone-server libgl1-mesa-dri libegl1 libgles2 libxrandr2 \
         # The fonts a normal desktop install ships.
         fonts-dejavu fonts-liberation fonts-liberation2 fonts-noto-core \
         fonts-noto-cjk fonts-noto-color-emoji fonts-noto-mono fonts-noto-ui-core \
@@ -139,6 +149,9 @@ RUN setpriv --version && setfacl --version && command -v nft \
     && ln -s /etc/opt/chrome/policies /etc/chromium/policies \
     && chown -R gem:gem /home/gem
 
+COPY --from=xrandr /opt/x11-utils/usr/bin/xrandr /usr/local/bin/xrandr
+# It needs a display even for --version, so only its libraries are checked.
+RUN ldd /usr/local/bin/xrandr && ! ldd /usr/local/bin/xrandr | grep 'not found'
 COPY --from=mcp /opt/playwright-mcp /opt/playwright-mcp
 COPY --from=agent /build/dist /opt/cobble-agent
 COPY --from=novnc /opt/novnc /opt/novnc
