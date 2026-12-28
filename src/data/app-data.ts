@@ -185,10 +185,15 @@ export const AppData = {
      */
     ComputerImage: "ghcr.io/moduletrace/cobble-computer:1.4.9",
     /**
-     * How often a phone's view of a computer reads whether its screen is
-     * still phone sized (`useComputerPhoneScreen`).
+     * How often a computer's view reads whether its screen is still phone
+     * sized (`useComputerPhoneScreen`).
      */
     ComputerPhoneScreenPollMs: 5000,
+    /**
+     * The shape asked for from a wide window, whose own shape isn't a
+     * phone's.
+     */
+    ComputerPhoneScreenShape: { width: 390, height: 760 },
     /**
      * Below Tailwind's `md`.
      */

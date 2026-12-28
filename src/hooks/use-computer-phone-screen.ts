@@ -6,16 +6,17 @@ import type { ComputerPhoneScreenState } from "@/src/pages/api/admin/computers/p
 type Params = {
     computer_id: number;
     /**
-     * What holds the screen: its size is the shape asked for.
+     * What holds the screen: on a phone its size is the shape asked for
+     * (a wide window asks for `AppData.ComputerPhoneScreenShape`).
      */
     frame_ref: RefObject<HTMLElement | null>;
 };
 
 /**
- * The computer's screen as this phone's view may borrow it. It's read
- * again every `AppData.ComputerPhoneScreenPollMs` (only on a phone's
- * width), since a bot's run takes it back by itself, and given back when
- * the view closes.
+ * The computer's screen as this view may borrow it, phone sized. It's read
+ * again every `AppData.ComputerPhoneScreenPollMs`, since a bot's run takes
+ * it back by itself and another viewer may change it, and given back when
+ * the view that asked for it closes.
  */
 export default function useComputerPhoneScreen({ computer_id, frame_ref }: Params) {
     const [state, setState] = useState<ComputerPhoneScreenState>();
@@ -34,11 +35,10 @@ export default function useComputerPhoneScreen({ computer_id, frame_ref }: Param
     );
 
     useEffect(() => {
-        const phone = window.matchMedia(AppData.PhoneWidthQuery);
         let closed = false;
 
         const read = async () => {
-            if (!phone.matches || document.hidden || changing.current) return;
+            if (document.hidden || changing.current) return;
 
             const res = await post({});
 
@@ -73,7 +73,10 @@ export default function useComputerPhoneScreen({ computer_id, frame_ref }: Param
         setLoading(true);
         setError(undefined);
 
-        const fit = state?.fitted ? null : { width: frame.clientWidth, height: frame.clientHeight };
+        const shape = window.matchMedia(AppData.PhoneWidthQuery).matches
+            ? { width: frame.clientWidth, height: frame.clientHeight }
+            : AppData.ComputerPhoneScreenShape;
+        const fit = state?.fitted ? null : shape;
 
         // Asked for: given back on close even if the answer never comes.
         if (fit) borrowed.current = true;

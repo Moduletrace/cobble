@@ -17,9 +17,9 @@ type Props = {
 };
 
 /**
- * On a phone, makes the computer's screen phone shaped so its browser fills
- * the view and sites lay out narrow, and puts it back. Off while a bot
- * works there: the screen is shared.
+ * Makes the computer's screen phone shaped, so sites lay out narrow (and on
+ * a phone its browser fills the view), and puts it back, whoever changed
+ * it. Off while a bot works there: the screen is shared.
  */
 export default function ComputerPhoneScreenButton({ computer_id, name, frame_ref }: Props) {
     const { user_types } = useContext(AppContext);
@@ -31,9 +31,9 @@ export default function ComputerPhoneScreenButton({ computer_id, name, frame_ref
     const Icon = fitted ? Monitor : Smartphone;
 
     return (
-        <Row className="md:hidden ml-2 min-w-0 gap-2! flex-nowrap items-center">
+        <Row className="ml-2 min-w-0 gap-2! flex-nowrap items-center">
             <Button
-                title={waits ? `A bot is working on ${name}` : fitted ? `Desktop size on ${name}` : `Fit ${name} to this phone`}
+                title={waits ? `A bot is working on ${name}` : fitted ? `Desktop size on ${name}` : `Mobile size on ${name}`}
                 type="button"
                 variant="outlined"
                 color="gray"
@@ -44,7 +44,14 @@ export default function ComputerPhoneScreenButton({ computer_id, name, frame_ref
                 className="shrink-0 gap-1!"
             >
                 <Icon size={14} aria-hidden />
-                {fitted ? "Desktop size" : "Fit to phone"}
+                {fitted ? (
+                    "Desktop size"
+                ) : (
+                    <>
+                        <Span className="md:hidden text-inherit">Fit to phone</Span>
+                        <Span className="hidden md:inline text-inherit">Mobile size</Span>
+                    </>
+                )}
             </Button>
             {waits || error ? (
                 <Span role={error ? "alert" : undefined} className="min-w-0 text-[13px] leading-[18px] text-ink-secondary">
