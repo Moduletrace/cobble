@@ -9,6 +9,7 @@ import type { ComputerApi } from "./computer-fetch";
  * with a rebuild message instead of buffering them unboundedly.
  */
 let upstream_status = 200;
+let requested = "";
 let buffered_writes: Array<{ path: string; bytes: number }> = [];
 
 // Bun's mock.restore() leaves module replacements installed. Capture both
@@ -17,7 +18,11 @@ const realFetch = (await import("./computer-fetch")).default;
 const realWrite = (await import("./write-computer-file")).default;
 
 mock.module("./computer-fetch", () => ({
-    default: async () => new Response(JSON.stringify({ size: 4 }), { status: upstream_status }),
+    default: async ({ path }: { path: string }) => {
+        requested = path;
+
+        return new Response(JSON.stringify({ size: 4 }), { status: upstream_status });
+    },
 }));
 
 mock.module("./write-computer-file", () => ({
@@ -52,6 +57,14 @@ describe("uploadComputerFile", () => {
 
         expect(result).toEqual({ ok: true, size: 4 });
         expect(buffered_writes).toEqual([]);
+    });
+
+    test("the file's permissions are always sent, readable by default", async () => {
+        upstream_status = 200;
+
+        await upload({ size: 4, bytes: "data" });
+
+        expect(new URL(requested, "http://agent").searchParams.get("mode")).toBe(String(0o644));
     });
 
     test("an older agent without the route gets the buffered fallback", async () => {

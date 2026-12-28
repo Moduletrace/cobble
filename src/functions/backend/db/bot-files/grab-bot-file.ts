@@ -21,7 +21,8 @@ type Params = {
      */
     media_id?: number | string | null;
     /**
-     * Or its path, with the directory it's in.
+     * Or its path, with the directory it's in. Without one, the first of
+     * the run's directories that has the path (its own comes first).
      */
     scope?: string | null;
     owner_id?: number | string | null;
@@ -44,7 +45,13 @@ export default async function grabBotFile({
     owner_id,
     path,
 }: Params): Promise<BotFileWithMedia | null> {
-    if (!file_id && !media_id && !(scope && owner_id != null && path)) return null;
+    /**
+     * A directory named only by half (a scope with no owner) matches nothing
+     * rather than any file with that path.
+     */
+    const named = Boolean(scope || owner_id != null);
+
+    if (!file_id && !media_id && !(path && (!named || (scope && owner_id != null)))) return null;
 
     const res = file_id
         ? await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
@@ -56,12 +63,23 @@ export default async function grabBotFile({
                 sql: `SELECT * FROM bot_files WHERE media_id = ? LIMIT 1`,
                 values: [media_id],
             })
-          : await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
-                sql: `SELECT * FROM bot_files WHERE scope = ? AND owner_id = ? AND path = ? LIMIT 1`,
-                values: [String(scope), Number(owner_id), String(path)],
-            });
+          : named
+            ? await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
+                  sql: `SELECT * FROM bot_files WHERE scope = ? AND owner_id = ? AND path = ? LIMIT 1`,
+                  values: [String(scope), Number(owner_id), String(path)],
+              })
+            : await BunSQLite.sql<BUN_SQLITE_COBBLE_BOT_FILES>({
+                  sql: `SELECT * FROM bot_files WHERE path = ?`,
+                  values: [String(path)],
+              });
 
-    const file = res.payload?.[0];
+    const rows = res.payload || [];
+    const file =
+        file_id || media_id || named
+            ? rows[0]
+            : scopes
+                  .map((it) => rows.find((row) => row.scope == it.scope && Number(row.owner_id) == Number(it.owner_id)))
+                  .find(Boolean);
 
     if (!file?.id) return null;
 

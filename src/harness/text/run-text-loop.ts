@@ -542,6 +542,7 @@ export default async function runTextLoop({
               ...tools,
               loadToolsTool({
                   deferred: deferrable,
+                  ready: tools.filter((tool) => !deferred_names.has(tool.name)),
                   isLoaded: (name) => loaded.includes(name),
                   onLoad: (names) => loaded.push(...names),
               }),

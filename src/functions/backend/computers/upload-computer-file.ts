@@ -25,7 +25,8 @@ type Params = {
      */
     size: number;
     /**
-     * Permission bits for the written file.
+     * Permission bits for the written file (0644 on a docker computer
+     * when left out).
      */
     mode?: number;
     /**
@@ -50,10 +51,11 @@ export default async function uploadComputerFile({ computer, path, content, size
         return writeSshFileStream({ computer, path, content: content(), size, mode, signal });
     }
 
-    const query =
-        `path=${encodeURIComponent(path)}` +
-        (mode != null ? `&mode=${mode}` : "") +
-        computerRunAsQuery({ run_as });
+    /**
+     * The mode is always sent: the agent reads a missing one as 0, which
+     * left the file with no permissions at all.
+     */
+    const query = `path=${encodeURIComponent(path)}&mode=${mode ?? 0o644}${computerRunAsQuery({ run_as })}`;
     const res = await computerFetch({
         computer,
         path: `/api/files/write-stream?${query}`,

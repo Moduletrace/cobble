@@ -43,10 +43,10 @@ export default function readFileTool(context: StorageToolContext): HarnessTool<A
             file_id: z.number().int().positive().optional(),
             path: z.string().max(AppData.BotFilePathMaxChars).optional(),
             offset: z.number().int().min(0).optional(),
-            scope: z.string().optional().describe(`"bot:<id>" or "workspace:<id>", with "path"`),
+            scope: z.string().optional().describe(`"bot:<id>" or "workspace:<id>", with "path"; without it your own files come first`),
         }),
         run: async ({ args }) => {
-            const [scope_name, owner] = (args.scope || "").split(":");
+            const [scope_name, owner] = args.scope ? args.scope.split(":") : [];
 
             const file = await grabBotFile({
                 scopes: context.scopes,

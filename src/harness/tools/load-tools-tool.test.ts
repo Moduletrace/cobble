@@ -25,6 +25,7 @@ function loading() {
 
     const loader = loadToolsTool({
         deferred,
+        ready: [tool({ name: "browser_tabs" }), tool({ name: "browser_navigate" }), tool({ name: "read_file", group: "files" })],
         isLoaded: (name) => is_loaded.has(name),
         onLoad: (names) => {
             loaded.push(names);
@@ -77,6 +78,18 @@ describe(`loadToolsTool (${LoadToolsToolName})`, () => {
 
         expect(loaded).toEqual([["create_plan"], ["list_tasks", "create_task"]]);
         expect(String(second)).toContain("Already loaded: create_plan.");
+    });
+
+    test("a tool the run already carries is called ready, never missing", async () => {
+        const { loader, loaded } = loading();
+
+        const result = String(
+            await loader.run({ args: { names: ["browser_*", "files", "list_tasks"] }, context: {} } as never),
+        );
+
+        expect(loaded).toEqual([["list_tasks"]]);
+        expect(result).toContain("Already yours, no loading needed: browser_tabs, browser_navigate, read_file.");
+        expect(result).not.toContain("Not in the list");
     });
 
     test("a name nothing answers says so, without spoiling the rest", async () => {
