@@ -44,6 +44,8 @@ Always stop every dev server you start before ending your turn and verify its po
 
 No linter or formatter. `bun run typecheck` and `bun run test` are the verification steps. Use `query-db.ts` to see what is actually in the database instead of reading ORM code.
 
+**Browser:** for anything that needs one (UI checks, screenshots, looking something up on a page), use the user's own Chrome through the Claude in Chrome extension (`mcp__claude-in-chrome__*`), not a separate headless browser or Playwright. The user signs in to the dev app there themselves. Resizing the window may have no effect: check phone layouts in a 390px same-origin iframe added to the page. Close the tabs you opened. (This is about agents working on this repo, not the bots' own browsers.)
+
 Path alias `@/*` resolves from the repo root (`@moduletrace/twui/layout/Button`, `@/src/data/site-data`, `@/db/types/db`).
 
 ## Entrypoint (`src/server.ts`)
