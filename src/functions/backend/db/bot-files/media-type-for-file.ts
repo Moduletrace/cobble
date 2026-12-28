@@ -82,4 +82,11 @@ const MediaTypesByExtension: Record<string, string> = {
     mov: "video/quicktime",
     webm: "video/webm",
     zip: "application/zip",
+    glb: "model/gltf-binary",
+    gltf: "model/gltf+json",
+    stl: "model/stl",
+    obj: "model/obj",
+    ply: "model/ply",
+    "3mf": "model/3mf",
+    fbx: "application/octet-stream",
 };

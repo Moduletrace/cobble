@@ -8,6 +8,8 @@ test("filePreviewKind reads the extension first", () => {
     expect(filePreviewKind({ name: "chart.svg", media_type: "document" })).toBe("image");
     expect(filePreviewKind({ name: "paper.pdf" })).toBe("pdf");
     expect(filePreviewKind({ name: "page.html" })).toBe("html");
+    expect(filePreviewKind({ name: "models/Barrel.GLB", media_type: "document" })).toBe("model");
+    expect(filePreviewKind({ name: "bracket.3mf" })).toBe("model");
     expect(filePreviewKind({ name: "run.xml.out" })).toBe("text");
     expect(filePreviewKind({ name: "notes.json" })).toBe("text");
     expect(filePreviewKind({ name: "README" })).toBe("text");

@@ -10,6 +10,7 @@ export type FilePreviewKind =
     | "html"
     | "audio"
     | "video"
+    | "model"
     | "text"
     | "none";
 
@@ -21,38 +22,20 @@ type Params = {
     media_type?: string | null;
 };
 
-const ExtensionKinds: Record<string, FilePreviewKind> = {
-    md: "markdown",
-    markdown: "markdown",
-    mdx: "markdown",
-    csv: "csv",
-    tsv: "tsv",
-    tab: "tsv",
-    png: "image",
-    jpg: "image",
-    jpeg: "image",
-    gif: "image",
-    webp: "image",
-    avif: "image",
-    bmp: "image",
-    ico: "image",
-    svg: "image",
-    pdf: "pdf",
-    html: "html",
-    htm: "html",
-    mp3: "audio",
-    wav: "audio",
-    ogg: "audio",
-    oga: "audio",
-    m4a: "audio",
-    flac: "audio",
-    aac: "audio",
-    opus: "audio",
-    mp4: "video",
-    webm: "video",
-    mov: "video",
-    m4v: "video",
-    ogv: "video",
+/**
+ * Extensions by the way they show. The 3D ones match `ModelFormats`, written
+ * out here (a test keeps them alike) since this ships with every page.
+ */
+const KindExtensions: Partial<Record<FilePreviewKind, string[]>> = {
+    markdown: ["md", "markdown", "mdx"],
+    csv: ["csv"],
+    tsv: ["tsv", "tab"],
+    image: ["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "svg"],
+    pdf: ["pdf"],
+    html: ["html", "htm"],
+    audio: ["mp3", "wav", "ogg", "oga", "m4a", "flac", "aac", "opus"],
+    video: ["mp4", "webm", "mov", "m4v", "ogv"],
+    model: ["glb", "gltf", "stl", "obj", "ply", "3mf", "fbx"],
 };
 
 /**
@@ -122,7 +105,10 @@ export default function filePreviewKind({ name, media_type }: Params): FilePrevi
     const dot = base.lastIndexOf(".");
     const extension = dot > 0 ? base.slice(dot + 1) : "";
 
-    if (extension && ExtensionKinds[extension]) return ExtensionKinds[extension]!;
+    for (const [kind, extensions] of Object.entries(KindExtensions)) {
+        if (extensions.includes(extension)) return kind as FilePreviewKind;
+    }
+
     if (extension && TextExtensions.includes(extension)) return "text";
     if (!extension && TextNames.includes(base)) return "text";
 

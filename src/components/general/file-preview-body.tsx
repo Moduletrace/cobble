@@ -1,8 +1,15 @@
+import { lazy, Suspense } from "react";
+import Loading from "@moduletrace/twui/elements/Loading";
 import Stack from "@moduletrace/twui/layout/Stack";
 import type { FilePreviewKind } from "@/src/utils/file-preview-kind";
 import FilePreviewNotice from "./file-preview-notice";
 import ImageViewer from "./image-viewer";
 import FilePreviewText from "./file-preview-text";
+
+/**
+ * Loaded when a 3D file opens: three.js is too large to come with the rest.
+ */
+const ModelViewer = lazy(() => import("./model-viewer"));
 
 type Props = {
     kind: FilePreviewKind;
@@ -14,7 +21,8 @@ type Props = {
 /**
  * The preview itself, by kind. Media the browser draws itself (images,
  * PDFs, audio, video) load from the file's URL, an image in a viewer with
- * zoom and fits (`ImageViewer`); text kinds are read into
+ * zoom and fits (`ImageViewer`), a 3D model in one that turns it
+ * (`ModelViewer`, which fetches nothing the file names); text kinds are read into
  * the page (`FilePreviewText`). Nothing here runs the file: an SVG shows
  * through `<img>`, which runs no script, and an HTML page in a frame
  * sandboxed twice (the attribute here and the `sandbox` CSP the media
@@ -75,6 +83,20 @@ export default function FilePreviewBody({ kind, name, url, size }: Props) {
                     loop
                 />
             </Stack>
+        );
+    }
+
+    if (kind == "model") {
+        return (
+            <Suspense
+                fallback={
+                    <Stack className="grow w-full items-center justify-center">
+                        <Loading />
+                    </Stack>
+                }
+            >
+                <ModelViewer url={url} name={name} size={size} />
+            </Suspense>
         );
     }
 

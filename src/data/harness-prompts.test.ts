@@ -158,6 +158,15 @@ describe("openRunsNote", () => {
 });
 
 describe("RequestScopeNote", () => {
+    test("no run renders unless the user told it to, and none offers to", () => {
+        for (const can_ask of [true, false]) {
+            expect(RequestScopeNote({ can_ask })).toContain("Never render anything on a computer unless the user explicitly told you to");
+        }
+
+        expect(RequestScopeNote({ can_ask: true })).toContain("Don't offer a render as an option");
+        expect(RequestScopeNote({ can_ask: false })).toContain("say so in your report instead");
+    });
+
     test("sends crew changes and handed-out work through one ask_user card", () => {
         const note = RequestScopeNote({ can_ask: true });
 
