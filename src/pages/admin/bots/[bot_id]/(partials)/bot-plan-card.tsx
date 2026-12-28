@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import MarkdownText from "@/src/components/general/markdown-text";
 import { twMerge } from "tailwind-merge";
 import Button from "@moduletrace/twui/layout/Button";
@@ -10,8 +10,13 @@ import useBotPlan from "../(hooks)/use-bot-plan";
 import botPlanStatusLine from "../(utils)/bot-plan-status-line";
 import announcePlanModeOff from "@/src/utils/plan-mode-event";
 import announceBotPlanChanged from "@/src/utils/bot-plan-changed-event";
-import BotPlanEditModal from "./bot-plan-edit-modal";
 import BotPlanStepRow from "./bot-plan-step-row";
+
+/**
+ * Loaded when the user changes a plan: the conversation page's first load
+ * is held to a budget.
+ */
+const BotPlanEditModal = lazy(() => import("./bot-plan-edit-modal"));
 
 type Props = {
     plan_id: number;
@@ -196,14 +201,16 @@ export default function BotPlanCard({ plan_id }: Props) {
             </Span>
 
             {editing ? (
-                <BotPlanEditModal
-                    view={view}
-                    onSaved={(next) => {
-                        setEditing(false);
-                        setView(next);
-                    }}
-                    onCancel={() => setEditing(false)}
-                />
+                <Suspense>
+                    <BotPlanEditModal
+                        view={view}
+                        onSaved={(next) => {
+                            setEditing(false);
+                            setView(next);
+                        }}
+                        onCancel={() => setEditing(false)}
+                    />
+                </Suspense>
             ) : null}
         </Span>
     );

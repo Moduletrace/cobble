@@ -29,11 +29,13 @@ export default function userAskedQuote({ quote, texts }: Params): boolean {
 }
 
 /**
- * The text as one run of words: markdown emphasis and code markers out,
+ * The text as one run of words: markdown escapes (the composer stores
+ * `ask_bot` as `ask\_bot`), emphasis and code markers out,
  * curly quotes and dashes flattened, whitespace collapsed, lower case.
  */
 export function normalise({ text }: { text: string }): string {
     return text
+        .replace(/\\(?=[^\sa-z0-9])/gi, "")
         .replace(/[`*_~]+/g, "")
         .replace(/[\u2018\u2019]/g, "'")
         .replace(/[\u201c\u201d]/g, `"`)

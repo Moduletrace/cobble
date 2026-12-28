@@ -6,6 +6,7 @@ import Stack from "@moduletrace/twui/layout/Stack";
 import type { BotMessageReactionEmoji } from "@/src/dict/bot-dict";
 import type {
     BotJobUpdateData,
+    BotMemoryUpdatedData,
     BotMessageReactionData,
     BotMessageWithAttachments,
     BotPlanView,
@@ -531,23 +532,25 @@ export default function Conversation() {
     });
 
     /**
-     * A reaction toggled here or in another tab: the pushed list replaces
-     * the message's own.
+     * A reaction toggled here or in another tab, or something from this
+     * conversation saved to the bot's memory (its chip): the pushed fields
+     * replace the message's own.
      */
-    const applyReactions = ({
+    const patchMessage = ({
         message_id,
-        reactions,
-    }: BotMessageReactionData) => {
+        ...fields
+    }: BotMessageReactionData | BotMemoryUpdatedData) => {
         setMessages((prev) =>
             prev.map((message) =>
                 Number(message.id) == message_id
-                    ? { ...message, reactions }
+                    ? { ...message, ...fields }
                     : message,
             ),
         );
     };
 
-    useServerEvent({ event: "server:bot-reaction", onData: applyReactions });
+    useServerEvent({ event: "server:bot-reaction", onData: patchMessage });
+    useServerEvent({ event: "server:bot-memory-updated", onData: patchMessage });
 
     const reactToMessage = async ({
         message_id,
@@ -558,7 +561,7 @@ export default function Conversation() {
     }) => {
         const res = await reactToBotMessage({ message_id, emoji });
 
-        if (res.success && res.singleRes) applyReactions(res.singleRes);
+        if (res.success && res.singleRes) patchMessage(res.singleRes);
     };
 
     /**

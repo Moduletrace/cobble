@@ -4,13 +4,13 @@ import { isUnlimitedLimit } from "./run-limit";
 type Params = {
     kind: GeneralSettingsFieldKind;
     /**
-     * The saved number, or text for a `text` field. `null` and `undefined`
+     * The saved number, or text for a `text` or `toggle` ("on", "off") field. `null` and `undefined`
      * mean the setting was never saved, so the code's default applies.
      */
     value?: number | string | null;
 };
 
-const Units: Record<Exclude<GeneralSettingsFieldKind, "text">, { one: string; many: string }> = {
+const Units: Record<Exclude<GeneralSettingsFieldKind, "text" | "toggle">, { one: string; many: string }> = {
     steps: { one: "step", many: "steps" },
     actions: { one: "action", many: "actions" },
     tokens: { one: "token", many: "tokens" },
@@ -29,7 +29,7 @@ export default function settingValueLabel({ kind, value }: Params): string {
 
     if (isUnlimitedLimit(value)) return "unlimited";
 
-    if (kind == "text") return String(value);
+    if (kind == "text" || kind == "toggle") return String(value);
 
     const number = Number(value);
 

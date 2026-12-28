@@ -8,6 +8,7 @@ import type { BunextPageServerFn } from "@moduletrace/bunext/types";
 import grabRunLimitsOverview from "@/src/functions/backend/db/app-settings/grab-run-limits";
 import grabSkillLimitsOverview from "@/src/functions/backend/db/app-settings/grab-skill-limits";
 import grabHookCallRetentionOverview from "@/src/functions/backend/db/app-settings/grab-hook-events-keep-days";
+import grabMemoryReviewSetting from "@/src/functions/backend/db/app-settings/grab-memory-review-setting";
 import grabBotTraceRetentionOverview from "@/src/functions/backend/db/app-settings/grab-bot-trace-keep-days";
 import grabConnectorSettingsOverview from "@/src/functions/backend/db/connectors/grab-connector-settings-overview";
 import grabLogRetentionOverview from "@/src/functions/backend/db/app-settings/grab-logs-keep-days";
@@ -61,6 +62,7 @@ export default async function grabSettingsServerProps({ req }: Params) {
             skill_limits: await grabSkillLimitsOverview().catch(() => null),
             hook_call_retention: await grabHookCallRetentionOverview().catch(() => null),
             bot_trace_retention: await grabBotTraceRetentionOverview().catch(() => null),
+            memory_review: await grabMemoryReviewSetting().catch(() => null),
             connector_settings: await grabConnectorSettingsOverview().catch(() => null),
             log_retention: await grabLogRetentionOverview().catch(() => null),
             ask_retention: await grabAskRetention().catch(() => null),

@@ -487,6 +487,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     dataType: "INTEGER",
                 },
                 {
+                    fieldName: "memory_reviewed_message_id",
+                    fieldDescription: `The last message the memory review read (\`review-memories\` cron), so none is read twice. Not a foreign key. Null: not reviewed yet`,
+                    dataType: "INTEGER",
+                },
+                {
                     fieldName: "previous_session_id",
                     fieldDescription: `The session this one carries on from (its summary goes into the prompt). Not a foreign key`,
                     dataType: "INTEGER",
@@ -660,6 +665,11 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                     fieldName: "task_ids",
                     fieldDescription: `JSON \`[id, ...]\`: the tracker tasks (\`tasks\`) the run behind a bot message worked on (created, moved along, read in full or handed over, and the task a handed-over job was started for), shown as chips under the message so the user sees which tasks it's about. Not foreign keys: a deleted task's chip is left out. Null: none`,
                     dataType: "TEXT",
+                },
+                {
+                    fieldName: "memory_update_id",
+                    fieldDescription: `What the memory review saved from the conversation up to this bot message (\`bot_memory_updates\`), shown as a chip under it. Not a foreign key`,
+                    dataType: "INTEGER",
                 },
                 {
                     fieldName: "failed_job_id",
@@ -2201,6 +2211,43 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
             indexes: [
                 {
                     indexName: "idx_bot_suggestions_session_id",
+                    indexTableFields: ["session_id"],
+                },
+            ],
+        },
+        {
+            tableName: "bot_memory_updates",
+            tableDescription: `What a memory review added to a bot's memory from a conversation that went quiet, opened from the chip under the message it ends on, where the user can undo each change`,
+            fields: [
+                {
+                    fieldName: "edits",
+                    fieldDescription: `JSON array of { action (add | replace), scope (user | workspace | core), text, old, quote, undone }, in the order they were made; the quote is the user's own words behind it`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "user_id",
+                    fieldDescription: `The user whose conversation it was, who alone reads and undoes it. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "bot_id",
+                    fieldDescription: `The bot whose memory changed. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "session_id",
+                    fieldDescription: `The conversation it was read from. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "workspace_id",
+                    fieldDescription: `The session's workspace; null for the bot's own chat. Not a foreign key`,
+                    dataType: "INTEGER",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_bot_memory_updates_session_id",
                     indexTableFields: ["session_id"],
                 },
             ],

@@ -1,3 +1,4 @@
+import type { MemoryEdit } from "@/src/bots-queue/memory-review/memory-review-schema";
 import type {
     BUN_SQLITE_COBBLE_ALL_TYPEDEFS,
     BUN_SQLITE_COBBLE_BOT_MESSAGES,
@@ -2037,6 +2038,14 @@ export type ConnectorSettingsOverview = {
     max_actions_per_run: number;
 };
 
+/**
+ * Whether bots read quiet conversations for something to remember
+ * (Settings > General, `grab-memory-review-setting.ts`).
+ */
+export type MemoryReviewSettingOverview = {
+    enabled: boolean;
+};
+
 export type BotTraceRetentionOverview = {
     keep_days: number;
     default_days: number;
@@ -2885,6 +2894,27 @@ export type OlderBotMessagesData = {
     };
 };
 
+/**
+ * One change a memory review made, as its modal shows it.
+ */
+export type BotMemoryUpdateEdit = MemoryEdit & {
+    undone?: boolean;
+};
+
+export type BotMemoryUpdateView = {
+    id: number;
+    edits: BotMemoryUpdateEdit[];
+};
+
+/**
+ * Pushed when a memory review saved something from a conversation, so the
+ * message it ends on shows its chip.
+ */
+export type BotMemoryUpdatedData = {
+    message_id: number;
+    memory_update_id: number;
+};
+
 export type BotMessageReactionData = {
     message_id: number;
     reactions: BotMessageReaction[];
@@ -3381,6 +3411,11 @@ export type PagePropsType = {
      */
     bot_trace_retention?: BotTraceRetentionOverview | null;
     /**
+     * Whether bots remember from quiet conversations (the General
+     * settings page).
+     */
+    memory_review?: MemoryReviewSettingOverview | null;
+    /**
      * How many connector actions one run may take, with the code's default
      * (the General settings page).
      */
@@ -3708,6 +3743,11 @@ export const WebSocketEvents = [
      * A message's emoji reactions changed (`data`: `BotMessageReactionData`)
      */
     "server:bot-reaction",
+    /**
+     * A memory review saved something from a conversation (`data`:
+     * `BotMemoryUpdatedData`)
+     */
+    "server:bot-memory-updated",
     /**
      * A running job took a step (`data`: `BotJobUpdateData`)
      */

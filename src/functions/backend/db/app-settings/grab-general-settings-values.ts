@@ -13,6 +13,7 @@ import grabHookCallRetentionOverview from "./grab-hook-events-keep-days";
 import grabBotTraceRetentionOverview from "./grab-bot-trace-keep-days";
 import grabInstallName from "./grab-install-name";
 import grabLogRetentionOverview from "./grab-logs-keep-days";
+import grabMemoryReviewSetting from "./grab-memory-review-setting";
 import grabMessageLengthOverview from "./grab-bot-message-max-chars";
 import grabAttachmentSizeOverview from "./grab-bot-attachment-max-bytes";
 import grabRunLimitsOverview from "./grab-run-limits";
@@ -31,7 +32,7 @@ type RawValues = Record<string, number | string | null>;
  * started shows its new number).
  */
 export default async function grabGeneralSettingsValues(): Promise<GeneralSettingsSectionValues[]> {
-    const [run_limits, skill_limits, hook_calls, run_traces, logs, asks, sessions, messages, storage, computer_workspace, appendix, install_name, connectors, attachments] =
+    const [run_limits, skill_limits, hook_calls, run_traces, logs, asks, sessions, messages, storage, computer_workspace, appendix, install_name, connectors, attachments, memory_review] =
         await Promise.all([
             grabRunLimitsOverview().catch(() => null),
             grabSkillLimitsOverview().catch(() => null),
@@ -47,6 +48,7 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
             grabInstallName().catch(() => ""),
             grabConnectorSettingsOverview().catch(() => null),
             grabAttachmentSizeOverview().catch(() => null),
+            grabMemoryReviewSetting().catch(() => null),
         ]);
 
     const raw: Record<string, RawValues> = {
@@ -63,6 +65,7 @@ export default async function grabGeneralSettingsValues(): Promise<GeneralSettin
         connectors: {
             actions_per_run: connectors?.actions_per_run ?? null,
         },
+        memory: { enabled: memory_review ? (memory_review.enabled ? "on" : "off") : null },
         sessions: { max_messages: sessions?.max_messages ?? null },
         messages: { max_chars: messages?.max_chars ?? null, max_mb: attachments?.max_mb ?? null },
         "skill-limits": {

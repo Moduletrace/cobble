@@ -33,4 +33,9 @@ describe("settingValueLabel", () => {
         expect(settingValueLabel({ kind: "text", value: "" })).toBe("not set yet");
         expect(settingValueLabel({ kind: "steps", value: "abc" })).toBe("not set yet");
     });
+
+    test("a switch reads on or off", () => {
+        expect(settingValueLabel({ kind: "toggle", value: "on" })).toBe("on");
+        expect(settingValueLabel({ kind: "toggle", value: "off" })).toBe("off");
+    });
 });

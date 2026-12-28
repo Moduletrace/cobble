@@ -9,7 +9,8 @@ type Params = {
 /**
  * Deletes sessions with everything their runs left behind, children first
  * (foreign keys are off outside the server process): queue updates, job
- * traces, jobs, what the runs were billed (`token_usages`), job tasks,
+ * traces, jobs, what the runs were billed (`token_usages`), job tasks, memory
+ * review records (the memories stay),
  * reactions, message files, messages, tasks, then the sessions.
  * Files a message carried are unlinked, and their media row is deleted once
  * nothing else points at it. A newer session's `previous_session_id` and a
@@ -106,6 +107,10 @@ export default async function deleteSessionRows({ session_ids }: Params) {
     });
     await BunSQLite.sql({
         sql: `DELETE FROM bot_tasks WHERE session_id IN (${session_placeholders})`,
+        values: ids,
+    });
+    await BunSQLite.sql({
+        sql: `DELETE FROM bot_memory_updates WHERE session_id IN (${session_placeholders})`,
         values: ids,
     });
     await deleteBotPlanRows({ session_ids: ids });

@@ -75,6 +75,15 @@ describe("userAskedQuote", () => {
         ).toBe(false);
     });
 
+    test("markdown escapes the composer stored don't hide the user's words", () => {
+        expect(
+            userAskedQuote({
+                quote: "No not send as a new ask_bot request.",
+                texts: ["No not send as a new ask\\_bot request. Send to the original request."],
+            }),
+        ).toBe(true);
+    });
+
     test("no messages at all matches nothing", () => {
         expect(userAskedQuote({ quote: "create a workspace called Legal", texts: [] })).toBe(false);
     });

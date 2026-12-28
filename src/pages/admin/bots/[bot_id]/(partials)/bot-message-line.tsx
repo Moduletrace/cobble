@@ -1,4 +1,4 @@
-import { memo, useContext } from "react";
+import { lazy, memo, Suspense, useContext } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Row from "@moduletrace/twui/layout/Row";
@@ -22,6 +22,12 @@ import MessageUsageChip from "./message-usage-chip";
 import NeedsYouChip from "./needs-you-chip";
 import PlanModeOffButton from "./plan-mode-off-button";
 import SpeakMessageButton from "./speak-message-button";
+
+/**
+ * Loaded with the first message that has one: few do, and the
+ * conversation page's first load is held to a budget.
+ */
+const MessageMemoryChip = lazy(() => import("./message-memory-chip"));
 
 /**
  * Kept module-level: a new array on every render makes `react-markdown`
@@ -97,6 +103,11 @@ function BotMessageLine({ message, bot_name, at, rerun }: Props) {
             ) : null}
             <MessageTaskChips tasks={message.tasks} />
             {message.plan_id ? <MessagePlanChip plan_id={Number(message.plan_id)} /> : null}
+            {message.memory_update_id ? (
+                <Suspense>
+                    <MessageMemoryChip memory_update_id={Number(message.memory_update_id)} />
+                </Suspense>
+            ) : null}
             {message.id ? (
                 <MessageReactions
                     message_id={message.id}

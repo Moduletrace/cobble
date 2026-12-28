@@ -17,6 +17,7 @@ export type GeneralSettingsFieldKind =
     | "mb"
     | "days"
     | "seconds"
+    | "toggle"
     | "text";
 
 /**
@@ -153,6 +154,15 @@ export const GeneralSettingsSections: GeneralSettingsSection[] = [
         editable_by: "super_admin",
         citable: true,
         fields: [{ key: "max_messages", title: "Start a new session after", kind: "steps" }],
+    },
+    {
+        key: "memory",
+        title: "Memory",
+        description: "Whether a bot reads a conversation that went quiet for something worth remembering, at one model call each.",
+        readable_by: "everyone",
+        editable_by: "super_admin",
+        citable: true,
+        fields: [{ key: "enabled", title: "Remember from quiet conversations", kind: "toggle" }],
     },
     {
         key: "messages",

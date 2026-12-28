@@ -21,6 +21,7 @@ import syncConnectors from "./sync-connectors";
 import pruneConnectorRequests from "./prune-connector-requests";
 import runCronJobs from "./run-cron-jobs";
 import ingestPendingFiles from "./ingest-pending-files";
+import cronReviewMemories from "./review-memories";
 import registerCronJob from "./register-cron-job";
 
 export default function cron() {
@@ -47,6 +48,13 @@ export default function cron() {
         title: "clear-job-steps",
         schedule: "*/5 * * * *",
         task: cronClearJobSteps,
+        quiet: true,
+    });
+
+    registerCronJob({
+        title: "review-memories",
+        schedule: "*/5 * * * *",
+        task: cronReviewMemories,
         quiet: true,
     });
 
