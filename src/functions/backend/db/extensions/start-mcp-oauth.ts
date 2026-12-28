@@ -3,6 +3,7 @@ import mcpOAuthProvider from "@/src/harness/mcp/mcp-oauth-provider";
 import { changeMcpOAuthState } from "@/src/harness/mcp/mcp-oauth-state";
 import AppError from "@/src/utils/app-error";
 import fillTemplate from "@/src/utils/fill-template";
+import mcpOAuthStartError from "@/src/utils/mcp-oauth-start-error";
 import grabMcpServer from "./grab-mcp-server";
 import grabRunEnvs from "./grab-run-envs";
 
@@ -42,9 +43,7 @@ export default async function startMcpOAuth({ mcp_server_id, redirect_url }: Par
     const result = await auth(provider, {
         serverUrl: fillTemplate({ template: server.url, envs: await grabRunEnvs() }),
     }).catch((error: unknown) => {
-        throw new AppError(
-            `Couldn't start the sign-in: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        throw new AppError(mcpOAuthStartError({ error, redirect_url }));
     });
 
     if (result != "REDIRECT" || !authorization_url) {
