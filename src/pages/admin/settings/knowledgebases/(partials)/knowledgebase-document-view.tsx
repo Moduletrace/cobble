@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Loading from "@moduletrace/twui/elements/Loading";
 import Modal from "@moduletrace/twui/elements/Modal";
 import Button from "@moduletrace/twui/layout/Button";
@@ -9,12 +9,17 @@ import Stack from "@moduletrace/twui/layout/Stack";
 import { FileText } from "lucide-react";
 import FilePreviewCode from "@/src/components/general/file-preview-code";
 import FilePreviewMarkdown from "@/src/components/general/file-preview-markdown";
-import FilePreviewModal from "@/src/components/general/file-preview-modal";
 import TopModalEscape from "@/src/components/general/top-modal-escape";
 import { AppData } from "@/src/data/app-data";
 import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
 import type { KnowledgebaseDocument } from "@/src/types";
 import SettingsStatus from "../../(partials)/settings-status";
+
+/**
+ * Lazy like in `FilePreviewLink`: this view comes with the composer, so a
+ * plain import put the whole file preview in every conversation's first load.
+ */
+const FilePreviewModal = lazy(() => import("@/src/components/general/file-preview-modal"));
 
 type Props = {
     document: KnowledgebaseDocument;
@@ -114,13 +119,15 @@ export default function KnowledgebaseDocumentView({ document, onClose }: Props) 
                 )}
             </Modal>
             {original && document.media_id ? (
-                <FilePreviewModal
-                    name={document.name}
-                    url={`/media/${document.media_id}`}
-                    media_type="document"
-                    size={document.size}
-                    onClose={() => set_original(false)}
-                />
+                <Suspense fallback={null}>
+                    <FilePreviewModal
+                        name={document.name}
+                        url={`/media/${document.media_id}`}
+                        media_type="document"
+                        size={document.size}
+                        onClose={() => set_original(false)}
+                    />
+                </Suspense>
             ) : null}
         </>
     );
