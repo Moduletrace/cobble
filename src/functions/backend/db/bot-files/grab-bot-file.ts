@@ -4,6 +4,7 @@ import type {
     BUN_SQLITE_COBBLE_MEDIA,
 } from "@/db/types/db";
 import mediaColumns from "@/src/functions/backend/db/media/media-columns";
+import firstFileInScopes from "./first-file-in-scopes";
 import { canReachScope, type StorageScope } from "@/src/utils/storage-access";
 
 type Params = {
@@ -74,12 +75,7 @@ export default async function grabBotFile({
               });
 
     const rows = res.payload || [];
-    const file =
-        file_id || media_id || named
-            ? rows[0]
-            : scopes
-                  .map((it) => rows.find((row) => row.scope == it.scope && Number(row.owner_id) == Number(it.owner_id)))
-                  .find(Boolean);
+    const file = file_id || media_id || named ? rows[0] : firstFileInScopes({ files: rows, scopes });
 
     if (!file?.id) return null;
 
