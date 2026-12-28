@@ -28,6 +28,7 @@ import PullToRefreshIndicator from "./pull-to-refresh-indicator";
 import QuoteSelectionButton from "./quote-selection-button";
 import ScrollToBottomButton from "./scroll-to-bottom-button";
 import quotableText from "../(utils)/quotable-text";
+import Paper from "@moduletrace/twui/elements/Paper";
 
 type Props = {
     bot: BotWithLastMessage;
@@ -188,7 +189,11 @@ export default function MessageThread({
     const last_bot_id = useMemo(() => {
         const newest = shown[shown.length - 1];
 
-        if (!newest || newest.author != "bot" || isCrewMessage({ message: newest }))
+        if (
+            !newest ||
+            newest.author != "bot" ||
+            isCrewMessage({ message: newest })
+        )
             return null;
 
         return Number(newest.id) || null;
@@ -218,7 +223,11 @@ export default function MessageThread({
      */
     const last_shown = shown[shown.length - 1];
     const unanswered =
-        !awaiting_reply && !receiving && !moved_on && !has_task && last_shown?.author == "user"
+        !awaiting_reply &&
+        !receiving &&
+        !moved_on &&
+        !has_task &&
+        last_shown?.author == "user"
             ? last_shown
             : null;
     const scroll = useThreadScroll({ messages: shown });
@@ -228,7 +237,9 @@ export default function MessageThread({
         at_bottom: scroll.at_bottom,
         on_refresh: onReload,
     });
-    const { selection, clear } = useMessageSelection({ ref: scroll.column_ref });
+    const { selection, clear } = useMessageSelection({
+        ref: scroll.column_ref,
+    });
 
     return (
         <Stack className="relative grow min-h-0 gap-0! items-stretch">
@@ -238,7 +249,9 @@ export default function MessageThread({
                 onScroll={scroll.on_scroll}
             >
                 <Stack
-                    componentRef={scroll.content_ref as RefObject<HTMLDivElement>}
+                    componentRef={
+                        scroll.content_ref as RefObject<HTMLDivElement>
+                    }
                     role="log"
                     aria-live="polite"
                     aria-label={`Conversation with ${bot.name}`}
@@ -286,8 +299,14 @@ export default function MessageThread({
                     {unanswered ? (
                         <UnansweredReplyRow bot={bot} message={unanswered} />
                     ) : null}
+
                     <BotDelegations delegations={delegations || []} />
-                    <BotActiveChats bot={bot} chats={active_chats} show_heading={!status.other_session_id} />
+
+                    <BotActiveChats
+                        bot={bot}
+                        chats={active_chats}
+                        show_heading={!status.other_session_id}
+                    />
                 </Stack>
             </Stack>
             {scroll.jump_visible ? (
@@ -298,7 +317,9 @@ export default function MessageThread({
                 <QuoteSelectionButton
                     selection={selection}
                     onQuote={() => {
-                        onQuote({ text: quotableText({ range: selection.range }) });
+                        onQuote({
+                            text: quotableText({ range: selection.range }),
+                        });
                         clear();
                     }}
                 />
