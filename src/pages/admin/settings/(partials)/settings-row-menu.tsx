@@ -1,7 +1,9 @@
 import { createContext, useState, type ReactNode } from "react";
-import Dropdown from "@moduletrace/twui/elements/Dropdown";
+import Dropdown, {
+    type TWUI_DROPDOWN_PROPS,
+} from "@moduletrace/twui/elements/Dropdown";
 import Button from "@moduletrace/twui/layout/Button";
-import { EllipsisVertical } from "lucide-react";
+import { EllipsisVertical, type LucideIcon } from "lucide-react";
 
 /**
  * Closes the open menu. An item that then asks to confirm, or opens a
@@ -15,6 +17,14 @@ type Props = {
      */
     title: string;
     disabled?: boolean;
+    /**
+     * Where the menu opens; `top-right` for a button at the page's bottom.
+     */
+    position?: TWUI_DROPDOWN_PROPS["position"];
+    /**
+     * The button's icon: three vertical dots unless given.
+     */
+    icon?: LucideIcon;
     children: ReactNode;
 };
 
@@ -23,13 +33,19 @@ type Props = {
  * actions, which open as a menu. An item closes it through
  * `SettingsRowMenuClose` before it confirms or opens a modal.
  */
-export default function SettingsRowMenu({ title, disabled, children }: Props) {
+export default function SettingsRowMenu({
+    title,
+    disabled,
+    position = "bottom-right",
+    icon: Icon = EllipsisVertical,
+    children,
+}: Props) {
     const [open, setOpen] = useState(false);
 
     return (
         <SettingsRowMenuClose.Provider value={() => setOpen(false)}>
             <Dropdown
-                position="bottom-right"
+                position={position}
                 externalOpen={open}
                 externalSetOpen={setOpen}
                 target={
@@ -43,7 +59,7 @@ export default function SettingsRowMenu({ title, disabled, children }: Props) {
                         disabled={disabled}
                         className="shrink-0 p-2! text-ink-secondary dark:text-ink-secondary hover:text-ink hover:dark:text-ink hover:bg-sunken hover:dark:bg-sunken rounded-default transition-colors duration-[var(--m-fast)] focus-visible:ring-2 focus-visible:ring-ink"
                     >
-                        <EllipsisVertical size={16} aria-hidden />
+                        <Icon size={16} aria-hidden />
                     </Button>
                 }
             >

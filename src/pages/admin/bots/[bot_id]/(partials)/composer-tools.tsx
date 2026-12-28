@@ -14,9 +14,9 @@ import {
 } from "../(data)/composer-extensions-copy";
 import ComposerBrowserButton from "./composer-browser-button";
 import ComposerComputerButton from "./composer-computer-button";
+import ComposerMoreMenu from "./composer-more-menu";
 import ComposerPlanButton from "./composer-plan-button";
 import ComposerToolsModal from "./composer-tools-modal";
-import { Dot } from "lucide-react";
 
 type Props = {
     bot: BotWithLastMessage;
@@ -41,7 +41,8 @@ type Props = {
  * bot can use here, one beside it counting the knowledgebases it searches
  * (each opens in a modal, so ten of them don't fill the composer), then the
  * user's browsers here (only once they've added one) and the computer it's
- * on, opening it in the viewer.
+ * on, opening it in the viewer. On a phone only Plan and the tools keep a
+ * button; the rest open from a three-dot menu (`ComposerMoreMenu`).
  */
 export default function ComposerTools({
     bot,
@@ -58,7 +59,12 @@ export default function ComposerTools({
         initial,
     });
 
-    const { computers } = useContext(BotComputersContext);
+    const { computers, openComputer } = useContext(BotComputersContext);
+    const computer = computers[0];
+
+    const [tools_open, set_tools_open] = useState(false);
+    const [knowledge_open, set_knowledge_open] = useState(false);
+    const [browsers_open, set_browsers_open] = useState(false);
 
     const is_knowledge = (item: { kind: string }) =>
         item.kind == "knowledgebase";
@@ -120,6 +126,8 @@ export default function ComposerTools({
                     onConnectorCount={set_connector_count}
                     connector_apps={connector_apps}
                     onConnectorApps={set_connector_apps}
+                    open={tools_open}
+                    setOpen={set_tools_open}
                 />
             ) : null}
 
@@ -133,6 +141,9 @@ export default function ComposerTools({
                     busy={extensions.busy}
                     onAdd={extensions.add}
                     onRemove={extensions.remove}
+                    open={knowledge_open}
+                    setOpen={set_knowledge_open}
+                    trigger_className="hidden md:block"
                 />
             ) : null}
 
@@ -141,10 +152,29 @@ export default function ComposerTools({
                     bot_id={bot.id || 0}
                     bot_name={bot_name}
                     workspace_id={workspace_id}
+                    open={browsers_open}
+                    setOpen={set_browsers_open}
+                    trigger_className="hidden md:block"
                 />
             ) : null}
 
-            <ComposerComputerButton />
+            <ComposerComputerButton className="hidden md:flex" />
+
+            <ComposerMoreMenu
+                knowledge_count={knowledge.attached.length}
+                computer={computer}
+                onKnowledge={
+                    has_knowledge ? () => set_knowledge_open(true) : undefined
+                }
+                onBrowsers={
+                    has_browsers ? () => set_browsers_open(true) : undefined
+                }
+                onComputer={
+                    computer?.id
+                        ? () => openComputer({ computer_id: computer.id || 0 })
+                        : undefined
+                }
+            />
 
             {extensions.status?.error ? (
                 <Span

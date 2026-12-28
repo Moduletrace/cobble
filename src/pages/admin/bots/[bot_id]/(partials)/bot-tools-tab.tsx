@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import useExtensions from "@/src/hooks/use-extensions";
@@ -53,6 +53,7 @@ export default function BotToolsTab({
     open,
 }: Props) {
     const bot_name = bot.name || "this bot";
+    const [browsers_open, set_browsers_open] = useState(false);
     const extensions = useExtensions({
         owner: { bot_id: bot.id || 0, workspace_id },
         owner_name: bot_name,
@@ -139,6 +140,8 @@ export default function BotToolsTab({
                             bot_id={bot.id || 0}
                             bot_name={bot_name}
                             workspace_id={workspace_id}
+                            open={browsers_open}
+                            setOpen={set_browsers_open}
                         />
                     </Stack>
                 ) : null}

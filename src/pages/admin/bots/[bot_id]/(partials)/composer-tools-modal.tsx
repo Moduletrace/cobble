@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import Modal from "@moduletrace/twui/elements/Modal";
 import Button from "@moduletrace/twui/layout/Button";
 import H2 from "@moduletrace/twui/layout/H2";
@@ -85,6 +85,15 @@ type Props = {
      */
     connector_apps?: ConnectorAppIcon[];
     onConnectorApps?: (apps: ConnectorAppIcon[]) => void;
+    /**
+     * Held by the parent, since the composer's phone menu opens it too.
+     */
+    open: boolean;
+    setOpen: Dispatch<SetStateAction<boolean>>;
+    /**
+     * On the button's wrapper, e.g. to leave the button out on a phone.
+     */
+    trigger_className?: string;
 };
 
 /**
@@ -107,8 +116,10 @@ export default function ComposerToolsModal({
     onConnectorCount,
     connector_apps = [],
     onConnectorApps,
+    open,
+    setOpen,
+    trigger_className,
 }: Props) {
-    const [open, setOpen] = useState(false);
     /**
      * The knowledgebase whose documents are read from its row; a read-only
      * look at what the bot searches.
@@ -162,7 +173,9 @@ export default function ComposerToolsModal({
                         {label}
                     </Button>
                 }
-                targetWrapperProps={{ className: "shrink-0" }}
+                targetWrapperProps={{
+                    className: twMerge("shrink-0", trigger_className),
+                }}
                 open={open}
                 setOpen={setOpen}
                 className="max-w-lg bg-paper p-6"
