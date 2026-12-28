@@ -78,6 +78,18 @@ export default async function generateVideo({
         candidates: ordered.map(({ candidate }) => candidate),
         on_success: async ({ candidate, result: made, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                context: {
+                    messages: [
+                        {
+                            role: "user",
+                            content: [
+                                { type: "text", text: prompt },
+                                ...(images || []).map((image) => ({ type: "image" as const, url: image.url })),
+                                ...(videos || []).map((url) => ({ type: "video" as const, url })),
+                            ],
+                        },
+                    ],
+                },
                 call: buildUsageCall({
                     harness: harness_of.get(candidate.key) || "video",
                     candidate,

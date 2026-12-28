@@ -123,12 +123,19 @@ export default async function generateText({
         options: (await grabHarnessSetting({ harness: "text", bot_id, workspace_id })).options,
     });
 
+    /**
+     * The messages as the last candidate tried was sent them (media read
+     * for it, notes added): by `on_success`, the one that answered.
+     */
+    let sent_messages = messages;
+
     const { result, candidate } = await withCandidates<ChatAnswer>({
         harness: "text",
         candidates: resolved,
         prefer_key,
         on_success: async ({ candidate: answered, result: answer, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                context: { messages: sent_messages, tools },
                 call: buildUsageCall({
                     harness: "text",
                     candidate: answered,
@@ -146,29 +153,32 @@ export default async function generateText({
             }),
         run: async (candidate) => {
             const sent_params = isCliProvider(candidate.provider.kind) ? undefined : params || saved_params?.paramsFor(candidate.model);
-            const chat = async ({ read_videos }: { read_videos: boolean }) =>
-                grabHarnessAdapter({
+            const chat = async ({ read_videos }: { read_videos: boolean }) => {
+                sent_messages = await prepareMessagesForModel({
+                    messages,
+                    model: candidate.model,
+                    provider: candidate.provider,
+                    sees_images,
+                    read_videos,
+                    cache: media_cache,
+                    signal,
+                    bot_id,
+                    workspace_id,
+                    read_video,
+                    on_progress,
+                });
+
+                return await grabHarnessAdapter({
                     kind: candidate.provider.kind,
                 }).chat({
                     candidate,
-                    messages: await prepareMessagesForModel({
-                        messages,
-                        model: candidate.model,
-                        provider: candidate.provider,
-                        sees_images,
-                        read_videos,
-                        cache: media_cache,
-                        signal,
-                        bot_id,
-                        workspace_id,
-                        read_video,
-                        on_progress,
-                    }),
+                    messages: sent_messages,
                     tools,
                     max_tokens,
                     params: sent_params,
                     signal,
                 });
+            };
 
             let answer;
 

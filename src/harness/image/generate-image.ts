@@ -78,6 +78,17 @@ export default async function generateImage({
         candidates: ordered.map(({ candidate }) => candidate),
         on_success: async ({ candidate, result: made, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                context: {
+                    messages: [
+                        {
+                            role: "user",
+                            content: [
+                                { type: "text", text: prompt },
+                                ...(references || []).map((url) => ({ type: "image" as const, url })),
+                            ],
+                        },
+                    ],
+                },
                 call: buildUsageCall({
                     harness: harness_of.get(candidate.key) || "image",
                     candidate,

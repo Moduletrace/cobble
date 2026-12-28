@@ -4,7 +4,7 @@ import HarnessError from "../harness-error";
 import grabHarnessAdapter from "../providers/grab-harness-adapter";
 import resolveHarnessCandidates from "../resolve/resolve-harness-candidates";
 import withCandidates from "../resolve/with-candidates";
-import type { HarnessUsage } from "../types";
+import type { HarnessMessage, HarnessUsage } from "../types";
 import grabChatParams from "../text/grab-chat-params";
 import flattenSentParams from "../usage/flatten-sent-params";
 import buildUsageCall from "../usage/build-usage-call";
@@ -54,6 +54,21 @@ export default async function readImage({ url, focus, signal, bot_id, workspace_
         workspace_id,
     });
 
+    const messages: HarnessMessage[] = [
+        {
+            role: "user",
+            content: [
+                {
+                    type: "text",
+                    text: focus
+                        ? `${ReadImagePrompt}\n\nPay special attention to: ${focus}`
+                        : ReadImagePrompt,
+                },
+                { type: "image", url: read_url },
+            ],
+        },
+    ];
+
     const { result } = await withCandidates<{
         text: string;
         usage?: HarnessUsage;
@@ -63,6 +78,7 @@ export default async function readImage({ url, focus, signal, bot_id, workspace_
         candidates,
         on_success: async ({ candidate, result: answer, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                context: { messages },
                 call: buildUsageCall({
                     harness: "vision",
                     candidate,
@@ -87,20 +103,7 @@ export default async function readImage({ url, focus, signal, bot_id, workspace_
                 kind: candidate.provider.kind,
             }).chat({
                 candidate,
-                messages: [
-                    {
-                        role: "user",
-                        content: [
-                            {
-                                type: "text",
-                                text: focus
-                                    ? `${ReadImagePrompt}\n\nPay special attention to: ${focus}`
-                                    : ReadImagePrompt,
-                            },
-                            { type: "image", url: read_url },
-                        ],
-                    },
-                ],
+                messages,
                 params: sent_params,
                 signal: signal || new AbortController().signal,
             });

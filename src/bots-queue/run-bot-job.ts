@@ -49,6 +49,7 @@ const runBotJob: BotJobRunner = async (context) => {
                 workspace_id: job.workspace_id || null,
                 session_id: job.session_id || null,
                 job_id: job.id || null,
+                computer_id: job.computer_id || null,
                 message_id: null,
             },
             task: () =>

@@ -9,7 +9,8 @@ type Params = {
 /**
  * Deletes sessions with everything their runs left behind, children first
  * (foreign keys are off outside the server process): queue updates, job
- * traces, jobs, what the runs were billed (`token_usages`), job tasks, memory
+ * traces, jobs, what the runs were billed (`token_usages`) and
+ * what those calls were sent (`harness_call_contexts` and their parts), job tasks, memory
  * review records (the memories stay),
  * reactions, message files, messages, tasks, then the sessions.
  * Files a message carried are unlinked, and their media row is deleted once
@@ -103,6 +104,14 @@ export default async function deleteSessionRows({ session_ids }: Params) {
 
     await BunSQLite.sql({
         sql: `DELETE FROM token_usages WHERE session_id IN (${session_placeholders})`,
+        values: ids,
+    });
+    await BunSQLite.sql({
+        sql: `DELETE FROM harness_call_contexts WHERE session_id IN (${session_placeholders})`,
+        values: ids,
+    });
+    await BunSQLite.sql({
+        sql: `DELETE FROM harness_call_context_parts WHERE session_id IN (${session_placeholders})`,
         values: ids,
     });
     await BunSQLite.sql({

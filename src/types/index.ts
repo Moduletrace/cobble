@@ -48,6 +48,7 @@ import type { ContainerStatus } from "../dict/computer-dict";
 import type { HostDirectoryAccess } from "../dict/host-directory-dict";
 import type { BotFace, BotKind, BotMessageReactionEmoji } from "../dict/bot-dict";
 import type { BotTraceKind } from "../dict/bot-trace-dict";
+import type { CallContextRole } from "@/src/dict/call-context-dict";
 import type { HarnessCallSettings, TokenUsageSummary } from "../harness/usage/types";
 import type { RunLimit } from "../utils/run-limit";
 import type { McpAuthScheme, McpServerStatus, McpTransport } from "../dict/mcp-dict";
@@ -2752,6 +2753,32 @@ export type MessageTask = {
     id: number;
     title: string;
     status: string;
+};
+
+/**
+ * One part of what a model call was sent, as the Context tab of the call's
+ * modal reads it, in the order the model did.
+ */
+export type CallContextPart = {
+    id: number;
+    role: CallContextRole;
+    /**
+     * The tool's name, for its answer or its definition.
+     */
+    name: string | null;
+    text: string | null;
+    /**
+     * JSON of the rest (`CallContextPartData`).
+     */
+    data: string | null;
+};
+
+export type MessageCallContext = {
+    /**
+     * Empty when none was kept: a call from before contexts were, one whose
+     * context was pruned, or one past the calls a job keeps.
+     */
+    parts: CallContextPart[];
 };
 
 /**

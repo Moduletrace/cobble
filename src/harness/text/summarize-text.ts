@@ -5,7 +5,7 @@ import redactSecrets from "@/src/utils/redact-secrets";
 import grabHarnessAdapter from "../providers/grab-harness-adapter";
 import resolveHarnessCandidates from "../resolve/resolve-harness-candidates";
 import withCandidates from "../resolve/with-candidates";
-import type { HarnessUsage } from "../types";
+import type { HarnessMessage, HarnessUsage } from "../types";
 import buildUsageCall from "../usage/build-usage-call";
 import flattenSentParams from "../usage/flatten-sent-params";
 import recordHarnessUsage from "../usage/record-harness-usage";
@@ -70,6 +70,13 @@ export default async function summarizeText({
             Math.floor((text.length / 3) * AppData.SummarizeOutputShare),
         );
 
+        const messages: HarnessMessage[] = [
+            {
+                role: "user",
+                content: `${SummarizeTextPrompt}${focus ? `\n\nWhat matters most: ${focus}` : ""}\n\nAt most about ${max_tokens} tokens.\n\n<text>\n${input}\n</text>`,
+            },
+        ];
+
         const { result } = await withCandidates<{
             text: string;
             usage?: HarnessUsage;
@@ -79,6 +86,7 @@ export default async function summarizeText({
             candidates,
             on_success: async ({ candidate, result: answer, failed, resting }): Promise<void> =>
                 await recordHarnessUsage({
+                    context: { messages },
                     call: buildUsageCall({
                         harness: "summarize",
                         candidate,
@@ -97,12 +105,7 @@ export default async function summarizeText({
                     kind: candidate.provider.kind,
                 }).chat({
                     candidate,
-                    messages: [
-                        {
-                            role: "user",
-                            content: `${SummarizeTextPrompt}${focus ? `\n\nWhat matters most: ${focus}` : ""}\n\nAt most about ${max_tokens} tokens.\n\n<text>\n${input}\n</text>`,
-                        },
-                    ],
+                    messages,
                     max_tokens,
                     params: sent_params,
                     signal: signal || new AbortController().signal,

@@ -15,3 +15,11 @@ export const SaveBotTraceRetentionRequestSchema = z.object({
 export const BotMessageTraceRequestSchema = z.object({
     message_id: z.coerce.number().int().positive("Pick a message"),
 });
+
+/**
+ * One model call of a message, whose context is wanted.
+ */
+export const MessageCallContextRequestSchema = z.object({
+    message_id: z.coerce.number().int().positive("Pick a message"),
+    call_id: z.coerce.number().int().positive("Pick a call"),
+});

@@ -4,7 +4,9 @@ import type {
     BunSQLiteTables,
 } from "@/db/types/db";
 import { logError } from "@/src/functions/backend/logger";
+import type { HarnessCallContext } from "./call-context-parts";
 import { grabHarnessUsageScope } from "./harness-usage-scope";
+import recordCallContext from "./record-call-context";
 import type { HarnessUsageCall, HarnessUsageScope } from "./types";
 
 type Params = {
@@ -19,6 +21,10 @@ type Params = {
      * reported it cost.
      */
     call: HarnessUsageCall;
+    /**
+     * What the model was sent, kept for the Context tab of the call's modal.
+     */
+    context?: HarnessCallContext;
 };
 
 /**
@@ -31,11 +37,13 @@ type Params = {
  * because the bookkeeping failed. A call without an owner (no scope, no
  * user) is not written at all, since nothing could show it.
  */
-export default async function recordHarnessUsage({ scope, call }: Params) {
+export default async function recordHarnessUsage({ scope, call, context }: Params) {
     const resolved = scope || grabHarnessUsageScope();
     const user_id = Number(resolved?.user_id) || null;
 
     if (!user_id) return;
+
+    let usage_id = 0;
 
     try {
         const row: BUN_SQLITE_COBBLE_TOKEN_USAGES = {
@@ -68,6 +76,8 @@ export default async function recordHarnessUsage({ scope, call }: Params) {
         if (!res.success) {
             throw new Error(res.msg || `The usage wasn't saved.`);
         }
+
+        usage_id = Number(res.postInsertReturn?.insertId) || 0;
     } catch (error: unknown) {
         await logError({
             title: "Model usage not recorded",
@@ -81,6 +91,17 @@ export default async function recordHarnessUsage({ scope, call }: Params) {
             },
         }).catch(() => {});
     }
+
+    if (!usage_id || !context || !resolved) return;
+
+    await recordCallContext({ token_usage_id: usage_id, scope: resolved, context }).catch(async (error: unknown) => {
+        await logError({
+            title: "Model call context not recorded",
+            category: "llm",
+            error,
+            metadata: { token_usage_id: usage_id, harness: call.harness, user_id },
+        }).catch(() => {});
+    });
 }
 
 /**

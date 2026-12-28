@@ -10,7 +10,7 @@ import HarnessError from "../harness-error";
 import grabHarnessAdapter from "../providers/grab-harness-adapter";
 import resolveHarnessCandidates from "../resolve/resolve-harness-candidates";
 import withCandidates from "../resolve/with-candidates";
-import type { HarnessCandidate, HarnessUsage } from "../types";
+import type { HarnessCandidate, HarnessMessage, HarnessUsage } from "../types";
 import grabChatParams from "../text/grab-chat-params";
 import flattenSentParams from "../usage/flatten-sent-params";
 import buildUsageCall from "../usage/build-usage-call";
@@ -152,6 +152,21 @@ async function watchWith({
 }) {
     const saved_params = await grabChatParams({ harness, bot_id, workspace_id });
 
+    const messages: HarnessMessage[] = [
+        {
+            role: "user",
+            content: [
+                {
+                    type: "text",
+                    text: focus
+                        ? `${ReadVideoPrompt}\n\nPay special attention to: ${focus}`
+                        : ReadVideoPrompt,
+                },
+                { type: "video", url },
+            ],
+        },
+    ];
+
     const { result } = await withCandidates<{
         text: string;
         usage?: HarnessUsage;
@@ -161,6 +176,7 @@ async function watchWith({
         candidates,
         on_success: async ({ candidate, result: answer, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                context: { messages },
                 call: buildUsageCall({
                     harness,
                     candidate,
@@ -182,20 +198,7 @@ async function watchWith({
                     kind: candidate.provider.kind,
                 }).chat({
                     candidate,
-                    messages: [
-                        {
-                            role: "user",
-                            content: [
-                                {
-                                    type: "text",
-                                    text: focus
-                                        ? `${ReadVideoPrompt}\n\nPay special attention to: ${focus}`
-                                        : ReadVideoPrompt,
-                                },
-                                { type: "video", url },
-                            ],
-                        },
-                    ],
+                    messages,
                     params: sent_params,
                     signal: signal || new AbortController().signal,
                 });

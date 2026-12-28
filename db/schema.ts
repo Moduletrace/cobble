@@ -23,6 +23,7 @@ import { Harnesses } from "@/src/dict/harness-dict";
 import { HarnessProviderKinds } from "@/src/dict/harness-provider-dict";
 import { BotJobKinds, BotJobUpdateKinds } from "@/src/dict/bot-queue-dict";
 import { BotTraceKinds } from "@/src/dict/bot-trace-dict";
+import { CallContextRoles } from "@/src/dict/call-context-dict";
 import { AppData } from "@/src/data/app-data";
 import { S3MoveStatuses, S3ProviderValues } from "@/src/dict/s3-dict";
 import {
@@ -1399,6 +1400,116 @@ const schema: BUN_SQLITE_DatabaseSchemaType = {
                 {
                     indexName: "idx_bot_job_traces_created_at",
                     indexTableFields: ["created_at"],
+                },
+            ],
+        },
+        {
+            tableName: "harness_call_contexts",
+            tableDescription: `What one model call was sent, for the Context tab of the call's modal: the ordered ids of its parts (\`harness_call_context_parts\`). Written by \`recordCallContext\` with the call's usage row, pruned with the traces after the app setting \`bot_trace_keep_days\``,
+            fields: [
+                {
+                    fieldName: "token_usage_id",
+                    fieldDescription: `The call (token_usages) it went into. No foreign key: the session's deletion and the prune take it`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "session_id",
+                    fieldDescription: `The session the call was for`,
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "bot_sessions",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "harness_call_context_session_fk",
+                    },
+                },
+                {
+                    fieldName: "job_id",
+                    fieldDescription: `The job the call ran for, when it ran for one: only so many calls of a job keep their context`,
+                    dataType: "INTEGER",
+                },
+                {
+                    fieldName: "parts",
+                    fieldDescription: `JSON list of harness_call_context_parts ids, in the order the model got them`,
+                    dataType: "TEXT",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_harness_call_contexts_usage",
+                    indexTableFields: ["token_usage_id"],
+                },
+                {
+                    indexName: "idx_harness_call_contexts_job",
+                    indexTableFields: ["job_id"],
+                },
+                {
+                    indexName: "idx_harness_call_contexts_session",
+                    indexTableFields: ["session_id"],
+                },
+                {
+                    indexName: "idx_harness_call_contexts_created_at",
+                    indexTableFields: ["created_at"],
+                },
+            ],
+        },
+        {
+            tableName: "harness_call_context_parts",
+            tableDescription: `One message or tool definition sent to a model, stored once per session however many calls resend it (every turn resends the whole transcript). Secrets are cut out before it is written`,
+            fields: [
+                {
+                    fieldName: "session_id",
+                    fieldDescription: `The session whose calls share it`,
+                    dataType: "INTEGER",
+                    foreignKey: {
+                        cascadeDelete: true,
+                        destinationTableName: "bot_sessions",
+                        destinationTableColumnName: "id",
+                        destinationTableColumnType: "INTEGER",
+                        foreignKeyName: "harness_call_context_part_session_fk",
+                    },
+                },
+                {
+                    fieldName: "hash",
+                    fieldDescription: `SHA-256 of the stored part, to find it again`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "role",
+                    fieldDescription: `system, user, assistant, tool (a tool's answer) or definition (a tool the call was offered)`,
+                    dataType: "TEXT",
+                    options: CallContextRoles.map((r) => r.value),
+                },
+                {
+                    fieldName: "name",
+                    fieldDescription: `The tool's name, for an answer or a definition`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "text",
+                    fieldDescription: `The text sent; images, audio and video are named, never stored`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "data",
+                    fieldDescription: `JSON of the rest: an assistant turn's tool calls and echoed reasoning, a definition's parameters`,
+                    dataType: "TEXT",
+                },
+                {
+                    fieldName: "used_at",
+                    fieldDescription: `When a call last sent it (refreshed every few hours): the prune goes by this`,
+                    dataType: "INTEGER",
+                },
+            ],
+            indexes: [
+                {
+                    indexName: "idx_harness_call_context_parts_session_hash",
+                    indexTableFields: ["session_id", "hash"],
+                },
+                {
+                    indexName: "idx_harness_call_context_parts_used_at",
+                    indexTableFields: ["used_at"],
                 },
             ],
         },

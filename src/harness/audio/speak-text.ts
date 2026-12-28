@@ -57,6 +57,7 @@ export default async function speakText({
          */
         on_success: async ({ candidate, failed, resting }) =>
             await recordHarnessUsage({
+                context: { messages: [{ role: "user", content: text }] },
                 call: buildUsageCall({
                     harness: "speech",
                     candidate,

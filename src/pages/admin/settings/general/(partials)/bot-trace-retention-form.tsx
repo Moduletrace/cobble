@@ -103,7 +103,7 @@ export default function BotTraceRetentionForm({ retention }: Props) {
                     setStatus(undefined);
                 }}
                 suffix={`days`}
-                info={`A trace keeps up to ${AppData.BotTraceRowsPerJob} entries per run, each cut to ${Math.round(AppData.BotTraceResultMaxChars / 1000)}k characters, so a long time on a busy install grows the database. 0 uses the default (${overview?.default_days ?? ""}).`}
+                info={`A trace keeps up to ${AppData.BotTraceRowsPerJob} entries per run, each cut to ${Math.round(AppData.BotTraceResultMaxChars / 1000)}k characters, and what each model call was sent is kept as long, so a long time on a busy install grows the database. 0 uses the default (${overview?.default_days ?? ""}).`}
             />
             <SettingsSaveBar dirty={dirty} loading={loading} status={status} save_label="Save" onDiscard={discard} />
         </Form>

@@ -55,6 +55,17 @@ export default async function transcribeAudio({
         candidates,
         on_success: async ({ candidate, result: transcript, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                /**
+                 * Named rather than passed: its bytes are never kept.
+                 */
+                context: {
+                    messages: [
+                        {
+                            role: "user",
+                            content: `[Audio: ${audio.format}, ${Math.max(1, Math.round(audio.data.byteLength / 1024)).toLocaleString("en-US")} KB]`,
+                        },
+                    ],
+                },
                 call: buildUsageCall({
                     harness: "transcription",
                     candidate,

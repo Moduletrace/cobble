@@ -75,6 +75,7 @@ export default function MessageDetailsModal({ message_id, tool_log }: Props) {
                 {details ? (
                     <Suspense fallback={<Span>Loading details...</Span>}>
                         <MessageDetailsBody
+                            message_id={message_id}
                             details={details}
                             tool_log={tool_log}
                             jobs={trace.jobs}

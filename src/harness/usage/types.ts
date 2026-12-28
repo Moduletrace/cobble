@@ -22,6 +22,11 @@ export type HarnessUsageScope = {
      */
     job_id?: number | string | null;
     /**
+     * The computer the job runs on, whose envs are secrets to cut out of
+     * the call's kept context.
+     */
+    computer_id?: number | string | null;
+    /**
      * The message it produced, for the ones that produce one.
      */
     message_id?: number | string | null;

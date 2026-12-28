@@ -21,6 +21,7 @@ import MessageToolsRollup from "./message-tools-rollup";
 const MessageCallModal = lazy(() => import("./message-call-modal"));
 
 type Props = {
+    message_id: number;
     details: MessageDetails;
     /**
      * The message's `tool_log`: what its run did, tool by tool.
@@ -39,7 +40,7 @@ type Props = {
  * it used, every call in order (each opening what its turn did) and every
  * call that failed, with why.
  */
-export default function MessageDetailsBody({ details, tool_log, jobs, trace_loading }: Props) {
+export default function MessageDetailsBody({ message_id, details, tool_log, jobs, trace_loading }: Props) {
     const { totals, models, calls, failures, failed_calls, job } = details;
     const { providers, model_names, first_at, job_kind, job_took } = messageDetailsFacts({ details });
     const cached = calls.reduce((sum, call) => sum + call.cached_tokens, 0);
@@ -144,6 +145,7 @@ export default function MessageDetailsBody({ details, tool_log, jobs, trace_load
             {opened_call ? (
                 <Suspense fallback={null}>
                     <MessageCallModal
+                        message_id={message_id}
                         call={opened_call}
                         index={opened}
                         first_at={first_at}

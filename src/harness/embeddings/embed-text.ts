@@ -71,6 +71,7 @@ export default async function embedText({
         candidates,
         on_success: async ({ candidate, result: embedded, failed, resting }): Promise<void> =>
             await recordHarnessUsage({
+                context: { messages: input.map((text) => ({ role: "user" as const, content: text })) },
                 call: buildUsageCall({
                     harness: "embedding",
                     candidate,
