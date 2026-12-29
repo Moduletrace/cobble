@@ -76,6 +76,8 @@ import openBotKnowledgebases from "@/src/harness/tools/knowledgebases/open-bot-k
 import grabKnowledgebaseContext from "@/src/harness/tools/knowledgebases/grab-knowledgebase-context";
 import messagesToTurns from "./messages-to-turns";
 import ensureReplyUserTurn from "./ensure-reply-user-turn";
+import pushClockTurn from "./push-clock-turn";
+import replyLoadedToolNames from "./reply-loaded-tool-names";
 import unsentAnswerMessage from "./unsent-answer-message";
 import isClosingFailureNote from "./is-closing-failure-note";
 import BotJobClosingError from "./bot-job-closing-error";
@@ -333,7 +335,7 @@ export default async function runBotReply({
     const thread_task = await grabSessionTask({ session_id }).catch(() => null);
     const long_session_note =
         session_messages >= Math.ceil(session_max / 2)
-            ? longSessionNote({ messages: session_messages, max: session_max })
+            ? longSessionNote({ max: session_max })
             : "";
 
     /**
@@ -857,18 +859,28 @@ export default async function runBotReply({
                 extensions.note,
                 connectors.lines.length ? ConnectorsNote({ lines: connectors.lines, routers: connectors.routers, direct: connectors.direct }) : "",
                 knowledge_context,
-                `Now: ${new Date().toUTCString()}.`,
             ]
                 .filter(Boolean)
                 .join("\n\n"),
-            messages: ensureReplyUserTurn({
-                turns: await messagesToTurns({ messages: history, user_id }),
-                is_retry,
-                on_plan_step,
+            messages: pushClockTurn({
+                messages: ensureReplyUserTurn({
+                    turns: await messagesToTurns({ messages: history, user_id }),
+                    is_retry,
+                    on_plan_step,
+                }),
             }),
             tools: plan_mode
                 ? gatePlanModeTools({ tools: groupTools({ tools: reply_tools }) })
-                : groupTools({ tools: reply_tools }),
+                : groupTools({
+                      tools: reply_tools,
+                      keep_loaded: replyLoadedToolNames({
+                          has_open_plan: Boolean(plan),
+                          has_task_thread: Boolean(thread_task),
+                          has_coordinator_request: coordinator_requests.length > 0,
+                          is_crew_request: Boolean(asked),
+                      }),
+                  }),
+            defer_own_tools: true,
             max_steps: reply_max_steps,
             max_prompt_tokens: await grabRunMaxPromptTokens(),
             context_budget: await grabContextBudgetTokens(),

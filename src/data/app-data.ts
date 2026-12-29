@@ -932,8 +932,9 @@ export const AppData = {
      * they are both this large and past `HarnessDeferBuiltinToolsShare` of
      * the working context: at 25 tools they were ~33k tokens of every
      * turn, which on a 131k-window model left the conversation about 50k
-     * to work in. Deferring costs a turn to load them, so a model with a
-     * window that holds them comfortably keeps them inline.
+     * to work in. Deferring costs a turn to load them, so a task run on a
+     * window that holds them comfortably keeps them inline; a reply defers
+     * them past this size on any window (`defer_own_tools`).
      */
     HarnessDeferBuiltinToolsMinChars: 20_000,
     /**

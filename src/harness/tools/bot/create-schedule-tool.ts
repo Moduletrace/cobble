@@ -43,7 +43,7 @@ export default function createScheduleTool({ user_id, bot_id, workspace_id, comp
         name: "create_schedule",
         description: `Schedule work to run on its own, again and again or once (the user sees schedules as routines). At every run your instructions are queued as a task for you, ${
             workspace_id ? "in this workspace" : "in your own chat"
-        }, and the result is posted here. Give either schedule (repeating) or run_at (once), never both. The schedule is a cron expression in UTC: 5 fields (minute hour day-of-month month day-of-week, e.g. "0 9 * * MON-FRI" for 09:00 UTC on weekdays, "*/30 * * * *" every 30 minutes) or a nickname (@hourly, @daily, @weekly, @monthly). It's ${new Date().toISOString()} now. Convert the user's local time to UTC; if you don't know their time zone, ask, and remember it. At least ${Math.round(
+        }, and the result is posted here. Give either schedule (repeating) or run_at (once), never both. The schedule is a cron expression in UTC: 5 fields (minute hour day-of-month month day-of-week, e.g. "0 9 * * MON-FRI" for 09:00 UTC on weekdays, "*/30 * * * *" every 30 minutes) or a nickname (@hourly, @daily, @weekly, @monthly). The time now is at the end of this run's first message. Convert the user's local time to UTC; if you don't know their time zone, ask, and remember it. At least ${Math.round(
             AppData.CronJobMinIntervalMs / 60000,
         )} minutes between runs. For work that runs once, give run_at instead: an ISO 8601 date and time with its offset (e.g. "2026-10-21T14:30:00Z"); it runs once then and the schedule deletes itself after that run succeeds (if the run fails, it stays, off, until it's given a new time with update_schedule). ${
             computers.length

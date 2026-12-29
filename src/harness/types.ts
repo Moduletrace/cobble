@@ -123,9 +123,8 @@ export type HarnessTool<Args = any> = {
     deferred?: boolean;
     /**
      * The bot's own tools are named by group (`tasks`, `plans`, `files`,
-     * ...) so a run short of window can keep a whole family out of every
-     * turn and load it by name, while a model with room keeps them all
-     * inline (`groupTools`). Extensions have none: they are deferred whole.
+     * ...) so a reply, or a run short of window, can keep a whole family
+     * out of every turn and load it by name (`groupTools`). Extensions have none: they are deferred whole.
      */
     group?: string;
     /**

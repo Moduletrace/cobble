@@ -65,6 +65,7 @@ import openBotSkills, { type OpenBotSkills } from "@/src/harness/tools/skills/op
 import openBotKnowledgebases from "@/src/harness/tools/knowledgebases/open-bot-knowledgebases";
 import grabBotTools from "@/src/harness/tools/bot/grab-bot-tools";
 import groupTools from "@/src/harness/tools/group-tools";
+import pushClockTurn from "./push-clock-turn";
 import grabCoordinatorKnowledgebaseTools from "@/src/harness/tools/bot/knowledgebases/grab-coordinator-knowledgebase-tools";
 import isHiddenSession from "@/src/functions/backend/db/bot-sessions/is-hidden-session";
 import grabBotSecretTools from "@/src/harness/tools/bot/secrets/grab-bot-secret-tools";
@@ -760,7 +761,7 @@ export default async function runBotTask({
                   signal,
               })
             : "";
-        const opening: HarnessMessage[] = request_note
+        let opening: HarnessMessage[] = request_note
             ? [{ role: "user", content: request_note }, brief]
             : [brief];
 
@@ -771,6 +772,8 @@ export default async function runBotTask({
                 if (turn.role == "user") pushUserTurn({ transcript: opening, content: turn.content });
             }
         }
+
+        opening = pushClockTurn({ messages: opening });
 
         const system = [
             prompt,

@@ -1211,12 +1211,13 @@ export const SessionContinuePrompt = `This conversation is moving into a new ses
 export const SessionSummaryPrompt = `Summarize this conversation for whoever picks it up next: what the user wanted, what was done, decisions made, open questions and anything still in progress. Keep names, numbers, paths and links exactly. Plain markdown bullets, no preamble.`;
 
 /**
- * Told to a reply once its session is long: offer to move on.
+ * Told to a reply once its session is long: offer to move on. It gives no
+ * running count: one that changed with every message broke the prompt cache.
  */
-export function longSessionNote({ messages, max }: { messages: number; max: number }) {
+export function longSessionNote({ max }: { max: number }) {
     return `# Long session
 
-This session has ${messages} messages (a new one starts on its own after ${max}). Every reply re-reads the recent ones, so each costs more as it grows. When the current topic reaches a natural break, or the user moves on to something new, carry the conversation into a fresh session with continue_in_new_session and say so in your answer.`;
+This session is past half its length (a new one starts on its own after ${max} messages). Every reply re-reads the recent ones, so each costs more as it grows. When the current topic reaches a natural break, or the user moves on to something new, carry the conversation into a fresh session with continue_in_new_session and say so in your answer.`;
 }
 
 /**

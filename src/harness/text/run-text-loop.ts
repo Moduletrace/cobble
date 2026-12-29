@@ -93,6 +93,13 @@ type Params = {
      * The tools that save or send the answer are never deferred.
      */
     tools?: HarnessTool[];
+    /**
+     * Defer the bot's own tools whatever the model's window, once they pass
+     * `AppData.HarnessDeferBuiltinToolsMinChars`. For replies, most of which
+     * use hardly any of them; a task run works through many turns, so there
+     * the window decides.
+     */
+    defer_own_tools?: boolean;
     max_steps?: RunLimit;
     /**
      * Prompt tokens the run may spend in all (`grabRunMaxPromptTokens`):
@@ -461,6 +468,7 @@ export default async function runTextLoop({
     max_prompt_tokens,
     unattended = false,
     context_budget,
+    defer_own_tools = false,
     signal = new AbortController().signal,
     stop_signal,
     prefer_key: planned_key,
@@ -511,7 +519,8 @@ export default async function runTextLoop({
      * tools are deferred only when they are heavy *for this model*: at
      * about 33k tokens of definitions they left a 131k-window model less
      * than half its window for the conversation, while a 1M-window model
-     * holds them comfortably and pays a turn to load them for nothing.
+     * holds them comfortably. A reply defers them on any window
+     * (`defer_own_tools`): they were two thirds of its prompt.
      */
     // Tool loading is decided once per run. Leave room for CLI instructions,
     // message framing and subsequent tool results even on a large model window.
@@ -522,7 +531,8 @@ export default async function runTextLoop({
         })) >= antigravityPromptBytes - 16 * 1024;
     const defer_builtin = near_argument_limit || (
         builtin_chars >= AppData.HarnessDeferBuiltinToolsMinChars &&
-        builtin_chars / DefinitionCharsPerToken > start_context.tokens * AppData.HarnessDeferBuiltinToolsShare
+        (defer_own_tools ||
+            builtin_chars / DefinitionCharsPerToken > start_context.tokens * AppData.HarnessDeferBuiltinToolsShare)
     );
     const defer_extensions = near_argument_limit || extension_chars >= AppData.HarnessDeferToolsMinChars;
     const deferrable: HarnessTool[] = [

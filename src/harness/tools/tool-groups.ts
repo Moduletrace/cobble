@@ -1,8 +1,8 @@
 /**
- * The bot's own tools, by family (`groupTools`). A run short of window keeps
- * a whole family out of every turn and the model loads it by name with
- * `load_tools` (`deferredToolsNote`), while a model with room for them keeps
- * every one inline and pays no loading turn at all.
+ * The bot's own tools, by family (`groupTools`). A reply, and a task run
+ * short of window, keeps a whole family out of every turn and the model loads
+ * it by name with `load_tools` (`deferredToolsNote`); a task run with room for
+ * them keeps every one inline.
  *
  * A family is worth a group when it is a coherent thing to load at once:
  * the tracker's tools are used together or not at all, the same for a

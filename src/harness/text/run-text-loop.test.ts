@@ -1207,6 +1207,22 @@ describe("runTextLoop", () => {
         }
     });
 
+    test("defers its own tools on any window when the run asks for it, keeping the ones marked loaded", async () => {
+        const { generate, seen } = scripted([{ text: "Hi." }]);
+        const kept = { ...bulk("read_file", "files"), deferred: false };
+
+        await runTextLoop({
+            system: "s",
+            messages: [{ role: "user", content: "go" }],
+            tools: [remember, kept, ...family],
+            defer_own_tools: true,
+            generate,
+            resolveCandidates,
+        });
+
+        expect(seen[0]!.tools!.map((tool) => tool.name)).toEqual(["remember", "read_file", "load_tools"]);
+    });
+
     test("defers its own tools only once together they take a share of the context", async () => {
         // The same family on a model with room to spare: the turn a load
         // costs is not worth saving 7,000 tokens out of 936,000.
