@@ -288,12 +288,9 @@ Every release publishes a multi-arch image to `ghcr.io/moduletrace/cobble`,
 which is what the installer pulls. Tags are `latest`, the release version,
 `major.minor` and the commit sha.
 
-The same image is copied into `git.tben.me/moduletrace/cobble` by
-`bun run mirror:gitea`, which runs after the build over the VPN (the Gitea
-registry is not on the public internet, so GitHub Actions cannot reach it).
-Install from Gitea with `--image git.tben.me/moduletrace/cobble`, or build from
-source with `docker build -t cobble:local .` and
-`--image cobble --version local --no-pull`.
+GitHub's registry is the only one new releases are published to; Gitea keeps
+the codebase. To build from source instead, use
+`docker build -t cobble:local .` and `--image cobble --version local --no-pull`.
 
 A release is published from a clean `main` with the two scripts, which tag the
 `package.json` version, push and create the release objects:
@@ -304,8 +301,7 @@ scripts/publish-gitea.sh    # or: bun run publish:gitea
 ```
 
 Both take `--version VERSION`, `--dry-run` and `--yes`. Only the GitHub release
-builds the image, and the Gitea registry is filled in afterwards, once that
-build has finished and from the VPN, by `bun run mirror:gitea`; see
+builds the image; the Gitea one publishes the source alone. See
 [RELEASING.md](RELEASING.md) for the full checklist.
 
 ## Development
@@ -350,7 +346,7 @@ adapter over OpenAI-compatible APIs, so any compatible provider works.
 
 See [AGENTS.md](AGENTS.md) for the full architecture, routes, queue, harness and
 data model. CI runs type-check and tests on every push and pull request;
-releases are built by GitHub Actions and pushed to both registries. See
+releases are built by GitHub Actions and pushed to GHCR. See
 [RELEASING.md](RELEASING.md) for the release and launch checklist.
 
 ## Contributing

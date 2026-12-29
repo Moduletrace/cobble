@@ -11,8 +11,6 @@ until v1.0.0.
 
 ## One-time setup
 
-- [ ] `GITEA_USERNAME` and `GITEA_TOKEN` are set as GitHub Actions secrets.
-      The token needs package write on the Gitea `Moduletrace` org.
 - [ ] `scripts/publish-gitea.sh` can reach Gitea: either `GITEA_TOKEN` is
       exported locally, or `tea login add` has been run for the host (the
       script then reads the token from `~/.config/tea/config.yml`). It needs
@@ -23,8 +21,6 @@ until v1.0.0.
       `main` is pushed to both remotes.
 - [ ] The GHCR package is made public after the first image push
       (Settings > Packages > cobble > Change visibility).
-- [ ] The Gitea package needs nothing: package visibility follows the
-      public `Moduletrace` org.
 
 ## Every release
 
@@ -63,23 +59,14 @@ them in that order, since only the GitHub release builds images.
 
 7. [ ] The release workflow builds `linux/amd64` and `linux/arm64` and
        pushes to `ghcr.io/moduletrace/cobble`, the registry the installer
-       defaults to. It does not touch Gitea: that registry is on the VPN,
-       and a GitHub runner cannot reach it.
+       defaults to and the only one images are published to. Gitea keeps the
+       codebase alone.
 8. [ ] Check the manifests:
 
        docker buildx imagetools inspect ghcr.io/moduletrace/cobble:latest
 
 9. [ ] Confirm the GHCR package is public and pull it anonymously.
-10. [ ] Once the build has finished, copy the image into the Gitea registry
-        from the VPN:
-
-        GITEA_TOKEN=... bun run mirror:gitea   # or: scripts/mirror-gitea.sh
-
-        It copies the version and commit tags, plus `latest` and
-        `major.minor` while this release still owns them, and reads every
-        destination digest back. A failure here does not affect the release:
-        the installer keeps working from GHCR.
-11. [ ] Publish the release to Gitea as well:
+10. [ ] Publish the release to Gitea as well (source only, no image):
 
         scripts/publish-gitea.sh                  # or: bun run publish:gitea
 
@@ -87,7 +74,7 @@ them in that order, since only the GitHub release builds images.
         git push gitea main
         git push gitea refs/tags/v0.1.0
 
-12. [ ] Update every install with the one-liner:
+11. [ ] Update every install with the one-liner:
 
         curl -fsSL https://url.moduletrace.com/cobble | sudo bash
 

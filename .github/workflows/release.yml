@@ -3,10 +3,8 @@ name: Release image
 # Builds and pushes the multi-arch image to GHCR, the registry the installer
 # defaults to.
 #
-# The Gitea registry is on a VPN, which a GitHub runner can never reach, so CI
-# does not touch it at all: `scripts/mirror-gitea.sh` copies a release into it
-# from the VPN side, in parallel and after the fact. Keeping the two apart is
-# what makes a registry outage unable to fail a release.
+# GHCR is the only registry the images are published to: Gitea keeps the
+# codebase and its release objects, never an image.
 on:
   release:
     types: [published]
@@ -51,10 +49,9 @@ jobs:
           echo "version=$(sed -n -E 's/^[[:space:]]*"version": "([^"]+)",?$/\1/p' package.json | head -n1)" >> "$GITHUB_OUTPUT"
 
       # The same four tags for every kind of build: a release gets its own
-      # version plus the moving `latest` and `major.minor`, so that
-      # scripts/mirror-gitea.sh can copy whichever of them still belong to
-      # it, and a dispatch build gets the commit tag only, since it is not a
-      # release and must not move `latest`.
+      # version plus the moving `latest` and `major.minor`, and a dispatch
+      # build gets the commit tag only, since it is not a release and must
+      # not move `latest`.
       - name: Work out image tags
         id: tags
         env:

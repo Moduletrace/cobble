@@ -7,11 +7,9 @@
 # package.json version, pushes main and the tag to the `gitea` remote, then
 # creates the Gitea release over the API.
 #
-# Gitea has no release workflow, so nothing is built here: the image is built
-# once by .github/workflows/release.yml and copied into the Gitea registry by
-# scripts/mirror-gitea.sh, run from the VPN side, since a GitHub runner can
-# never reach it. This script only publishes the source and the release
-# object.
+# Gitea keeps only the codebase: this script publishes the source and the
+# release object. The images are built by .github/workflows/release.yml and
+# live in GHCR alone.
 #
 # The token comes from GITEA_TOKEN, or from the Gitea section of ~/.config/tea
 # if the tea CLI is installed. It needs the `write:repository` scope on the
@@ -222,5 +220,4 @@ else
 fi
 
 print_release_summary "$REMOTE" "$BRANCH" "https://${REMOTE_HOST}/${REPO_SLUG}/releases/tag/$TAG"
-printf '\nThe image is built by the GitHub release, which cannot reach this registry.\nOnce that build has finished, copy it in over the VPN with:\n'
-printf '    bun run mirror:gitea\n'
+printf '\nGitea keeps only the codebase; the images are built by the GitHub release.\n'

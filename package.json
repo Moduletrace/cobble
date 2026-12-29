@@ -22,8 +22,7 @@
         "build:cli": "bun src/scripts/build-cli-image.ts",
         "test:cli:live": "bun scripts/cli-providers/live.ts",
         "publish:github": "bash scripts/publish-github.sh",
-        "publish:gitea": "bash scripts/publish-gitea.sh",
-        "mirror:gitea": "bash scripts/mirror-gitea.sh"
+        "publish:gitea": "bash scripts/publish-gitea.sh"
     },
     "devDependencies": {
         "@next/mdx": "^16.3.0",
