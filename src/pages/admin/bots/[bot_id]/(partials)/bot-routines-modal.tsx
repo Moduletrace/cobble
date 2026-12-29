@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import useOpenOnCommand from "@/src/hooks/use-open-on-command";
 import Modal from "@moduletrace/twui/elements/Modal";
 import H2 from "@moduletrace/twui/layout/H2";
-import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
 import Button from "@moduletrace/twui/layout/Button";
 import { Clock } from "lucide-react";
 import type { BUN_SQLITE_COBBLE_WORKSPACES } from "@/db/types/db";
 import type { BotWithLastMessage, CronJobWithNames } from "@/src/types";
-import HandOverForm from "@/src/components/general/hand-over-form";
+import RoutineDetailModal from "@/src/components/general/routine-detail-modal";
 import RoutineEditModal from "@/src/components/general/routine-edit-modal";
+import RoutineHandOverModal from "@/src/components/general/routine-hand-over-modal";
 import RoutineRow from "@/src/components/general/routine-row";
 import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
 import SettingsList from "@/src/pages/admin/settings/(partials)/settings-list";
@@ -44,6 +44,7 @@ export default function BotRoutinesModal({ bot, workspace, menu, on_open, comman
     const [open, set_open] = useState(false);
 
     useOpenOnCommand({ command, on_fire: () => set_open(true) });
+    const [opened_id, set_opened_id] = useState<number>();
     const [editing, set_editing] = useState<CronJobWithNames>();
     const [handing, set_handing] = useState<CronJobWithNames>();
     const [busy, set_busy] = useState(false);
@@ -54,6 +55,7 @@ export default function BotRoutinesModal({ bot, workspace, menu, on_open, comman
         enabled: open,
     });
 
+    const opened = routines.find((item) => item.id == opened_id);
     const name = bot.name || "This bot";
     const place = workspace?.name || "this workspace";
     const title = workspace?.id ? `${place} routines` : `${name}'s routines`;
@@ -131,6 +133,7 @@ export default function BotRoutinesModal({ bot, workspace, menu, on_open, comman
                     set_open(next);
 
                     if (!next) {
+                        set_opened_id(undefined);
                         set_editing(undefined);
                         set_handing(undefined);
                         set_status(undefined);
@@ -139,82 +142,52 @@ export default function BotRoutinesModal({ bot, workspace, menu, on_open, comman
                 className="max-w-xl bg-paper p-6"
             >
                 <Stack className="w-full gap-1! items-stretch">
-                    <Row className="w-full gap-2! flex-nowrap items-center">
-                        <H2 className="grow text-lg! leading-6! tracking-normal! font-bold text-ink">
-                            {handing ? `Hand over ${handing.title || "the routine"}` : title}
-                        </H2>
-                        {handing ? (
-                            <Button
-                                title="Back to the list"
-                                type="button"
-                                variant="ghost"
-                                color="gray"
-                                size="small"
-                                onClick={() => {
-                                    set_handing(undefined);
-                                    set_status(undefined);
-                                }}
-                                className="px-2! text-[12px]"
-                            >
-                                Back
-                            </Button>
-                        ) : null}
-                    </Row>
+                    <H2 className="text-lg! leading-6! tracking-normal! font-bold text-ink">{title}</H2>
                     <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                        {handing
-                              ? `It keeps its schedule and where it runs; from then on its results land in the new bot's conversation.`
-                              : workspace?.id
-                              ? `Work ${name} does on a schedule in ${place}. Each run is a task, and its result lands here.`
-                              : `Work ${name} does on its own, on a schedule. Each run is a task, and its result lands here.`}
+                        {workspace?.id
+                            ? `Work ${name} does on a schedule in ${place}. Each run is a task, and its result lands here.`
+                            : `Work ${name} does on its own, on a schedule. Each run is a task, and its result lands here.`}
                     </Span>
                 </Stack>
 
                 <Stack className="mt-4 max-h-[55vh] w-full gap-0! items-stretch overflow-y-auto">
-                    {handing ? (
-                        <HandOverForm<CronJobWithNames>
-                            key={handing.id}
-                            what={`"${handing.title}"`}
-                            targets_path="routines/hand-over-targets"
-                            submit_path="routines/hand-over-routine"
-                            body={{ cron_job_id: handing.id }}
-                            onCancel={() => set_handing(undefined)}
-                            onHandedOver={({ saved, msg }) => {
-                                setRoutines((prev) => dropRoutine({ routines: prev, cron_job_id: saved.id }));
-                                set_handing(undefined);
-                                set_status({ success: true, msg });
-                            }}
-                        />
-                    ) : (
-                        <SettingsList
-                            is_empty={!routines.length}
-                            empty={loading ? "Loading routines..." : error || "No routines here yet."}
-                        >
-                            {routines.map((cron_job) => (
-                                <RoutineRow
-                                    key={cron_job.id}
-                                    cron_job={cron_job}
-                                    compact
-                                    busy={busy}
-                                    onToggle={() => toggle({ cron_job }).catch(() => {})}
-                                    onEdit={() => set_editing(cron_job)}
-                                    onOpen={() => set_editing(cron_job)}
-                                    onHandOver={() => set_handing(cron_job)}
-                                    onDelete={() => remove({ cron_job }).catch(() => {})}
-                                />
-                            ))}
-                        </SettingsList>
-                    )}
+                    <SettingsList
+                        is_empty={!routines.length}
+                        empty={loading ? "Loading routines..." : error || "No routines here yet."}
+                    >
+                        {routines.map((cron_job) => (
+                            <RoutineRow
+                                key={cron_job.id}
+                                cron_job={cron_job}
+                                compact
+                                busy={busy}
+                                onToggle={() => toggle({ cron_job }).catch(() => {})}
+                                onEdit={() => set_editing(cron_job)}
+                                onOpen={() => set_opened_id(Number(cron_job.id))}
+                                onHandOver={() => set_handing(cron_job)}
+                                onDelete={() => remove({ cron_job }).catch(() => {})}
+                            />
+                        ))}
+                    </SettingsList>
                 </Stack>
 
                 <Stack className="mt-3 gap-1! items-stretch">
                     <SettingsStatus status={status} />
-                    {handing ? null : (
-                        <Span className="text-[12px] leading-4 text-ink-secondary">
-                            {`Ask ${name} in chat to set one up, or change one here.`}
-                        </Span>
-                    )}
+                    <Span className="text-[12px] leading-4 text-ink-secondary">
+                        {`Ask ${name} in chat to set one up, or change one here.`}
+                    </Span>
                 </Stack>
             </Modal>
+            <RoutineDetailModal
+                cron_job={opened}
+                busy={busy}
+                problem={status?.error ? status.msg : undefined}
+                onClose={() => set_opened_id(undefined)}
+                onToggle={() => opened && toggle({ cron_job: opened }).catch(() => {})}
+                onEdit={() => set_editing(opened)}
+                onHandOver={() => set_handing(opened)}
+                onDelete={() => opened && remove({ cron_job: opened }).catch(() => {})}
+            />
             <RoutineEditModal
                 cron_job={editing}
                 onClose={() => set_editing(undefined)}
@@ -222,6 +195,15 @@ export default function BotRoutinesModal({ bot, workspace, menu, on_open, comman
                     replace({ cron_job });
                     set_editing(undefined);
                     set_status({ success: true, msg: "Saved." });
+                }}
+            />
+            <RoutineHandOverModal
+                cron_job={handing}
+                onClose={() => set_handing(undefined)}
+                onHandedOver={({ saved, msg }) => {
+                    setRoutines((prev) => dropRoutine({ routines: prev, cron_job_id: saved.id }));
+                    set_handing(undefined);
+                    set_status({ success: true, msg });
                 }}
             />
         </>

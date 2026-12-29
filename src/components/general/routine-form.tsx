@@ -5,6 +5,7 @@ import Select from "@moduletrace/twui/form/Select";
 import CodeEditor from "@/src/components/general/code-editor";
 import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
 import AddFormActions from "@/src/layouts/bots/(partials)/add-form-actions";
+import describeCronSchedule from "@/src/utils/describe-cron-schedule";
 import datetimeLocalValue from "@/src/utils/datetime-local-value";
 import type { CronJobWithNames } from "@/src/types";
 
@@ -40,6 +41,8 @@ export default function RoutineForm({ cron_job, onCancel, onSaved }: Props) {
     );
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string>();
+
+    const schedule_words = describeCronSchedule({ schedule });
 
     const submit = async () => {
         if (loading) return;
@@ -117,7 +120,7 @@ export default function RoutineForm({ cron_job, onCancel, onSaved }: Props) {
                     autoComplete="off"
                     placeholder="0 9 * * MON-FRI"
                     defaultValue={schedule}
-                    info="Cron, in UTC: minute hour day month weekday, or @hourly, @daily, @weekly."
+                    info={`${schedule_words ? `${schedule_words}. ` : ""}Cron, in UTC: minute hour day month weekday, or @hourly, @daily, @weekly.`}
                     onChange={(e) => setSchedule(e.target.value)}
                 />
             )}

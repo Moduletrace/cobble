@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Checkbox from "@moduletrace/twui/form/Checkbox";
 import Form from "@moduletrace/twui/form/Form";
-import Select from "@moduletrace/twui/form/Select";
+import SearchSelect from "@moduletrace/twui/form/SearchSelect";
 import Textarea from "@moduletrace/twui/form/Textarea";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
@@ -37,7 +37,8 @@ type Props<T> = {
 
 /**
  * Picks the bot a task or routine goes to (the ones already where it runs,
- * loaded when the form opens) and hands it over. Shared by the task panel
+ * loaded when the form opens, searched by name; none picked for the user
+ * unless there is only one) and hands it over. Shared by the task panel
  * and both routine lists.
  */
 export default function HandOverForm<T extends { [k: string]: any }>({
@@ -68,7 +69,7 @@ export default function HandOverForm<T extends { [k: string]: any }>({
             const list = (res.payload || []) as HandOverTarget[];
 
             setTargets(list);
-            setBotId(list[0]?.id);
+            setBotId(list.length == 1 ? list[0]?.id : undefined);
         });
     }, [targets_path]);
 
@@ -113,12 +114,19 @@ export default function HandOverForm<T extends { [k: string]: any }>({
                 {!targets ? (
                     <Span className="text-[13px] leading-[18px] text-ink-secondary">Loading the bots...</Span>
                 ) : targets.length ? (
-                    <Select
-                        key={targets.length}
+                    <SearchSelect
+                        id="hand-over-bot"
+                        title="Hand over to"
                         label="Hand over to"
                         showLabel
-                        options={targets.map((it) => ({ title: it.name, value: String(it.id), default: it.id == bot_id }))}
-                        changeHandler={(value) => setBotId(Number(value))}
+                        placeholder="Search the bots"
+                        disabled={loading}
+                        options={targets.map((it) => ({ title: it.name, value: String(it.id) }))}
+                        defaultValues={targets.length == 1 ? [String(targets[0]!.id)] : undefined}
+                        changeHandler={(value) => {
+                            setBotId(Number(value) || undefined);
+                            setError(undefined);
+                        }}
                     />
                 ) : (
                     <Span className="text-[13px] leading-[18px] text-ink-secondary">

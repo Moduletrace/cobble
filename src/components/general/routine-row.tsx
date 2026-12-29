@@ -6,9 +6,12 @@ import SettingsListRow from "@/src/pages/admin/settings/(partials)/settings-list
 import SettingsRowMenu from "@/src/pages/admin/settings/(partials)/settings-row-menu";
 import SettingsRowMenuItem from "@/src/pages/admin/settings/(partials)/settings-row-menu-item";
 import SettingsRowMenuPanel from "@/src/pages/admin/settings/(partials)/settings-row-menu-panel";
+import routineState from "@/src/utils/routine-state";
 import routineSubtitle from "@/src/utils/routine-subtitle";
 import conversationHref from "@/src/utils/conversation-href";
+import useRoutineChat from "@/src/hooks/use-routine-chat";
 import BotAvatar from "./bot-avatar";
+import RowIconButton from "./row-icon-button";
 
 type Props = {
     cron_job: CronJobWithNames;
@@ -16,7 +19,7 @@ type Props = {
     onToggle: () => void;
     onEdit: () => void;
     /**
-     * What clicking its name does: opens it for editing, over the list.
+     * What clicking its name does: opens its own modal, over the list.
      */
     onOpen?: () => void;
     onDelete: () => void;
@@ -34,9 +37,10 @@ type Props = {
 /**
  * One routine: its bot's avatar, its name (Paused or Done when it is, or
  * Needs a new time for a one-off whose run didn't succeed), whose it is
- * and when it runs, then a menu with Thread (the session its latest run
- * left its messages in), Chat, Pause or Resume (Reschedule, which edits
- * it, for that one-off), Edit, Hand over and Delete.
+ * and when it runs, then a button that opens its chat (its newest thread,
+ * made then when it has none yet) and a menu with Chat (its bot's), Pause or
+ * Resume (Reschedule, which edits it, for that one-off), Edit, Hand over and
+ * Delete.
  */
 export default function RoutineRow({
     cron_job,
@@ -48,22 +52,13 @@ export default function RoutineRow({
     onHandOver,
     compact,
 }: Props) {
+    const chat = useRoutineChat({ cron_job });
     const title = cron_job.title || `Routine ${cron_job.id}`;
-    const done = Boolean(cron_job.max_runs && Number(cron_job.run_count || 0) >= cron_job.max_runs);
-    const needs_time = Boolean(
-        cron_job.run_at && !cron_job.enabled && (Number(cron_job.run_count || 0) > 0 || cron_job.last_error),
-    );
+    const { needs_time, label } = routineState({ cron_job });
     const chat_url = conversationHref({
         bot_id: cron_job.bot_id!,
         workspace_id: cron_job.workspace_id,
     });
-    const thread_url = cron_job.latest_session_id
-        ? conversationHref({
-              bot_id: cron_job.bot_id!,
-              workspace_id: cron_job.workspace_id,
-              session_id: cron_job.latest_session_id,
-          })
-        : null;
 
     return (
         <SettingsListRow
@@ -76,23 +71,25 @@ export default function RoutineRow({
             }
             title={title}
             onOpen={onOpen}
-            badge={cron_job.enabled ? undefined : needs_time ? "Needs a new time" : done ? "Done" : "Paused"}
-            subtitle={routineSubtitle({
-                cron_job,
-                show_bot: !compact,
-                show_workspace: !compact,
-            })}
+            badge={label}
+            subtitle={
+                chat.problem ||
+                routineSubtitle({
+                    cron_job,
+                    show_bot: !compact,
+                    show_workspace: !compact,
+                })
+            }
         >
+            <RowIconButton
+                icon={MessagesSquare}
+                title={`Open ${title}'s chat`}
+                href={chat.href}
+                loading={chat.opening}
+                onClick={chat.open}
+            />
             <SettingsRowMenu title={`${title} menu`} disabled={busy}>
                 <SettingsRowMenuPanel>
-                    {thread_url ? (
-                        <SettingsRowMenuItem
-                            icon={MessagesSquare}
-                            title="Thread"
-                            description={`Open ${title}'s latest thread: what its runs left there, where you can chat with ${cron_job.bot_name || "the bot"}`}
-                            href={thread_url}
-                        />
-                    ) : null}
                     {compact ? null : (
                         <SettingsRowMenuItem
                             icon={MessageCircle}

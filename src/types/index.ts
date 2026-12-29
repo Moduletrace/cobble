@@ -163,7 +163,7 @@ export type CronJobWithNames = BUN_SQLITE_COBBLE_CRON_JOBS & {
     bot_image_media_id?: number | null;
     workspace_name?: string | null;
     /**
-     * The session its latest run left its messages in, for its thread.
+     * Its newest thread with its bot where it runs, for its chat button.
      */
     latest_session_id?: number | null;
 };

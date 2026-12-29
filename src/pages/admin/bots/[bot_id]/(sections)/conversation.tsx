@@ -653,7 +653,11 @@ export default function Conversation() {
                                     plan_mode={plan_mode}
                                 />
                                 {session_routine_id ? (
-                                    <SessionRoutineBar key={session_routine_id} cron_job_id={session_routine_id} />
+                                    <SessionRoutineBar
+                                        key={session_routine_id}
+                                        cron_job_id={session_routine_id}
+                                        session_id={session_id || undefined}
+                                    />
                                 ) : null}
                                 {session_hook_id ? (
                                     <SessionHookBar key={session_hook_id} hook_id={session_hook_id} />

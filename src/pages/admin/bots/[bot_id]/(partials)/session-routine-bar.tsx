@@ -1,37 +1,67 @@
 import { useState } from "react";
-import HandOverForm from "@/src/components/general/hand-over-form";
+import { Clock } from "lucide-react";
+import RoutineDetailModal from "@/src/components/general/routine-detail-modal";
 import RoutineEditModal from "@/src/components/general/routine-edit-modal";
-import RoutineRow from "@/src/components/general/routine-row";
+import RoutineHandOverModal from "@/src/components/general/routine-hand-over-modal";
+import RoutineQuickActions from "@/src/components/general/routine-quick-actions";
 import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
-import AddModalShell from "@/src/layouts/bots/(partials)/add-modal-shell";
+import routineState from "@/src/utils/routine-state";
+import routineSubtitle from "@/src/utils/routine-subtitle";
 import type { CronJobWithNames } from "@/src/types";
 import useSessionAnchor from "../(hooks)/use-session-anchor";
-import SessionAnchorFrame from "./session-anchor-frame";
+import SessionAnchorBar from "./session-anchor-bar";
 
 type Props = {
     cron_job_id: number;
+    /**
+     * The session on screen.
+     */
+    session_id?: number;
 };
 
 /**
- * Pinned above a routine's thread: the routine's own list row, so its title
- * opens it for editing and its menu holds what the routines modal's does
- * (Thread, Pause or Resume, Edit, Hand over, Delete).
+ * Pinned above a routine's thread: the routine, whether it is on and when it
+ * runs, with Pause or Resume (Reschedule for a one-off that needs a new time)
+ * and Edit at hand. Its title opens the routine itself
+ * (`RoutineDetailModal`), where the rest of its actions are.
  */
-export default function SessionRoutineBar({ cron_job_id }: Props) {
+export default function SessionRoutineBar({ cron_job_id, session_id }: Props) {
+    const [opened, setOpened] = useState(false);
     const [editing, setEditing] = useState(false);
     const [handing, setHanding] = useState(false);
-    const { row, setRow, busy, problem, act } = useSessionAnchor<CronJobWithNames>({
-        path: "routines/get-routine",
-        query: "cron_job_id",
-        id: cron_job_id,
-    });
+    const { row, setRow, busy, problem, act } =
+        useSessionAnchor<CronJobWithNames>({
+            path: "routines/get-routine",
+            query: "cron_job_id",
+            id: cron_job_id,
+        });
 
     if (!row) return null;
 
-    const remove = async () => {
-        if (!window.confirm(`Delete the routine "${row.title}"? A run already started carries on.`)) return;
+    const title = row.title || `Routine ${row.id}`;
+    const { label } = routineState({ cron_job: row });
 
-        const res = await postAdminApi({ path: "routines/delete-routine", body: { cron_job_id: row.id } });
+    const toggle = () =>
+        act({
+            save: () =>
+                postAdminApi<CronJobWithNames>({
+                    path: "routines/update-routine",
+                    body: { cron_job_id: row.id, enabled: !row.enabled },
+                }),
+        }).catch(() => {});
+
+    const remove = async () => {
+        if (
+            !window.confirm(
+                `Delete the routine "${row.title}"? A run already started carries on.`,
+            )
+        )
+            return;
+
+        const res = await postAdminApi({
+            path: "routines/delete-routine",
+            body: { cron_job_id: row.id },
+        });
 
         /**
          * Its thread stays, without a routine to pin.
@@ -41,26 +71,40 @@ export default function SessionRoutineBar({ cron_job_id }: Props) {
 
     return (
         <>
-            <SessionAnchorFrame>
-                <RoutineRow
-                    cron_job={problem ? { ...row, last_error: problem } : row}
-                    compact
+            <SessionAnchorBar
+                icon={<Clock size={20} aria-hidden />}
+                title={title}
+                onOpen={() => setOpened(true)}
+                status={label}
+                tone={label == "Done" ? "success" : "warning"}
+                subtitle={
+                    problem ||
+                    routineSubtitle({
+                        cron_job: row,
+                        show_bot: false,
+                        show_workspace: false,
+                    })
+                }
+            >
+                <RoutineQuickActions
+                    cron_job={row}
                     busy={busy}
-                    onToggle={() =>
-                        act({
-                            save: () =>
-                                postAdminApi<CronJobWithNames>({
-                                    path: "routines/update-routine",
-                                    body: { cron_job_id: row.id, enabled: !row.enabled },
-                                }),
-                        }).catch(() => {})
-                    }
+                    onToggle={toggle}
                     onEdit={() => setEditing(true)}
-                    onOpen={() => setEditing(true)}
-                    onHandOver={() => setHanding(true)}
-                    onDelete={() => remove().catch(() => {})}
+                    compact
                 />
-            </SessionAnchorFrame>
+            </SessionAnchorBar>
+            <RoutineDetailModal
+                cron_job={opened ? row : null}
+                busy={busy}
+                problem={problem}
+                in_session_id={session_id}
+                onClose={() => setOpened(false)}
+                onToggle={toggle}
+                onEdit={() => setEditing(true)}
+                onHandOver={() => setHanding(true)}
+                onDelete={() => remove().catch(() => {})}
+            />
             <RoutineEditModal
                 cron_job={editing ? row : undefined}
                 onClose={() => setEditing(false)}
@@ -69,25 +113,14 @@ export default function SessionRoutineBar({ cron_job_id }: Props) {
                     setEditing(false);
                 }}
             />
-            <AddModalShell
-                open={handing}
-                setOpen={(open) => !open && setHanding(false)}
-                title={`Hand over ${row.title || "the routine"}`}
-                description="It keeps its schedule and where it runs. Its thread stays with the bot it was in; the new bot starts a thread of its own."
-            >
-                <HandOverForm<CronJobWithNames>
-                    key={row.id}
-                    what={`"${row.title}"`}
-                    targets_path="routines/hand-over-targets"
-                    submit_path="routines/hand-over-routine"
-                    body={{ cron_job_id: row.id }}
-                    onCancel={() => setHanding(false)}
-                    onHandedOver={() => {
-                        setHanding(false);
-                        setRow(null);
-                    }}
-                />
-            </AddModalShell>
+            <RoutineHandOverModal
+                cron_job={handing ? row : null}
+                onClose={() => setHanding(false)}
+                onHandedOver={() => {
+                    setHanding(false);
+                    setRow(null);
+                }}
+            />
         </>
     );
 }

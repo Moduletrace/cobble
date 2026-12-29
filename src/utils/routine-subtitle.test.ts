@@ -16,7 +16,7 @@ describe("routineSubtitle", () => {
                 },
                 now,
             }),
-        ).toBe("Scout · Launch · 0 9 * * * UTC · next in 30m");
+        ).toBe("Scout · Launch · Every day at 09:00 UTC (0 9 * * *) · next in 30m");
     });
 
     test("shows the last error instead, and no next run when paused", () => {
@@ -25,9 +25,9 @@ describe("routineSubtitle", () => {
                 cron_job: { bot_name: "Scout", schedule: "@daily", enabled: 0, next_run_at: now, last_error: "Skipped a run." },
                 now,
             }),
-        ).toBe("Scout · @daily UTC · Skipped a run.");
+        ).toBe("Scout · Every day at 00:00 UTC (@daily) · Skipped a run.");
         expect(routineSubtitle({ cron_job: { bot_name: "Scout", schedule: "@daily", enabled: 0, next_run_at: now }, now })).toBe(
-            "Scout · @daily UTC",
+            "Scout · Every day at 00:00 UTC (@daily)",
         );
     });
 
@@ -45,7 +45,7 @@ describe("routineSubtitle", () => {
                 show_bot: false,
                 show_workspace: false,
             }),
-        ).toBe("0 9 * * * UTC · next in 30m");
+        ).toBe("Every day at 09:00 UTC (0 9 * * *) · next in 30m");
     });
     test("shows a one-off's time, and that it's running once it has no next run", () => {
         const run_at = now + 2 * 60 * 60 * 1000;
