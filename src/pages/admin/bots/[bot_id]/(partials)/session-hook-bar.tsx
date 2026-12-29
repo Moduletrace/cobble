@@ -37,6 +37,7 @@ export default function SessionHookBar({ hook_id }: Props) {
             <SessionAnchorBar
                 icon={<Webhook size={14} aria-hidden />}
                 title={title}
+                onOpen={() => setOpened(true)}
                 status={row.enabled ? undefined : "Paused"}
                 tone="warning"
                 subtitle={subtitle}

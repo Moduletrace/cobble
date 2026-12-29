@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import Button from "@moduletrace/twui/layout/Button";
-import { Check, ExternalLink, ListChecks, Pause, Play, RotateCcw } from "lucide-react";
+import { Check, ListChecks, Pause, Play, RotateCcw } from "lucide-react";
 import TaskDetailModal from "@/src/components/general/lazy-task-detail-modal";
 import postAdminApi from "@/src/layouts/bots/(functions)/post-admin-api";
 import { TaskStatuses } from "@/src/dict/task-dict";
@@ -17,7 +17,7 @@ type Props = {
 
 /**
  * Pinned above a task's thread: the task, where it stands, and the moves
- * you reach for first (start, pause, done, reopen) plus the task itself.
+ * you reach for first (start, pause, done, reopen). Its title opens the task itself.
  */
 export default function SessionTaskBar({ task_id }: Props) {
     const { pageProps } = useContext(AppContext);
@@ -54,6 +54,7 @@ export default function SessionTaskBar({ task_id }: Props) {
             <SessionAnchorBar
                 icon={<ListChecks size={14} aria-hidden />}
                 title={`#${row.id} ${row.title || "Untitled task"}`}
+                onOpen={() => setOpen(true)}
                 status={TaskStatuses.find((it) => it.value == status)?.title || "To do"}
                 tone={tone}
                 subtitle={problem || taskPlaceLabel({ task: row })}
@@ -114,17 +115,6 @@ export default function SessionTaskBar({ task_id }: Props) {
                         </Button>
                     </>
                 )}
-                <Button
-                    type="button"
-                    size="small"
-                    variant="ghost"
-                    color="gray"
-                    title="Open the task: its notes, files and status"
-                    beforeIcon={<ExternalLink size={14} aria-hidden />}
-                    onClick={() => setOpen(true)}
-                >
-                    Open
-                </Button>
             </SessionAnchorBar>
             <TaskDetailModal
                 task={open ? row : null}

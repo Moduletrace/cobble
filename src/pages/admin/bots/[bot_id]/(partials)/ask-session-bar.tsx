@@ -64,7 +64,7 @@ export default function AskSessionBar({ bot_id, workspace_id, session_id }: Prop
 
     return (
         <Stack className="shrink-0 gap-0! items-stretch border-0 border-b border-solid border-hairline">
-            <Row className="w-full max-w-container mx-auto py-3 gap-3! md:gap-4! flex-nowrap items-center justify-between px-3 md:px-6">
+            <Row className="w-full py-3 gap-3! md:gap-4! flex-nowrap items-center justify-between px-3 md:px-6">
                 <Span className="min-w-0 text-sm text-ink-secondary truncate">
                     {askSessionBarText({ ask })}
                 </Span>
