@@ -341,6 +341,10 @@ export type TaskFile = BUN_SQLITE_COBBLE_TASK_MEDIA & {
  */
 export type TaskNote = BUN_SQLITE_COBBLE_TASK_NOTES & {
     bot_name?: string | null;
+    bot_hue?: TaskWithNames["bot_hue"];
+    bot_color?: TaskWithNames["bot_color"];
+    bot_stone?: TaskWithNames["bot_stone"];
+    bot_image_media_id?: TaskWithNames["bot_image_media_id"];
 };
 
 /**

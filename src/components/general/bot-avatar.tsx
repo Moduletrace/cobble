@@ -9,6 +9,7 @@ import BotStone from "./bot-stone";
  */
 const BotAvatarSizeClasses: Record<number, string> = {
     18: "size-[18px] rounded-[4px]",
+    24: "size-6 rounded-[5px]",
     28: "size-7 rounded-default-sm",
     32: "size-8 rounded-default-sm",
     40: "size-10 rounded-default",

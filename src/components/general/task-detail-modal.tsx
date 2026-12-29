@@ -5,7 +5,6 @@ import fetchApi from "@moduletrace/twui/utils/fetch/fetchApi";
 import type { APIResponseObject } from "@moduletrace/bunext/types";
 import type { TaskDetail, TaskWithNames } from "@/src/types";
 import AddModalShell from "@/src/layouts/bots/(partials)/add-modal-shell";
-import taskPlaceLabel from "@/src/utils/task-place-label";
 import TaskDetailPanel from "./task-detail-panel";
 
 type Props = {
@@ -30,7 +29,8 @@ type Props = {
 
 /**
  * A task opened from a list in a modal of its own: everything about it, and
- * for a crew manager its edit, hand-over, files and delete.
+ * for a crew manager its edit, hand-over, files and delete. Who has it and
+ * where is in its details, so the line under the title is only its number.
  */
 export default function TaskDetailModal({ task, can_manage, onClose, onLoaded, onChanged, onDeleted }: Props) {
     const [detail, set_detail] = useState<TaskDetail | null>(null);
@@ -76,20 +76,14 @@ export default function TaskDetailModal({ task, can_manage, onClose, onLoaded, o
     }, [task_id]);
 
     const shown = detail || task;
-    /**
-     * The task it is a subtask of, when it is one: the modal walks into that as
-     * it walks into a subtask.
-     */
-    const part_of = detail?.parent_task_id
-        ? ` · Parent task #${detail.parent_task_id}${detail.parent_title ? ` ${detail.parent_title}` : ""}`
-        : "";
 
     return (
         <AddModalShell
             open={Boolean(task_id)}
             setOpen={(open) => !open && onClose()}
             title={shown?.title || (task_id ? `Task ${task_id}` : "Task")}
-            description={shown ? `${taskPlaceLabel({ task: shown })}${part_of}` : undefined}
+            description={task_id ? `Task #${task_id}` : undefined}
+            wide
         >
             <Stack className="w-full mt-4 gap-0! items-stretch">
                 {detail ? (

@@ -694,6 +694,11 @@ export const AppData = {
      */
     TaskSubtasksShown: 7,
     /**
+     * How many of a task's latest notes its modal opens on; the earlier ones
+     * are a click away.
+     */
+    TaskNotesShown: 5,
+    /**
      * Open tasks a chat reply carries as a digest for its reminder, and how
      * many `list_tasks` hands back at once.
      */

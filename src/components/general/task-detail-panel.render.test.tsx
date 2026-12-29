@@ -37,7 +37,8 @@ describe("TaskDetailPanel", () => {
             />,
         );
 
-        expect(html).toContain("Subtasks (2, 1 open)");
+        expect(html).toContain("Subtasks 2");
+        expect(html).toContain("1 still open");
         expect(html).toContain("The intro");
         expect(html).toContain("Software Engineer");
     });
@@ -69,7 +70,8 @@ describe("TaskDetailPanel", () => {
             />,
         );
 
-        expect(html).toContain(`Subtasks (${total}, ${total} open)`);
+        expect(html).toContain(`Subtasks ${total}`);
+        expect(html).toContain(`${total} still open`);
         expect(html).toContain("Piece 1");
         expect(html).toContain(`Piece ${AppData.TaskSubtasksShown}`);
         expect(html).not.toContain(`Piece ${AppData.TaskSubtasksShown + 1}`);
@@ -89,5 +91,21 @@ describe("TaskDetailPanel", () => {
         expect(html).toContain("Parent task");
         expect(html).toContain("#12 Ship the release");
         expect(html).toContain("Open the task this is a subtask of");
+    });
+
+    test("a long log opens on its latest notes, with the earlier ones a click away", () => {
+        const notes = Array.from({ length: AppData.TaskNotesShown + 2 }, (unused, index) => ({
+            id: index + 1,
+            created_at: 1,
+            updated_at: 1,
+            author: "bot" as const,
+            bot_name: "SEO Expert",
+            text: `Finding ${index + 1}.`,
+        }));
+        const html = renderToString(<TaskDetailPanel task={detail({ notes })} onChanged={noop} onDeleted={noop} />);
+
+        expect(html).toContain("Show 2 earlier notes");
+        expect(html).not.toContain("Finding 2.");
+        expect(html).toContain("Finding 3.");
     });
 });

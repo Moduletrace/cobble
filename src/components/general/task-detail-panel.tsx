@@ -1,19 +1,23 @@
 import { useContext, useRef, useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import Button from "@moduletrace/twui/layout/Button";
 import Row from "@moduletrace/twui/layout/Row";
 import Span from "@moduletrace/twui/layout/Span";
 import Stack from "@moduletrace/twui/layout/Stack";
-import Textarea from "@moduletrace/twui/form/Textarea";
 import { OpenTaskStatuses } from "@/src/dict/task-dict";
 import type { TaskDetail, TaskFile, TaskWithNames } from "@/src/types";
 import TaskFileRow from "@/src/components/general/task-file-row";
 import HandOverForm from "@/src/components/general/hand-over-form";
 import TaskForm from "@/src/components/general/task-form";
 import TaskStatusChip from "@/src/components/general/task-status-chip";
-import TaskStatusMoves from "@/src/components/general/task-status-moves";
+import TaskStatusSwitch from "@/src/components/general/task-status-switch";
+import TaskTabPanel from "@/src/components/general/task-tab-panel";
+import TabButton from "@/src/components/general/tab-button";
+import TaskNotes from "@/src/components/general/task-notes";
+import TaskNoteForm from "@/src/components/general/task-note-form";
+import AddModalShell from "@/src/layouts/bots/(partials)/add-modal-shell";
 import BotAvatar from "@/src/components/general/bot-avatar";
 import TaskFactRow from "@/src/components/general/task-fact-row";
-import TaskNoteRow from "@/src/components/general/task-note-row";
 import TaskSubtaskRow from "@/src/components/general/task-subtask-row";
 import TaskSubtasksModal from "@/src/components/general/task-subtasks-modal";
 import TaskActionsMenu from "@/src/components/general/task-actions-menu";
@@ -48,14 +52,14 @@ type Props = {
     onDeleted: () => void;
 };
 
+type TaskTab = "brief" | "subtasks" | "files" | "notes";
+
 /**
- * One task opened: its status (a crew manager moves it along), who has it and where, who added it and
- * when it last moved, what it is, its files (each opening its bytes), its
- * notes oldest first, a box to add a note, and edit or delete. A crew
- * manager can file a new deliverable straight onto it, hand an open one to
- * another bot, which starts on it, make a bot's open workspace task
- * workspace-wide, and split a workspace-wide one into subtasks: each piece a
- * bot's own task, opened from here, or unlinked again to stand alone.
+ * One task opened: its status (a crew manager moves it along), what it waits
+ * on, who has it and where, who added it and when it last moved, then a tab
+ * each for its brief, its subtasks when it is workspace-wide, its files (each
+ * opening its bytes) and its notes, oldest first, with a box to add one. Editing, handing over and making it a subtask open in a modal of
+ * their own on top, so the task (and a note being typed) stays underneath.
  */
 export default function TaskDetailPanel({
     task,
@@ -71,7 +75,7 @@ export default function TaskDetailPanel({
     const [linking, setLinking] = useState(false);
     const [showing_parts, setShowingParts] = useState(false);
     const [picking_bot, setPickingBot] = useState(false);
-    const [note, setNote] = useState("");
+    const [tab, setTab] = useState<TaskTab>(task.description ? "brief" : "notes");
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<string>();
     const file_input = useRef<HTMLInputElement>(null);
@@ -100,17 +104,6 @@ export default function TaskDetailPanel({
 
         setStatus(params.done);
         onChanged(res.singleRes, params.done);
-    };
-
-    const addNote = async () => {
-        if (!note.trim()) return;
-
-        await run({
-            path: "tasks/add-note",
-            body: { task_id: Number(task.id), text: note },
-            done: "Note added.",
-        });
-        setNote("");
     };
 
     const attach = async (file: File) => {
@@ -181,50 +174,6 @@ export default function TaskDetailPanel({
         onDeleted();
     };
 
-    if (editing) {
-        return (
-            <TaskForm
-                task={task}
-                onCancel={() => setEditing(false)}
-                onSaved={(saved, msg) => {
-                    setEditing(false);
-                    onChanged(saved, msg);
-                }}
-            />
-        );
-    }
-
-    if (handing_over) {
-        return (
-            <HandOverForm<TaskDetail>
-                what={`"${task.title}"`}
-                targets_path="tasks/hand-over-targets"
-                submit_path="tasks/hand-over-task"
-                body={{ task_id: Number(task.id) }}
-                with_note
-                with_start
-                onCancel={() => setHandingOver(false)}
-                onHandedOver={({ saved, msg }) => {
-                    setHandingOver(false);
-                    onChanged(saved, msg);
-                }}
-            />
-        );
-    }
-
-    if (linking) {
-        return (
-            <SubtaskLinkForm
-                task={task}
-                onCancel={() => setLinking(false)}
-                onLinked={(saved, msg) => {
-                    setLinking(false);
-                    onChanged(saved, msg);
-                }}
-            />
-        );
-    }
-
     const deliverables = task.files.filter((file) => file.kind != "reference");
     const references = task.files.filter((file) => file.kind == "reference");
     const subtasks = task.subtasks || [];
@@ -232,17 +181,22 @@ export default function TaskDetailPanel({
         (OpenTaskStatuses as readonly string[]).includes(subtask.status || ""),
     ).length;
     /**
-     * Anyone who writes can talk a task through with its bot: the chat is a
+     * Only a workspace-wide task is split, and it can stop being one while
+     * its subtasks are on show.
+     */
+    const split = Boolean(task.workspace_id && !task.bot_id);
+    const shown_tab = tab == "subtasks" && !split ? "brief" : tab;
+    /**
+     * Anyone who writes can add a note, and talk the task through with its bot: the chat is a
      * thread of its own, and the server checks they chat with that bot there.
      */
-    const can_chat = !isReadOnlyUser({ user_types: pageProps?.user_types });
+    const can_write = !isReadOnlyUser({ user_types: pageProps?.user_types });
 
     return (
-        <Stack className="w-full gap-4! items-stretch">
+        <Stack className="w-full gap-5! items-stretch">
             <Row className="w-full gap-2! flex-nowrap items-center">
-                <TaskStatusChip status={task.status} />
                 {can_manage ? (
-                    <TaskStatusMoves
+                    <TaskStatusSwitch
                         status={task.status}
                         disabled={busy}
                         onMove={(next) =>
@@ -256,12 +210,14 @@ export default function TaskDetailPanel({
                             })
                         }
                     />
-                ) : null}
+                ) : (
+                    <TaskStatusChip status={task.status} />
+                )}
                 <Row className="ml-auto shrink-0">
                     <TaskActionsMenu
                         task={task}
                         can_manage={can_manage}
-                        can_chat={can_chat}
+                        can_chat={can_write}
                         busy={busy}
                         onChat={() => openChat().catch(() => {})}
                         onHandOver={() => setHandingOver(true)}
@@ -309,7 +265,25 @@ export default function TaskDetailPanel({
                 />
             )}
 
-            <Stack className="w-full gap-1.5! items-stretch">
+            {status ? (
+                <Span
+                    role="status"
+                    className="text-[13px] leading-[18px] text-ink-secondary"
+                >
+                    {status}
+                </Span>
+            ) : null}
+
+            {task.status == "blocked" && task.blocked_reason ? (
+                <Stack className="w-full gap-1! items-stretch rounded-default border border-solid border-ink bg-surface px-3 py-2.5">
+                    <Span className="text-[13px] font-bold leading-[18px] text-ink">
+                        Waiting on you
+                    </Span>
+                    <MarkdownText text={task.blocked_reason} />
+                </Stack>
+            ) : null}
+
+            <Stack className="w-full gap-x-6! gap-y-2! items-stretch sm:grid sm:grid-cols-2">
                 <TaskFactRow label="Who has it">
                     {task.bot_id ? (
                         <>
@@ -344,7 +318,7 @@ export default function TaskDetailPanel({
                     </Span>
                 </TaskFactRow>
                 {task.parent_task_id ? (
-                    <TaskFactRow label="Parent task">
+                    <TaskFactRow label="Parent task" wide>
                         {onOpenParent ? (
                             <Button
                                 title="Open the task this is a subtask of"
@@ -358,9 +332,9 @@ export default function TaskDetailPanel({
                                         title: task.parent_title || undefined,
                                     })
                                 }
-                                className="px-0! h-auto! py-0! text-[13px]! font-normal! leading-[18px]! text-ink! hover:underline"
+                                className="px-0! h-auto! py-0! text-[13px]! font-normal! leading-[18px]! text-ink! hover:underline min-w-0 [&_.twui-button-content-wrapper]:min-w-0"
                             >
-                                {`#${task.parent_task_id}${task.parent_title ? ` ${task.parent_title}` : ""}`}
+                                <Span className="truncate">{`#${task.parent_task_id}${task.parent_title ? ` ${task.parent_title}` : ""}`}</Span>
                             </Button>
                         ) : (
                             <Span className="min-w-0 truncate">
@@ -406,19 +380,69 @@ export default function TaskDetailPanel({
                 ) : null}
             </Stack>
 
-            {task.status == "blocked" && task.blocked_reason ? (
-                <Span className="text-[13px] leading-[18px] text-ink">{`Waiting on you: ${task.blocked_reason}`}</Span>
-            ) : null}
+            <Row
+                role="tablist"
+                aria-label="About the task"
+                className="w-full gap-1! border-0 border-b border-solid border-hairline pb-2"
+            >
+                <TabButton primary title="Brief" active={shown_tab == "brief"} onPick={() => setTab("brief")} />
+                {split ? (
+                    <TabButton
+                        primary
+                        title={subtasks.length ? `Subtasks ${subtasks.length}` : "Subtasks"}
+                        active={shown_tab == "subtasks"}
+                        onPick={() => setTab("subtasks")}
+                    />
+                ) : null}
+                <TabButton
+                    primary
+                    title={task.files.length ? `Files ${task.files.length}` : "Files"}
+                    active={shown_tab == "files"}
+                    onPick={() => setTab("files")}
+                />
+                <TabButton
+                    primary
+                    title={task.notes.length ? `Notes ${task.notes.length}` : "Notes"}
+                    active={shown_tab == "notes"}
+                    onPick={() => setTab("notes")}
+                />
+            </Row>
 
-            {task.description ? <MarkdownText text={task.description} /> : null}
-
-            {task.workspace_id && !task.bot_id ? (
-                <Stack className="w-full gap-1! items-stretch">
-                    <Span className="text-[12px] font-bold leading-4 text-ink-secondary">
-                        {subtasks.length
-                            ? `Subtasks (${subtasks.length}${open_parts ? `, ${open_parts} open` : ", all done"})`
-                            : "Subtasks"}
+            <TaskTabPanel
+                label="Brief"
+                active={shown_tab == "brief"}
+                action={
+                    can_manage ? (
+                        <Button
+                            title="Edit the task"
+                            type="button"
+                            variant="ghost"
+                            color="gray"
+                            size="small"
+                            disabled={busy}
+                            beforeIcon={<Pencil size={14} aria-hidden />}
+                            onClick={() => setEditing(true)}
+                        >
+                            Edit
+                        </Button>
+                    ) : undefined
+                }
+            >
+                {task.description ? (
+                    <MarkdownText text={task.description} />
+                ) : (
+                    <Span className="text-[13px] leading-[18px] text-ink-secondary">
+                        No brief yet.
                     </Span>
+                )}
+            </TaskTabPanel>
+
+            {split ? (
+                <TaskTabPanel
+                    label="Subtasks"
+                    active={shown_tab == "subtasks"}
+                    lead={subtasks.length ? (open_parts ? `${open_parts} still open` : "All done") : undefined}
+                >
                     {subtasks.length ? (
                         <Stack className="w-full gap-0! items-stretch">
                             {subtasks
@@ -452,7 +476,7 @@ export default function TaskDetailPanel({
                             </Button>
                         </Row>
                     ) : null}
-                </Stack>
+                </TaskTabPanel>
             ) : null}
 
             <TaskSubtasksModal
@@ -466,14 +490,41 @@ export default function TaskDetailPanel({
                 }}
             />
 
-            <Stack className="w-full gap-1! items-stretch">
-                <Span className="text-[12px] font-bold leading-4 text-ink-secondary">
-                    {task.files.length
-                        ? `Files (${task.files.length})`
-                        : "Files"}
-                </Span>
-                {deliverables.length || references.length ? (
-                    <Stack className="w-full gap-0! items-stretch">
+            <TaskTabPanel
+                label="Files"
+                active={shown_tab == "files"}
+                lead="What it produced, and what it needs"
+                action={
+                    can_manage ? (
+                        <>
+                            <input
+                                ref={file_input}
+                                type="file"
+                                className="hidden"
+                                onChange={(event) => {
+                                    const file = event.target.files?.[0];
+                                    if (file) attach(file).catch(() => {});
+                                    event.target.value = "";
+                                }}
+                            />
+                            <Button
+                                title="Add a file as a deliverable"
+                                type="button"
+                                variant="ghost"
+                                color="gray"
+                                size="small"
+                                disabled={busy}
+                                beforeIcon={<Plus size={14} aria-hidden />}
+                                onClick={() => file_input.current?.click()}
+                            >
+                                Add file
+                            </Button>
+                        </>
+                    ) : undefined
+                }
+            >
+                {task.files.length ? (
+                    <Stack className="w-full gap-0! items-stretch rounded-default border border-solid border-hairline">
                         {[...deliverables, ...references].map((file) => (
                             <TaskFileRow
                                 key={file.id}
@@ -492,82 +543,81 @@ export default function TaskDetailPanel({
                         Nothing filed yet.
                     </Span>
                 )}
-                {can_manage ? (
-                    <Row className="gap-2! flex-nowrap items-center">
-                        <input
-                            ref={file_input}
-                            type="file"
-                            className="hidden"
-                            onChange={(event) => {
-                                const file = event.target.files?.[0];
-                                if (file) attach(file).catch(() => {});
-                                event.target.value = "";
+            </TaskTabPanel>
+
+            <TaskTabPanel label="Notes" active={shown_tab == "notes"}>
+                <TaskNotes notes={task.notes} />
+                {can_write ? (
+                    <TaskNoteForm
+                        task_id={Number(task.id)}
+                        onAdded={({ task: saved }) => onChanged(saved, "Note added.")}
+                    />
+                ) : null}
+            </TaskTabPanel>
+
+            <AddModalShell
+                open={editing}
+                setOpen={setEditing}
+                title="Edit task"
+                description={task.title}
+                wide
+            >
+                {editing ? (
+                    <Stack className="w-full mt-6 items-stretch">
+                        <TaskForm
+                            task={task}
+                            onCancel={() => setEditing(false)}
+                            onSaved={(saved, msg) => {
+                                setEditing(false);
+                                onChanged(saved, msg);
                             }}
                         />
-                        <Button
-                            title="Add a file as a deliverable"
-                            type="button"
-                            variant="ghost"
-                            color="gray"
-                            size="small"
-                            disabled={busy}
-                            onClick={() => file_input.current?.click()}
-                            className="px-2! text-[12px]"
-                        >
-                            Add a file
-                        </Button>
-                    </Row>
-                ) : null}
-            </Stack>
-
-            <Stack className="w-full gap-1! items-stretch">
-                <Span className="text-[12px] font-bold leading-4 text-ink-secondary">
-                    {task.notes.length
-                        ? `Notes (${task.notes.length})`
-                        : "Notes"}
-                </Span>
-                {task.notes.length ? (
-                    <Stack className="w-full gap-0! items-stretch">
-                        {task.notes.map((entry) => (
-                            <TaskNoteRow key={entry.id} note={entry} />
-                        ))}
                     </Stack>
-                ) : (
-                    <Span className="text-[13px] leading-[18px] text-ink-secondary">
-                        No notes yet.
-                    </Span>
-                )}
-                <Textarea
-                    placeholder="Add a note"
-                    value={note}
-                    changeHandler={setNote}
-                    rows={2}
-                    disabled={busy}
-                />
-                <Row className="justify-end">
-                    <Button
-                        title="Add the note"
-                        type="button"
-                        variant="outlined"
-                        color="gray"
-                        size="small"
-                        loading={busy}
-                        disabled={busy || !note.trim()}
-                        onClick={() => addNote().catch(() => {})}
-                    >
-                        Add note
-                    </Button>
-                </Row>
-            </Stack>
-
-            {status ? (
-                <Span
-                    role="status"
-                    className="text-[13px] leading-[18px] text-ink-secondary"
-                >
-                    {status}
-                </Span>
-            ) : null}
+                ) : null}
+            </AddModalShell>
+            <AddModalShell
+                open={handing_over}
+                setOpen={setHandingOver}
+                title="Hand over task"
+                description={task.title}
+            >
+                {handing_over ? (
+                    <Stack className="w-full mt-6 items-stretch">
+                        <HandOverForm<TaskDetail>
+                            what={`"${task.title}"`}
+                            targets_path="tasks/hand-over-targets"
+                            submit_path="tasks/hand-over-task"
+                            body={{ task_id: Number(task.id) }}
+                            with_note
+                            with_start
+                            onCancel={() => setHandingOver(false)}
+                            onHandedOver={({ saved, msg }) => {
+                                setHandingOver(false);
+                                onChanged(saved, msg);
+                            }}
+                        />
+                    </Stack>
+                ) : null}
+            </AddModalShell>
+            <AddModalShell
+                open={linking}
+                setOpen={setLinking}
+                title="Make it a subtask"
+                description={task.title}
+            >
+                {linking ? (
+                    <Stack className="w-full mt-6 items-stretch">
+                        <SubtaskLinkForm
+                            task={task}
+                            onCancel={() => setLinking(false)}
+                            onLinked={(saved, msg) => {
+                                setLinking(false);
+                                onChanged(saved, msg);
+                            }}
+                        />
+                    </Stack>
+                ) : null}
+            </AddModalShell>
         </Stack>
     );
 }

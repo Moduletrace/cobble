@@ -1,9 +1,10 @@
 import Row from "@moduletrace/twui/layout/Row";
-import { FileText, Image as ImageIcon } from "lucide-react";
+import { FileText, Image as ImageIcon, Unlink } from "lucide-react";
 import Span from "@moduletrace/twui/layout/Span";
 import type { TaskFile } from "@/src/types";
 import fileRef from "@/src/utils/file-ref";
 import FilePreviewLink from "./file-preview-link";
+import RowIconButton from "./row-icon-button";
 
 type Props = {
     file: TaskFile;
@@ -23,7 +24,7 @@ type Props = {
 export default function TaskFileRow({ file, onDetach, busy }: Props) {
     if (file.missing) {
         return (
-            <Row className="w-full min-h-10 gap-2! flex-nowrap items-center px-1 py-1">
+            <Row className="w-full min-h-11 gap-2! flex-nowrap items-center border-0 border-b border-solid border-hairline px-3 py-1 last:border-b-0">
                 <FileText size={16} className="shrink-0 text-ink-disabled" aria-hidden />
                 <Span className="grow min-w-0 text-[13px] leading-[18px] text-ink-disabled truncate">
                     {file.name || `File ${file.media_id}`} (gone)
@@ -33,7 +34,7 @@ export default function TaskFileRow({ file, onDetach, busy }: Props) {
     }
 
     return (
-        <Row className="w-full min-h-10 gap-2! flex-nowrap items-center px-1 py-1">
+        <Row className="w-full min-h-11 gap-2! flex-nowrap items-center border-0 border-b border-solid border-hairline px-3 py-1 last:border-b-0">
             {file.media_type == "image" ? (
                 <ImageIcon size={16} className="shrink-0 text-ink-secondary" aria-hidden />
             ) : (
@@ -58,20 +59,12 @@ export default function TaskFileRow({ file, onDetach, busy }: Props) {
                 </Span>
             ) : null}
             {onDetach ? (
-                <Span
-                    role="button"
-                    tabIndex={0}
-                    aria-disabled={busy}
-                    title="Unlink this file"
-                    onClick={() => (busy ? undefined : onDetach())}
-                    onKeyDown={(event) => {
-                        if (busy) return;
-                        if (event.key == "Enter" || event.key == " ") onDetach();
-                    }}
-                    className="shrink-0 px-1 text-[11px] leading-4 text-ink-secondary cursor-pointer hover:text-ink"
-                >
-                    Unlink
-                </Span>
+                <RowIconButton
+                    icon={Unlink}
+                    title={`Unlink ${file.name || "this file"}`}
+                    disabled={busy}
+                    onClick={onDetach}
+                />
             ) : null}
         </Row>
     );
